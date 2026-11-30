@@ -1,6 +1,6 @@
 'use client';
 
-// Post-it du tableau de bord : les messages secondaires (mot du coach, phrase
+// « Post-it » du tableau de bord (petites cartes droites, dans le style du site) : les messages secondaires (mot du coach, phrase
 // du jour, idée à retenir, révision, quête…) prennent la forme de petits
 // post-it à ouvrir, pour laisser la place centrale à la séance du jour.
 //  - non lu : un point ; le plus important non lu pulse doucement (un seul) ;
@@ -50,23 +50,23 @@ export default function PostIts({ items }: { items: PostIt[] }) {
 
   return (
     <div>
-      <style>{`@keyframes mpbPostIt { 0%, 100% { transform: rotate(var(--r)) scale(1); box-shadow: 0 0 0 transparent; } 50% { transform: rotate(var(--r)) scale(1.06); box-shadow: 0 0 16px var(--c); } }
+      <style>{`@keyframes mpbPostIt { 0%, 100% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 14px var(--c); } }
         .mpb-postit-pulse { animation: mpbPostIt 1.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .mpb-postit-pulse { animation: none; } }`}</style>
       <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '8px 4px 10px', justifyContent: 'safe center' }}>
-        {tries.map((p, i) => {
-          const r = `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`;
+        {tries.map((p) => {
           const estOuvert = p.id === ouvert;
           return (
             <button key={p.id} type="button" onClick={() => ouvrir(p.id)} aria-expanded={estOuvert}
               className={p.id === aPulser && !estOuvert ? 'mpb-postit-pulse' : undefined}
               style={{
-                ['--r' as string]: r, ['--c' as string]: `${p.couleur}88`,
+                ['--c' as string]: `${p.couleur}88`,
                 position: 'relative', flexShrink: 0, width: 92, minHeight: 78, padding: '10px 8px 8px',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
-                background: p.termine ? 'rgba(255,255,255,0.03)' : `${p.couleur}1f`,
-                border: `1px solid ${p.termine ? COULEURS.bordure : estOuvert ? p.couleur : `${p.couleur}66`}`,
-                borderRadius: '4px 4px 4px 14px', transform: `rotate(${r})`, cursor: 'pointer', fontFamily: 'inherit',
+                // Même langage que les cartes du site : fond sombre, liseré néon de la couleur du message.
+                background: p.termine ? 'rgba(255,255,255,0.02)' : `linear-gradient(180deg, ${p.couleur}14, rgba(12,32,64,0.35))`,
+                border: `1px solid ${p.termine ? COULEURS.bordure : estOuvert ? p.couleur : `${p.couleur}55`}`,
+                borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
                 opacity: p.termine ? 0.45 : 1, color: COULEURS.texte,
               } as React.CSSProperties}>
               {nonLu(p) && <span aria-label="Non lu" style={{ position: 'absolute', top: 5, right: 6, width: 8, height: 8, borderRadius: 999, background: p.couleur }} />}
