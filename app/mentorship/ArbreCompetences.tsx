@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { Zap, Moon, Wind, HeartPulse, Heart, Eye, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -32,6 +32,7 @@ import { BoutonCoeur, useCoeurs } from './Coeurs';
 import GuideMentorat, { CLE_GUIDE_VU } from './GuideMentorat';
 import { ongletsVisibles, aDecouvrirPlusLoin, DEVOILEMENT, type Avancement } from '@/lib/mentorship-devoilement';
 import BilanEntreeForm from './BilanEntreeForm';
+import PostIts, { type PostIt as PostItType } from './PostIts';
 import { motsDuCoach, brancheDelaissee, MOTS_DU_COACH_VALIDES, type DonneesCoach } from '@/lib/mentorship-coach';
 import { profilSolide, type BilanEntree, type Qualite } from '@/lib/mentorship-bilan-entree';
 import { jourParisAujourdhui, XP_PRIORITE_TENUE } from '@/lib/mentorship-engagement';
@@ -1161,41 +1162,80 @@ export default function ArbreCompetences({
     const labelNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]);
     const couleurNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[n.domaine as Domaine]);
 
+    // --- Post-it : tout ce qui se lit (et n'est pas la séance) tient dans de
+    // petits post-it à ouvrir. « (aperçu) » : visible en admin seulement.
+    const jourCle = jourParisAujourdhui();
+    const texte: React.CSSProperties = { fontSize: 14, color: COULEURS.texte, lineHeight: 1.55, margin: '0 0 6px' };
+    const lien: React.CSSProperties = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, textDecoration: 'underline', textUnderlineOffset: 2 };
+    const apercu = !plusLoinDevoile ? ' (aperçu)' : '';
+    const postIts: PostItType[] = [];
+    if (afficherMotsCoach && motsCoach.length > 0) {
+      postIts.push({ id: `coach-${jourCle}-${motsCoach.map((m) => m.id).join('+')}`, titre: 'Le mot du coach', icone: <MessageCircle size={20} />, couleur: '#00FF91', importance: 100,
+        contenu: <>{motsCoach.map((m) => <p key={m.id} style={texte}>{m.texte}</p>)}</> });
+    }
+    if (!troncComplet && !armureAcceleree) {
+      postIts.push({ id: 'mode-accelere', titre: 'Déjà une bonne base ?', icone: <Zap size={20} />, couleur: '#029FD6', importance: profilSolide(bilanEntree) ? 90 : 15,
+        contenu: <>
+          {profilSolide(bilanEntree) && <p style={{ ...texte, color: '#029FD6', fontWeight: 600 }}>D'après ton bilan, ce mode est fait pour toi.</p>}
+          <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>
+            Si tu as déjà une bonne base en force et en mobilité, passe en mode accéléré : les trois niveaux de l'Armure s'ouvrent d'un coup. Tu réussis leurs QCM et tu envoies tes vidéos dans l'ordre que tu veux.
+            L'Armure doit quand même être validée en entier : c'est ce qui garantit ta base avant d'ouvrir les cinq branches.
+          </p>
+          <form action={activerArmureAcceleree}>
+            <button type="submit" style={{ fontSize: 13, fontWeight: 600, padding: '9px 18px', borderRadius: 999, border: '1px solid #029FD6', background: 'rgba(2,159,214,0.12)', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>Activer le mode accéléré</button>
+          </form>
+        </> });
+    }
+    postIts.push({ id: `phrase-${jourCle}`, titre: 'La phrase du jour', icone: <Quote size={20} />, couleur: '#C9A7FF', importance: 50,
+      contenu: <p style={{ ...texte, fontStyle: 'italic', fontSize: 16 }}>« {phraseDuJour(0)} »</p> });
+    if (plusLoinDevoile || estAdmin) {
+      if (revision.question || revision.faiteAujourdhui) {
+        postIts.push({ id: `revision-${jourCle}`, titre: `Révision${apercu}`, icone: <Brain size={20} />, couleur: '#FFC24B', importance: 60, termine: revision.faiteAujourdhui,
+          contenu: <RevisionDuJour question={revision.question} faiteAujourdhui={revision.faiteAujourdhui} carte={{}}
+            onRelire={() => { const n = tousNoeuds.find((x) => x.qcm.some((q) => q.id === revision.question?.id)); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} /> });
+      }
+      if (idee) {
+        postIts.push({ id: `idee-${jourCle}`, titre: `À retenir${apercu}`, icone: <Lightbulb size={20} />, couleur: couleurNoeud(idee.noeud), importance: 40,
+          contenu: <>
+            <p style={{ fontSize: 11, color: couleurNoeud(idee.noeud), letterSpacing: 0.8, fontWeight: 600, margin: '0 0 4px' }}>{labelNoeud(idee.noeud).toUpperCase()} · NIVEAU {idee.noeud.niveau} · {idee.fragment.titre}</p>
+            <p style={{ ...texte, fontStyle: 'italic', fontSize: 15 }}>« {idee.fragment.aRetenir} »</p>
+            <button type="button" onClick={() => entrerBranche(idee.noeud.domaine as Domaine | 'tronc', idee.noeud.id, 'theorie')} style={{ ...lien, color: couleurNoeud(idee.noeud) }}>Relire la théorie de ce niveau →</button>
+          </> });
+      }
+      if (quete) {
+        postIts.push({ id: `quete-${quete.noeud.id}-${quete.ex.id}`, titre: `Quête secondaire${apercu}`, icone: <Flame size={20} />, couleur: COULEUR_FLAMME.normal, importance: 30,
+          contenu: <>
+            <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>Facultative : chaque quête secondaire validée fait grandir la flamme de son niveau.</p>
+            <button type="button" onClick={() => entrerBranche(quete.noeud.domaine as Domaine | 'tronc', quete.noeud.id, 'pratique')} style={{ ...lien, fontSize: 14, color: COULEURS.texte }}>
+              {quete.ex.nom} · <span style={{ color: couleurNoeud(quete.noeud) }}>{labelNoeud(quete.noeud)} niveau {quete.noeud.niveau}</span> →
+            </button>
+          </> });
+      }
+    }
+    if (coupsDeCoeur.length > 0) {
+      postIts.push({ id: `coeurs-${coupsDeCoeur.length}`, titre: 'Pour le plaisir', icone: <Heart size={20} />, couleur: '#FF2D78', importance: 10,
+        contenu: <>
+          <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>Tes coups de cœur. À pratiquer quand tu veux, sans objectif : tu as le droit d'être moyen dans ce que tu aimes.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {coupsDeCoeur.map(({ noeud, ex }) => (
+              <button key={moduleIdExercice(noeud, ex)} type="button" onClick={() => entrerBranche(noeud.domaine as Domaine | 'tronc', noeud.id, 'pratique')}
+                style={{ fontSize: 13, padding: '7px 12px', borderRadius: 999, border: `1px solid ${couleurNoeud(noeud)}66`, background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>{ex.nom}</button>
+            ))}
+          </div>
+        </> });
+    }
+
     return (
       partie === 'present' ? (
       <div data-guide="present" style={{ marginTop: 8, marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860, marginInline: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <p style={{ flexGrow: 1, fontSize: 14, color: COULEURS.texteAtt, fontStyle: 'italic', margin: '0 0 2px', textAlign: 'center', lineHeight: 1.5 }}>« {phraseDuJour(0)} »</p>
-          <span style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            {bilanEntree && <button type="button" onClick={() => setBilanOuvert((v) => !v)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>Mon bilan</button>}
-            <button type="button" onClick={() => setGuideOuvert(true)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>? Guide</button>
-          </span>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+          {bilanEntree && <button type="button" onClick={() => setBilanOuvert((v) => !v)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>Mon bilan</button>}
+          <button type="button" onClick={() => setGuideOuvert(true)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>? Guide</button>
         </div>
         {(!bilanEntree || bilanOuvert) && <BilanEntreeForm initial={bilanEntree} onAnnuler={bilanEntree ? () => setBilanOuvert(false) : undefined} />}
-        {afficherMotsCoach && motsCoach.length > 0 && (
-          <div style={{ ...carte, borderColor: '#00FF9166' }}>
-            <p style={{ ...titreCarte, color: '#00FF91' }}>Le mot du coach</p>
-            {!MOTS_DU_COACH_VALIDES && <p style={{ fontSize: 11, color: '#FFC24B', margin: '0 0 8px' }}>Aperçu admin : invisible pour les élèves tant que ces phrases ne sont pas validées.</p>}
-            {motsCoach.map((m) => <p key={m.id} style={{ fontSize: 14, color: COULEURS.texte, lineHeight: 1.55, margin: '0 0 6px' }}>{m.texte}</p>)}
-          </div>
-        )}
+        {bilanEntree && <PostIts items={postIts} />}
         {!troncComplet && (
           <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: 0, textAlign: 'center' }}>Tant que l'Armure Organique n'est pas validée, ta séance suit ses exercices. Le choix d'une priorité du jour s'ouvrira avec les branches.</p>
-        )}
-        {!troncComplet && !armureAcceleree && (
-          <details open={profilSolide(bilanEntree)} style={{ ...carte, borderColor: '#029FD666' }}>
-            <summary style={{ cursor: 'pointer', fontFamily: POLICE_DISPLAY, fontSize: 15, color: COULEURS.texte }}>Tu as déjà une bonne base en force et en mobilité ?</summary>
-            {profilSolide(bilanEntree) && <p style={{ fontSize: 13, color: '#029FD6', margin: '10px 0 0', fontWeight: 600 }}>D'après ton bilan, ce mode est fait pour toi.</p>}
-            <p style={{ fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.6, margin: '10px 0 12px' }}>
-              Passe en mode accéléré : les trois niveaux de l'Armure s'ouvrent d'un coup. Tu réussis leurs QCM et tu envoies tes vidéos dans l'ordre que tu veux.
-              L'Armure doit quand même être validée en entier : c'est ce qui garantit ta base avant d'ouvrir les cinq branches.
-            </p>
-            <form action={activerArmureAcceleree}>
-              <button type="submit" style={{ fontSize: 13, fontWeight: 600, padding: '9px 18px', borderRadius: 999, border: '1px solid #029FD6', background: 'rgba(2,159,214,0.12)', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
-                Activer le mode accéléré
-              </button>
-            </form>
-          </details>
         )}
         {/* Question du jour : « on continue ça, ou plutôt ça ? » */}
         {cyclePlan && !cyclePlan.choisie && (
@@ -1302,79 +1342,7 @@ export default function ArbreCompetences({
         </div>
 
       </div>
-      ) : (
-      <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860, marginInline: 'auto' }}>
-        {coupsDeCoeur.length > 0 && (
-          <div style={carte}>
-            <p style={{ ...titreCarte, display: 'flex', alignItems: 'center', gap: 8 }}><Heart size={16} color="#FF2D78" fill="#FF2D78" /> Pour le plaisir</p>
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px' }}>Tes coups de cœur. À pratiquer quand tu veux, sans objectif : tu as le droit d'être moyen dans ce que tu aimes.</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {coupsDeCoeur.map(({ noeud, ex }) => (
-                <button key={moduleIdExercice(noeud, ex)} type="button" onClick={() => entrerBranche(noeud.domaine as Domaine | 'tronc', noeud.id, 'pratique')}
-                  style={{ fontSize: 13, padding: '7px 12px', borderRadius: 999, border: `1px solid ${couleurNoeud(noeud)}66`, background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {ex.nom}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {(plusLoinDevoile || estAdmin) && (<>
-        <p style={{ fontSize: 11, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '8px 0 0' }}>
-          Pour aller plus loin · facultatif{!plusLoinDevoile && <span style={{ color: '#FFC24B', textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}> — aperçu admin : l'élève le verra après son premier niveau validé</span>}
-        </p>
-        {/* Cartes secondaires : côte à côte dès que la largeur le permet */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12, alignItems: 'start' }}>
-        {/* Idée clé du jour */}
-        {idee && (
-          <div style={{ ...carte, borderLeft: `3px solid ${couleurNoeud(idee.noeud)}` }}>
-            <p style={{ ...titreCarte, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Lightbulb size={16} color={couleurNoeud(idee.noeud)} /> À retenir aujourd'hui
-            </p>
-            <p style={{ fontSize: 11, color: couleurNoeud(idee.noeud), letterSpacing: 0.8, fontWeight: 600, margin: '6px 0 2px' }}>
-              {labelNoeud(idee.noeud).toUpperCase()} · NIVEAU {idee.noeud.niveau} · {idee.fragment.titre}
-            </p>
-            <p style={{ fontSize: 15, lineHeight: 1.5, color: COULEURS.texte, margin: '4px 0 10px', fontStyle: 'italic' }}>« {idee.fragment.aRetenir} »</p>
-            <button
-              type="button" onClick={() => entrerBranche(idee.noeud.domaine as Domaine | 'tronc', idee.noeud.id, 'theorie')}
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, color: couleurNoeud(idee.noeud), textDecoration: 'underline', textUnderlineOffset: 2 }}
-            >
-              Relire la théorie de ce niveau →
-            </button>
-          </div>
-        )}
-
-        {/* Révision espacée */}
-        <RevisionDuJour
-          question={revision.question} faiteAujourdhui={revision.faiteAujourdhui} carte={carte}
-          onRelire={() => {
-            const n = tousNoeuds.find((x) => x.qcm.some((q) => q.id === revision.question?.id));
-            if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie');
-          }}
-        />
-
-        {/* Quête secondaire du moment */}
-        {quete && (
-          <div style={carte}>
-            <p style={titreCarte}>Quête secondaire du moment</p>
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px' }}>Facultative : chaque quête secondaire validée fait grandir la flamme de son niveau.</p>
-            <button
-              type="button" onClick={() => entrerBranche(quete.noeud.domaine as Domaine | 'tronc', quete.noeud.id, 'pratique')}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'none', border: `1px solid ${COULEUR_FLAMME.normal}55`, borderRadius: 10, padding: '10px 12px', cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              <span style={{ fontSize: 18 }}>🔥</span>
-              <span style={{ flexGrow: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 14, color: COULEURS.texte }}>{quete.ex.nom}</span>
-                <span style={{ display: 'block', fontSize: 11, color: couleurNoeud(quete.noeud), marginTop: 2 }}>{labelNoeud(quete.noeud)} · niveau {quete.noeud.niveau}</span>
-              </span>
-              <ChevronRight size={16} color={COULEURS.texteFaible} />
-            </button>
-          </div>
-        )}
-        </div>
-        </>)}
-      </div>
-      )
+      ) : null
     );
   }
 
@@ -2127,7 +2095,7 @@ export default function ArbreCompetences({
               );
             })()}
           </div>
-          <p style={{ textAlign: 'center', fontFamily: POLICE_DISPLAY, fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ff00aa', marginTop: 8 }}>
+          <p style={{ textAlign: 'center', fontFamily: POLICE_DISPLAY, fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ff00aa', marginTop: 'calc(-0.2 * min(560px, 100vw - 40px))', position: 'relative' }}>
             Armure Organique
           </p>
 
