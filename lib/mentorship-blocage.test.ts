@@ -41,3 +41,18 @@ describe('resumeBlocage', () => {
       .toBe("J'ai une douleur · Épaule · une douleur vive · pendant l'exercice · liée à une ancienne blessure");
   });
 });
+
+import { etapesPrecedentes } from './mentorship-blocage';
+describe('etapesPrecedentes', () => {
+  const f = (id: string, niveau: number | null, famille: string | null = 'Pousser', branche = 'Force') => ({ id, titre: id, branche, famille, niveau, video_url: null });
+  const fiches = [f('a', 1), f('b', 2), f('c', 2), f('d', 3), f('x', 1, 'Pousser', 'Figures'), f('y', 1, 'Tirer'), f('z', null)];
+  it("renvoie les fiches du niveau juste en dessous, même branche et même famille", () => {
+    expect(etapesPrecedentes(fiches[3], fiches).map((x) => x.id)).toEqual(['b', 'c']);
+    expect(etapesPrecedentes(fiches[1], fiches).map((x) => x.id)).toEqual(['a']);
+  });
+  it('rien au début de la chaîne ni sans famille ou niveau', () => {
+    expect(etapesPrecedentes(fiches[0], fiches)).toEqual([]);
+    expect(etapesPrecedentes(fiches[6], fiches)).toEqual([]);
+    expect(etapesPrecedentes(f('n', 2, null), fiches)).toEqual([]);
+  });
+});

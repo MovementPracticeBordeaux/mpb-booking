@@ -10,19 +10,21 @@ import { COULEURS } from '@/lib/theme';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import {
   CAUSES_BLOCAGE, LIBELLES_CAUSE, MOMENTS_DOULEUR, INTENSITES_DOULEUR, LIEN_BLESSURE, POINTS_FLOUS,
-  TEXTE_DOULEUR, TEXTE_DOULEUR_VIVE, TEXTE_ANCIENNE_BLESSURE, TEXTE_FORCE, TEXTE_COMPREHENSION, TEXTE_AMPLITUDE, TEXTE_APPREHENSION,
+  TEXTE_DOULEUR, TEXTE_DOULEUR_VIVE, TEXTE_ANCIENNE_BLESSURE, TEXTE_FORCE, TEXTE_COMPREHENSION, TEXTE_MOBILITE, TEXTE_APPREHENSION, TEXTE_SANS_REGRESSION,
   regressionDepuisConsigne, nettoyerSignalement, type Blocage, type CauseBlocage,
 } from '@/lib/mentorship-blocage';
 import { signalerBlocage } from './actions';
 
 type Outil = { nom: string; videoUrl: string };
-type Ctx = { blocages: Blocage[]; ajouter: (b: Blocage) => void; outilsRecup: Outil[]; blessures: string | null; actif: boolean };
-const BlocagesContext = createContext<Ctx>({ blocages: [], ajouter: () => {}, outilsRecup: [], blessures: null, actif: false });
+type Ctx = { blocages: Blocage[]; ajouter: (b: Blocage) => void; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; blessures: string | null; actif: boolean };
+const BlocagesContext = createContext<Ctx>({ blocages: [], ajouter: () => {}, outilsRecup: [], regressions: {}, blessures: null, actif: false });
 
-export function BlocagesProvider({ initiaux, outilsRecup, blessures, children }: { initiaux: Blocage[]; outilsRecup: Outil[]; blessures: string | null; children: ReactNode }) {
+// regressions : par exercice (module_id), l'étape précédente de sa chaîne de
+// progression (outil Progression), calculée côté serveur.
+export function BlocagesProvider({ initiaux, outilsRecup, regressions, blessures, children }: { initiaux: Blocage[]; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; blessures: string | null; children: ReactNode }) {
   const [blocages, setBlocages] = useState(initiaux);
   return (
-    <BlocagesContext.Provider value={{ blocages, ajouter: (b) => setBlocages((l) => [b, ...l]), outilsRecup, blessures, actif: true }}>
+    <BlocagesContext.Provider value={{ blocages, ajouter: (b) => setBlocages((l) => [b, ...l]), outilsRecup, regressions, blessures, actif: true }}>
       {children}
     </BlocagesContext.Provider>
   );
@@ -82,7 +84,7 @@ export function BoutonBlocage({ moduleId, exercice, couleur, onOuvrirVideo, onTh
               ) : !dernier.traite && (
                 <p style={texte}>Sylvain a bien reçu ton signalement. En attendant sa réponse :</p>
               )}
-              <Pistes blocage={dernier} exercice={exercice} couleur={couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie} />
+              <Pistes moduleId={moduleId} blocage={dernier} exercice={exercice} couleur={couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie} />
               <button type="button" onClick={() => setNouveau(true)} style={{ fontSize: 12, color: COULEURS.texteFaible, background: 'none', border: 'none', padding: 0, marginTop: 10, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}>
                 Signaler un autre blocage
               </button>
@@ -181,12 +183,13 @@ function Formulaire({ moduleId, couleur, onEnvoye, onAnnuler }: { moduleId: stri
   );
 }
 
-function Pistes({ blocage, exercice, couleur, onOuvrirVideo, onTheorie }: {
-  blocage: Blocage; exercice: ExerciceMentorship; couleur: string;
+function Pistes({ moduleId, blocage, exercice, couleur, onOuvrirVideo, onTheorie }: {
+  moduleId: string; blocage: Blocage; exercice: ExerciceMentorship; couleur: string;
   onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: () => void;
 }) {
-  const { outilsRecup, blessures } = useBlocages();
+  const { outilsRecup, blessures, regressions } = useBlocages();
   const regression = regressionDepuisConsigne(exercice.consigne);
+  const etapesAvant = regressions[moduleId] ?? [];
   const outils = (exercice.outils ?? []).filter((o) => o.videoUrl);
   const d = blocage.details ?? {};
 
@@ -197,11 +200,15 @@ function Pistes({ blocage, exercice, couleur, onOuvrirVideo, onTheorie }: {
       ))}
     </div>
   );
-  const blocRegression = regression && (
+  const aRegression = etapesAvant.length > 0 || !!regression;
+  const blocRegression = aRegression ? (
     <div style={{ borderLeft: `3px solid ${couleur}`, paddingLeft: 10, margin: '0 0 10px' }}>
-      <p style={{ fontSize: 12, color: couleur, fontWeight: 700, margin: '0 0 2px' }}>Version plus accessible</p>
-      <p style={{ ...texte, margin: 0 }}>{regression}</p>
+      <p style={{ fontSize: 12, color: couleur, fontWeight: 700, margin: '0 0 6px' }}>Version plus facile : l'étape d'avant</p>
+      {boutonsVideo(etapesAvant)}
+      {regression && <p style={{ ...texte, margin: 0 }}>{regression}</p>}
     </div>
+  ) : (
+    <p style={{ ...texte, fontStyle: 'italic' }}>{TEXTE_SANS_REGRESSION}</p>
   );
   const titreOutils = (t: string) => <p style={{ fontSize: 11, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700, margin: '4px 0 6px' }}>{t}</p>;
 
@@ -227,13 +234,12 @@ function Pistes({ blocage, exercice, couleur, onOuvrirVideo, onTheorie }: {
         </>
       );
     default: {
-      const intro = blocage.cause === 'force' ? TEXTE_FORCE : blocage.cause === 'amplitude' ? TEXTE_AMPLITUDE : TEXTE_APPREHENSION;
+      const intro = blocage.cause === 'force' ? TEXTE_FORCE : blocage.cause === 'mobilite' ? TEXTE_MOBILITE : TEXTE_APPREHENSION;
       return (
         <>
           <p style={texte}>{intro}</p>
           {blocRegression}
           {outils.length > 0 && <>{titreOutils('Outils pour progresser')}{boutonsVideo(outils)}</>}
-          {!regression && outils.length === 0 && <p style={{ ...texte, fontStyle: 'italic' }}>Sylvain te proposera une adaptation dans sa réponse.</p>}
         </>
       );
     }

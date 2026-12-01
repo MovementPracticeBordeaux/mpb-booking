@@ -10,7 +10,7 @@ import type { QuestionRevision } from './RevisionDuJour';
 import { choisirQuestionDuJour, serieSemaines, calculerBadges, xpPresence, xpPrioriteTenue, type LigneRevision } from '@/lib/mentorship-engagement';
 import { CoeursProvider } from './Coeurs';
 import { BlocagesProvider } from './Blocages';
-import type { Blocage } from '@/lib/mentorship-blocage';
+import { etapesPrecedentes, type Blocage, type FicheChaine } from '@/lib/mentorship-blocage';
 import type { BilanEntree } from '@/lib/mentorship-bilan-entree';
 import { DOMAINE_COULEURS, DOMAINE_LABELS, COULEUR_TRONC, type Domaine } from '@/lib/mentorship-modules';
 
@@ -240,6 +240,33 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     .flatMap((n) => (n.exercices ?? []).filter((e) => e.theme === 'recuperation' && e.videoUrl))
     .map((e) => [e.nom, { nom: e.nom, videoUrl: e.videoUrl }])).values()];
 
+  // Version plus facile d'un exercice : l'étape précédente de sa chaîne dans
+  // l'outil Progression (même branche, même famille, niveau juste en dessous).
+  // Une fiche qui n'apparaît que dans des niveaux encore fermés n'est pas proposée.
+  const { data: fichesData } = await supabase.from('objectifs_mentorship').select('id, titre, branche, famille, niveau, video_url');
+  const fiches = (fichesData ?? []) as FicheChaine[];
+  const idVideo = (url: string) => url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{6,})/)?.[1] ?? url.trim();
+  const ficheParVideo = new Map(fiches.filter((f) => f.video_url).map((f) => [idVideo(f.video_url!), f]));
+  const videosOuvertes = new Set<string>();
+  const videosDansArbre = new Set<string>();
+  for (const n of TOUS_LES_NOEUDS) {
+    const ouvert = estNoeudDeverrouille(n, idsNoeudsAcquis, armureAcceleree);
+    for (const e of [...(n.exercices ?? []), ...(n.progressionBonus ?? [])]) {
+      if (!e.videoUrl) continue;
+      videosDansArbre.add(idVideo(e.videoUrl));
+      if (ouvert) videosOuvertes.add(idVideo(e.videoUrl));
+    }
+  }
+  const regressions: Record<string, { nom: string; videoUrl: string }[]> = {};
+  for (const n of TOUS_LES_NOEUDS) {
+    for (const e of [...(n.exercices ?? []), ...(n.progressionBonus ?? [])]) {
+      const fiche = e.videoUrl ? ficheParVideo.get(idVideo(e.videoUrl)) : undefined;
+      if (!fiche) continue;
+      const avant = etapesPrecedentes(fiche, fiches).filter((f) => f.video_url && (!videosDansArbre.has(idVideo(f.video_url)) || videosOuvertes.has(idVideo(f.video_url))));
+      if (avant.length > 0) regressions[`${n.id}::${e.id}`] = avant.map((f) => ({ nom: f.titre, videoUrl: f.video_url! }));
+    }
+  }
+
   const troncPublic = TRONC.map(noeudSansReponses);
   const branchesPublic = BRANCHES.map(noeudSansReponses);
 
@@ -262,7 +289,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
-      <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} blessures={bilanEntree?.blessures ?? null}>
+      <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}
         branches={branchesPublic}

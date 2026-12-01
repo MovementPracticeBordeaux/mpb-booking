@@ -1,5 +1,5 @@
 // Signalement de blocage : l'élève qui coince sur un exercice dit pourquoi
-// (force, douleur, compréhension, amplitude, appréhension). Le site lui
+// (force, douleur, compréhension, mobilité, appréhension). Le site lui
 // propose des pistes tirées du contenu existant (régression écrite dans la
 // consigne, outils liés à l'exercice, vidéo de référence, théorie, outils
 // de récupération) et Sylvain reçoit chaque signalement pour y répondre.
@@ -7,13 +7,13 @@
 // Rien ici ne pose de diagnostic : Sylvain n'est pas professionnel de santé,
 // les pistes servent à adapter la pratique, pas à soigner.
 
-export type CauseBlocage = 'force' | 'douleur' | 'comprehension' | 'amplitude' | 'apprehension';
+export type CauseBlocage = 'force' | 'douleur' | 'comprehension' | 'mobilite' | 'apprehension';
 
 export const CAUSES_BLOCAGE: { cle: CauseBlocage; label: string; detail: string }[] = [
   { cle: 'force', label: 'Je manque de force', detail: "Je n'arrive pas encore au nombre de répétitions, à la tenue ou à la charge." },
   { cle: 'douleur', label: "J'ai une douleur", detail: "Quelque chose fait mal pendant ou après l'exercice." },
   { cle: 'comprehension', label: "Je ne comprends pas l'exercice", detail: "La position, le mouvement ou l'objectif n'est pas clair." },
-  { cle: 'amplitude', label: "Je manque d'amplitude", detail: "Je n'arrive pas à aller assez loin dans la position (souplesse, mobilité)." },
+  { cle: 'mobilite', label: 'Je manque de mobilité', detail: "Je n'arrive pas à aller assez loin dans la position." },
   { cle: 'apprehension', label: "J'ai de l'appréhension", detail: "J'ai peur de tomber, de me faire mal, ou je n'ose pas me lancer." },
 ];
 
@@ -81,6 +81,20 @@ export function regressionDepuisConsigne(consigne?: string | null): string | nul
   return texte ? texte.charAt(0).toUpperCase() + texte.slice(1) : null;
 }
 
+// Version plus facile = l'étape précédente dans la chaîne de progression de
+// l'outil Progression (fiches de même branche et même famille, classées par
+// niveau). Renvoie les fiches du niveau immédiatement inférieur (il peut y en
+// avoir plusieurs au même niveau), ou rien si l'exercice ouvre sa chaîne ou
+// n'en a pas.
+export type FicheChaine = { id: string; titre: string; branche: string | null; famille: string | null; niveau: number | null; video_url: string | null };
+export function etapesPrecedentes(fiche: FicheChaine, fiches: FicheChaine[]): FicheChaine[] {
+  if (!fiche.famille || fiche.niveau === null) return [];
+  const avant = fiches.filter((f) => f.id !== fiche.id && f.branche === fiche.branche && f.famille === fiche.famille && f.niveau !== null && f.niveau < fiche.niveau!);
+  if (avant.length === 0) return [];
+  const niveau = Math.max(...avant.map((f) => f.niveau!));
+  return avant.filter((f) => f.niveau === niveau);
+}
+
 // Résumé d'une ligne, pour la file de Sylvain et les notifications.
 export function resumeBlocage(b: Pick<Blocage, 'cause' | 'details'>): string {
   const d = b.details ?? {};
@@ -105,5 +119,6 @@ export const TEXTE_DOULEUR_VIVE = "Tu signales une douleur vive : arrête cet ex
 export const TEXTE_ANCIENNE_BLESSURE = "Tu fais le lien avec une ancienne blessure : précise-la dans ton message si ce n'est pas déjà fait, pour que Sylvain adapte le travail.";
 export const TEXTE_FORCE = "Rien d'anormal : la force se construit sur des semaines. Garde l'objectif en tête, et travaille avec les pistes ci-dessous en attendant.";
 export const TEXTE_COMPREHENSION = "Revois la vidéo de référence et la consigne, puis relis la théorie du niveau. Sylvain te répond sur le point qui reste flou.";
-export const TEXTE_AMPLITUDE = "L'amplitude se gagne avec de la régularité : les outils liés à cet exercice sont là pour ça.";
+export const TEXTE_MOBILITE = "La mobilité se gagne avec de la régularité : les outils liés à cet exercice sont là pour ça.";
+export const TEXTE_SANS_REGRESSION = "Pas de version plus facile dans la chaîne de progression de cet exercice : Sylvain t'en proposera une dans sa réponse.";
 export const TEXTE_APPREHENSION = "L'appréhension est normale sur ce genre d'exercice. Dis à Sylvain ce qui t'arrête : il te proposera une étape intermédiaire.";
