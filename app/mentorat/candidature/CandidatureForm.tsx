@@ -35,8 +35,8 @@ export default function CandidatureForm() {
       </div>
 
       <div>
-        <label htmlFor="telephone" style={labelStyle}>Téléphone (optionnel)</label>
-        <input id="telephone" name="telephone" type="tel" style={champStyle} />
+        <label htmlFor="telephone" style={labelStyle}>Téléphone</label>
+        <input id="telephone" name="telephone" type="tel" required autoComplete="tel" inputMode="tel" placeholder="06 12 34 56 78" style={champStyle} />
       </div>
 
       <div>

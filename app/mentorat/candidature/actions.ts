@@ -16,13 +16,17 @@ export async function envoyerCandidature(formData: FormData) {
 
   const nom = (formData.get('nom') as string)?.trim();
   const email = (formData.get('email') as string)?.trim();
-  const telephone = (formData.get('telephone') as string)?.trim() || null;
+  const telephone = (formData.get('telephone') as string)?.trim() ?? '';
   const niveau = formData.get('niveau') as string;
   const duree = formData.get('duree') as string;
   const objectifs = (formData.get('objectifs') as string)?.trim();
 
   if (!nom) echouer('Merci d\'indiquer ton nom.');
   if (!email || !email.includes('@')) echouer('Merci d\'indiquer une adresse email valide.');
+  // Téléphone obligatoire : Sylvain doit pouvoir joindre chaque candidat.
+  // 9 à 15 chiffres, espaces, points, tirets, parenthèses et « + » tolérés.
+  const chiffres = telephone.replace(/[\s.\-()]/g, '').replace(/^\+/, '');
+  if (!/^\d{9,15}$/.test(chiffres)) echouer('Merci d\'indiquer un numéro de téléphone valide.');
   if (!niveau) echouer('Merci d\'indiquer ton niveau actuel.');
   if (!duree) echouer('Merci d\'indiquer la durée souhaitée.');
   if (!objectifs || objectifs.length < 10) echouer('Merci de préciser un peu tes objectifs.');
