@@ -2,7 +2,8 @@ import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { redirect } from 'next/navigation';
 import { BRANCHES, TRONC, TOUS_LES_NOEUDS, DOMAINE_LABELS, Domaine } from '@/lib/mentorship-modules';
 import { COULEURS, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
-import { validerSoumission, refuserSoumission } from './actions';
+import { validerSoumission, refuserSoumission, repondreBlocage } from './actions';
+import { resumeBlocage, LIBELLES_CAUSE, type Blocage } from '@/lib/mentorship-blocage';
 import FormulaireRefus from './FormulaireRefus';
 import { LIBELLES_EXPERIENCE, LIBELLES_SEANCES, NOMS_COURTS_QUALITES, type BilanEntree } from '@/lib/mentorship-bilan-entree';
 import { bilanDepuis, etapeEnCours, lundiDeLaSemaine } from '@/lib/mentorship-bilan';
@@ -137,6 +138,32 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
     };
   }
 
+  // Blocages signalés par les élèves : à traiter, puis les derniers traités.
+  const [{ data: blocagesOuverts }, { data: blocagesTraites }, { data: blocagesTous }] = await Promise.all([
+    admin.from('mentorship_blocage').select('*').eq('traite', false).order('cree_le', { ascending: true }).limit(100),
+    admin.from('mentorship_blocage').select('*').eq('traite', true).order('cree_le', { ascending: false }).limit(5),
+    admin.from('mentorship_blocage').select('module_id, cause').order('cree_le', { ascending: false }).limit(2000),
+  ]);
+  type LigneBlocage = Blocage & { eleve_id: string };
+  const lignesBlocage = [...(blocagesOuverts ?? []), ...(blocagesTraites ?? [])] as LigneBlocage[];
+  const idsAuteursBlocage = [...new Set(lignesBlocage.map((b) => b.eleve_id))];
+  const { data: profilsBlocage } = idsAuteursBlocage.length > 0
+    ? await admin.from('profiles').select('id, email, nom').in('id', idsAuteursBlocage)
+    : { data: [] as { id: string; email: string; nom: string | null }[] };
+  const { data: bilansBlocage } = idsAuteursBlocage.length > 0
+    ? await admin.from('mentorship_bilan').select('eleve_id, blessures').in('eleve_id', idsAuteursBlocage)
+    : { data: [] as { eleve_id: string; blessures: string | null }[] };
+  const nomAuteur = (id: string) => { const p = (profilsBlocage ?? []).find((x) => x.id === id); return p?.nom || p?.email || 'Élève'; };
+  const blessuresDe = (id: string) => (bilansBlocage ?? []).find((x) => x.eleve_id === id)?.blessures ?? null;
+  // Exercices les plus souvent signalés (à partir de 2), pour repérer un contenu à revoir.
+  const compteParExercice = new Map<string, { total: number; causes: Map<string, number> }>();
+  for (const b of blocagesTous ?? []) {
+    const c = compteParExercice.get(b.module_id) ?? { total: 0, causes: new Map() };
+    c.total += 1; c.causes.set(b.cause, (c.causes.get(b.cause) ?? 0) + 1);
+    compteParExercice.set(b.module_id, c);
+  }
+  const exercicesSignales = [...compteParExercice.entries()].filter(([, c]) => c.total >= 2).sort((a, b) => b[1].total - a[1].total).slice(0, 5);
+
   return (
     <main style={{ maxWidth: 1160, margin: '0 auto', padding: 20 }}>
       <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(28px, 7vw, 40px)', letterSpacing: 0.5, marginBottom: 4 }}>
@@ -148,6 +175,51 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
 
       {searchParams.succes && <p style={{ border: '1px solid #4caf7d', background: 'rgba(80,200,120,0.12)', color: '#9ef29e', borderRadius: 10, padding: '10px 14px', fontSize: 13, margin: '0 0 16px' }}>{searchParams.succes}</p>}
       {searchParams.erreur && <p style={{ border: '1px solid #ff6b6b', background: 'rgba(255,107,107,0.1)', color: '#ff6b6b', borderRadius: 10, padding: '10px 14px', fontSize: 13, margin: '0 0 16px' }}>{searchParams.erreur}</p>}
+
+      <h2 id="blocages" style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, letterSpacing: 0.3, margin: '0 0 10px' }}>Blocages signalés ({(blocagesOuverts ?? []).length} à traiter)</h2>
+      {lignesBlocage.length === 0 ? (
+        <p style={{ color: COULEURS.texteFaible, fontSize: 13, margin: '0 0 28px' }}>Aucun blocage signalé pour l'instant.</p>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
+          {lignesBlocage.map((b) => {
+            const infos = infosPourModuleId(b.module_id);
+            const blessures = b.cause === 'douleur' ? blessuresDe(b.eleve_id) : null;
+            return (
+              <div key={b.id} style={{ border: `1px solid ${b.traite ? COULEURS.bordure : b.cause === 'douleur' ? '#ff9f43' : '#029FD6'}`, borderRadius: 12, padding: '12px 14px', opacity: b.traite ? 0.6 : 1 }}>
+                <p style={{ margin: 0, fontSize: 14 }}>
+                  <strong>{nomAuteur(b.eleve_id)}</strong> · {infos.titre}
+                  <span style={{ color: COULEURS.texteFaible, fontSize: 12 }}> — {infos.sousTitre} · {new Date(b.cree_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}{b.traite ? ' · traité' : ''}</span>
+                </p>
+                <p style={{ margin: '6px 0 0', fontSize: 13, color: b.cause === 'douleur' ? '#ff9f43' : COULEURS.texte, fontWeight: 600 }}>{resumeBlocage(b)}</p>
+                {b.message && <p style={{ margin: '6px 0 0', fontSize: 13, color: COULEURS.texteAtt, whiteSpace: 'pre-line', borderLeft: `3px solid ${COULEURS.bordure}`, paddingLeft: 10 }}>{b.message}</p>}
+                {blessures && <p style={{ margin: '6px 0 0', fontSize: 12, color: COULEURS.texteFaible }}>Blessures notées au bilan : {blessures}</p>}
+                {b.reponse && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#029FD6', whiteSpace: 'pre-line' }}>Ta réponse : {b.reponse}</p>}
+                {!b.traite && (
+                  <form action={repondreBlocage} style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <input type="hidden" name="blocage_id" value={b.id} />
+                    <textarea name="reponse" rows={3} placeholder="Ta réponse à l'élève (adaptation, conseil, question…)"
+                      style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, padding: '8px 12px', borderRadius: 8, border: `1px solid ${COULEURS.bordure}`, background: COULEURS.surfaceForte, color: COULEURS.texte, fontFamily: 'inherit', resize: 'vertical' }} />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <button type="submit" style={{ fontSize: 13, padding: '8px 16px', borderRadius: 999, border: '1px solid #029FD6', background: 'rgba(2,159,214,0.12)', color: '#029FD6', cursor: 'pointer' }}>Envoyer la réponse</button>
+                      <button type="submit" name="sans_reponse" value="1" style={{ fontSize: 13, padding: '8px 16px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer' }}>Marquer traité sans répondre</button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {exercicesSignales.length > 0 && (
+        <div style={{ border: `1px dashed ${COULEURS.bordure}`, borderRadius: 12, padding: '12px 14px', margin: '-14px 0 28px' }}>
+          <p style={{ margin: '0 0 6px', fontSize: 12, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>Exercices les plus signalés</p>
+          {exercicesSignales.map(([moduleId, c]) => (
+            <p key={moduleId} style={{ margin: '4px 0 0', fontSize: 13 }}>
+              {infosPourModuleId(moduleId).titre} — {c.total} signalements ({[...c.causes.entries()].map(([k, n]) => `${LIBELLES_CAUSE[k as keyof typeof LIBELLES_CAUSE] ?? k} : ${n}`).join(', ')})
+            </p>
+          ))}
+        </div>
+      )}
 
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, letterSpacing: 0.3, margin: '0 0 10px' }}>Mes élèves ({eleves.length})</h2>
       {eleves.length === 0 ? (

@@ -67,3 +67,47 @@ export async function notifierRetourVideo(eleveId: string, moduleId: string, res
     // non bloquant
   }
 }
+
+// Un élève signale un blocage : push + email à Sylvain (tous les signalements).
+export async function notifierBlocage(eleveId: string, moduleId: string, resume: string, message: string | null) {
+  try {
+    const { data: profil } = await supabaseAdmin().from('profiles').select('nom, email').eq('id', eleveId).maybeSingle();
+    const qui = profil?.nom || profil?.email || 'Un élève';
+    const { exercice, niveau } = libelleModule(moduleId);
+    await alerterAdminPush('Mentorat — blocage signalé', `${qui} · ${exercice} : ${resume}`, '/admin/mentorship#blocages');
+    const destinataire = process.env.ADMIN_ALERT_EMAIL;
+    if (destinataire) {
+      const html = `
+        <p><strong>${echapper(qui)}</strong> signale un blocage sur <strong>${echapper(exercice)}</strong> (${echapper(niveau)}).</p>
+        <p>${echapper(resume)}</p>
+        ${message ? `<p style="border-left:3px solid #ff00aa;padding-left:12px;color:#333">${echapper(message).replace(/\n/g, '<br>')}</p>` : ''}
+        <p><a href="${URL_SITE}/admin/mentorship#blocages">Répondre depuis l'admin</a></p>`;
+      await envoyerEmail(destinataire, `Mentorat — blocage : ${exercice}`, html);
+    }
+  } catch {
+    // non bloquant
+  }
+}
+
+// Sylvain a répondu à un signalement : push + email à l'élève.
+export async function notifierReponseBlocage(eleveId: string, moduleId: string, reponse: string) {
+  const { exercice } = libelleModule(moduleId);
+  try {
+    await envoyerPushAEleve(eleveId, `Sylvain a répondu : ${exercice}`, reponse.slice(0, 140), '/mentorship');
+  } catch {
+    // non bloquant
+  }
+  try {
+    const { data: profil } = await supabaseAdmin().from('profiles').select('email, nom').eq('id', eleveId).maybeSingle();
+    if (!profil?.email) return;
+    const html = `
+      <p>Bonjour${profil.nom ? ` ${echapper(profil.nom)}` : ''},</p>
+      <p>Sylvain a répondu à ton signalement sur <strong>${echapper(exercice)}</strong> :</p>
+      <p style="border-left:3px solid #ff00aa;padding-left:12px;color:#333">${echapper(reponse).replace(/\n/g, '<br>')}</p>
+      <p><a href="${URL_SITE}/mentorship">Ouvrir mon Mentorat</a></p>
+      <p>— Movement Practice Bordeaux</p>`;
+    await envoyerEmail(profil.email, `Mentorat — réponse sur ${exercice}`, html);
+  } catch {
+    // non bloquant
+  }
+}

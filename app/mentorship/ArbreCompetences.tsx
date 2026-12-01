@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -27,6 +27,7 @@ import ChecklistNoeud from './ChecklistNoeud';
 import JournalDuNoeud from './JournalDuNoeud';
 import JournalComplet from './JournalComplet';
 import SuiviPerf, { usePerfs } from './SuiviPerf';
+import { BoutonBlocage, useBlocages } from './Blocages';
 import SeanceDuJour, { useDureeSeance, type ElementSeance, type InfosCycle } from './SeanceDuJour';
 import { BoutonCoeur, useCoeurs } from './Coeurs';
 import GuideMentorat, { CLE_GUIDE_VU } from './GuideMentorat';
@@ -649,6 +650,7 @@ export default function ArbreCompetences({
     });
   }
   const { coeurs } = useCoeurs();
+  const { blocages } = useBlocages();
   const [dureeSeance] = useDureeSeance();
   const formaterDureeCourte = (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
   // Priorité du jour : l'élève choisit chaque jour ce qui sera « l'essentiel »
@@ -1211,6 +1213,25 @@ export default function ArbreCompetences({
             </button>
           </> });
       }
+    }
+    // Réponses de Sylvain aux blocages signalés (30 derniers jours).
+    const reponsesBlocage = blocages.filter((b) => b.reponse && b.repondu_le && Date.now() - new Date(b.repondu_le).getTime() < 30 * 86400000);
+    if (reponsesBlocage.length > 0) {
+      postIts.push({ id: `blocage-${reponsesBlocage.map((b) => b.id.slice(0, 8)).join('+')}`, titre: 'Réponse de Sylvain', icone: <LifeBuoy size={20} />, couleur: '#029FD6', importance: 95,
+        contenu: <>
+          {reponsesBlocage.slice(0, 3).map((b) => {
+            const [nId, eId] = b.module_id.split('::');
+            const n = [...tronc, ...branches].find((x) => x.id === nId);
+            const ex = n ? [...(n.exercices ?? []), ...(n.progressionBonus ?? [])].find((e) => e.id === eId) : undefined;
+            return (
+              <div key={b.id} style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 11, color: '#029FD6', letterSpacing: 0.8, fontWeight: 600, margin: '0 0 4px' }}>{(ex?.nom ?? 'Exercice').toUpperCase()}</p>
+                <p style={{ ...texte, whiteSpace: 'pre-line' }}>{b.reponse}</p>
+                {n && <button type="button" onClick={() => entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'pratique')} style={{ ...lien, color: '#029FD6' }}>Voir l'exercice →</button>}
+              </div>
+            );
+          })}
+        </> });
     }
     if (coupsDeCoeur.length > 0) {
       postIts.push({ id: `coeurs-${coupsDeCoeur.length}`, titre: 'Pour le plaisir', icone: <Heart size={20} />, couleur: '#FF2D78', importance: 10,
@@ -1897,7 +1918,7 @@ export default function ArbreCompetences({
 
       {onglet === 'arbre' && !vueBranche && seanceOuverte && (
         <>
-          <SeanceDuJour {...planSeance()} onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} />
+          <SeanceDuJour {...planSeance()} onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
           {videoOuverteChemin && (
             <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
           )}
@@ -2947,6 +2968,10 @@ function BlocExercice({
                 ))}
               </div>
             </div>
+          )}
+
+          {!estOutilSante && !estAdmin && statutEx !== 'acquis' && (
+            <BoutonBlocage moduleId={moduleIdExercice(noeud, exercice)} exercice={exercice} couleur={teinte} onOuvrirVideo={onOuvrirVideo} />
           )}
 
           {!estOutilSante && !estAdmin && statutEx === 'refuse' && prog?.commentaire_coach && (

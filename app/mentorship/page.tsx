@@ -1,6 +1,6 @@
 import { supabaseServer } from '@/lib/supabase-server';
 import { redirect } from 'next/navigation';
-import { TRONC, BRANCHES, TOUS_LES_NOEUDS, STRUCTURE_SEANCE, noeudSansReponses, statutXP, xpGagneParNoeud, niveauGlobal, courbeXPParJour, estNoeudAcquisDepuisProgression, xpNoeudExercices, pourcentageFlammeNoeud, badgeEleve } from '@/lib/mentorship-modules';
+import { TRONC, BRANCHES, TOUS_LES_NOEUDS, STRUCTURE_SEANCE, noeudSansReponses, statutXP, xpGagneParNoeud, niveauGlobal, courbeXPParJour, estNoeudAcquisDepuisProgression, estNoeudDeverrouille, xpNoeudExercices, pourcentageFlammeNoeud, badgeEleve } from '@/lib/mentorship-modules';
 import { calculerStatsProgression } from '@/lib/stats-progression';
 import { palierMaxDeFormule } from '@/lib/formules';
 import { COULEURS, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
@@ -9,6 +9,8 @@ import { PerfsProvider, type Perf } from './SuiviPerf';
 import type { QuestionRevision } from './RevisionDuJour';
 import { choisirQuestionDuJour, serieSemaines, calculerBadges, xpPresence, xpPrioriteTenue, type LigneRevision } from '@/lib/mentorship-engagement';
 import { CoeursProvider } from './Coeurs';
+import { BlocagesProvider } from './Blocages';
+import type { Blocage } from '@/lib/mentorship-blocage';
 import type { BilanEntree } from '@/lib/mentorship-bilan-entree';
 import { DOMAINE_COULEURS, DOMAINE_LABELS, COULEUR_TRONC, type Domaine } from '@/lib/mentorship-modules';
 
@@ -227,6 +229,17 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     nbRevisionsJustes: revisions.reduce((s, r) => s + (r.nb_justes ?? 0), 0),
   });
 
+  // Signalements de blocage (et réponses de Sylvain), et outils de récupération
+  // des niveaux déjà ouverts, proposés en cas de douleur.
+  const { data: blocagesData } = await supabase.from('mentorship_blocage')
+    .select('id, module_id, cause, details, message, cree_le, reponse, repondu_le, traite')
+    .eq('eleve_id', user.id).order('cree_le', { ascending: false }).limit(200);
+  const blocages = (blocagesData ?? []) as Blocage[];
+  const outilsRecup = [...new Map(TOUS_LES_NOEUDS
+    .filter((n) => estNoeudDeverrouille(n, idsNoeudsAcquis, armureAcceleree))
+    .flatMap((n) => (n.exercices ?? []).filter((e) => e.theme === 'recuperation' && e.videoUrl))
+    .map((e) => [e.nom, { nom: e.nom, videoUrl: e.videoUrl }])).values()];
+
   const troncPublic = TRONC.map(noeudSansReponses);
   const branchesPublic = BRANCHES.map(noeudSansReponses);
 
@@ -249,6 +262,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
+      <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}
         branches={branchesPublic}
@@ -270,6 +284,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         armureAcceleree={armureAcceleree}
         bilanEntree={bilanEntree}
       />
+      </BlocagesProvider>
       </CoeursProvider>
       </PerfsProvider>
     </main>

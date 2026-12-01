@@ -4,7 +4,7 @@ import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { BRANCHES, TRONC } from '@/lib/mentorship-modules';
-import { notifierRetourVideo } from '@/lib/mentorship-notifs';
+import { notifierRetourVideo, notifierReponseBlocage } from '@/lib/mentorship-notifs';
 
 function echouer(message: string): never {
   redirect(`/admin/mentorship?erreur=${encodeURIComponent(message)}`);
@@ -87,4 +87,22 @@ export async function refuserSoumission(formData: FormData) {
   await notifierRetourVideo(eleveId, moduleId, 'refuse', commentaire);
   revalidatePath('/admin/mentorship');
   reussir('Retour envoyé à l\'élève.');
+}
+
+// Réponse à un signalement de blocage (facultative) : l'élève la voit sous
+// l'exercice et la reçoit par push + email. Dans tous les cas, le signalement
+// passe en « traité ».
+export async function repondreBlocage(formData: FormData) {
+  await verifierAdmin();
+  const admin = supabaseAdmin();
+  const id = String(formData.get('blocage_id') ?? '');
+  const reponse = formData.get('sans_reponse') ? '' : String(formData.get('reponse') ?? '').trim().slice(0, 2000);
+  const { data: b } = await admin.from('mentorship_blocage').select('eleve_id, module_id').eq('id', id).maybeSingle();
+  if (!b) echouer('Signalement introuvable.');
+  const maj = reponse ? { reponse, repondu_le: new Date().toISOString(), traite: true } : { traite: true };
+  const { error } = await admin.from('mentorship_blocage').update(maj).eq('id', id);
+  if (error) echouer(error.message);
+  if (reponse) await notifierReponseBlocage(b.eleve_id, b.module_id, reponse);
+  revalidatePath('/admin/mentorship');
+  reussir(reponse ? 'Réponse envoyée.' : 'Signalement marqué comme traité.');
 }

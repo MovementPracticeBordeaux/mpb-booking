@@ -1,6 +1,7 @@
 'use server';
 
-import { notifierVideoSoumise } from '@/lib/mentorship-notifs';
+import { notifierVideoSoumise, notifierBlocage } from '@/lib/mentorship-notifs';
+import { nettoyerSignalement, resumeBlocage, type Blocage } from '@/lib/mentorship-blocage';
 import { prochaineRevision, INTERVALLES_REVISION_JOURS } from '@/lib/mentorship-engagement';
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
@@ -279,4 +280,25 @@ export async function repondreRevision(questionId: string, reponse: number): Pro
   if (error) return echec;
 
   return { ok: true, juste, bonneReponse: question.bonneReponse, prochaineDansJours: INTERVALLES_REVISION_JOURS[suite.boite] };
+}
+
+// Signalement de blocage sur un exercice : enregistré, puis Sylvain est
+// prévenu (push + email). Renvoie la ligne créée pour l'affichage immédiat.
+export async function signalerBlocage(moduleId: string, cause: string, reponses: Record<string, string>): Promise<{ ok: true; blocage: Blocage } | { ok: false; erreur: string }> {
+  const supabase = supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, erreur: 'Connecte-toi pour envoyer ton signalement.' };
+  const [noeudId, exerciceId] = String(moduleId).split('::');
+  const noeud = TOUS_LES_NOEUDS.find((n) => n.id === noeudId);
+  const existe = noeud && [...(noeud.exercices ?? []), ...(noeud.progressionBonus ?? [])].some((e) => e.id === exerciceId);
+  if (!existe) return { ok: false, erreur: 'Exercice introuvable.' };
+  const propre = nettoyerSignalement(cause, reponses ?? {});
+  if (!propre) return { ok: false, erreur: 'Réponds à toutes les questions avant d\'envoyer.' };
+  const { data, error } = await supabase.from('mentorship_blocage')
+    .insert({ eleve_id: user.id, module_id: moduleId, cause: propre.cause, details: propre.details, message: propre.message })
+    .select('id, module_id, cause, details, message, cree_le, reponse, repondu_le, traite')
+    .single();
+  if (error || !data) return { ok: false, erreur: "Ton signalement n'a pas pu être envoyé. Réessaie dans un instant." };
+  await notifierBlocage(user.id, moduleId, resumeBlocage(propre), propre.message);
+  return { ok: true, blocage: data as Blocage };
 }

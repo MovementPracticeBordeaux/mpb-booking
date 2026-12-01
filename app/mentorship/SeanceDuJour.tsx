@@ -16,6 +16,7 @@ import { BoutonCoeur } from './Coeurs';
 import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
+import { BoutonBlocage } from './Blocages';
 import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
 
@@ -142,12 +143,13 @@ function debutSemaine(): Date {
   return d;
 }
 
-export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrirVideo, onFermer }: {
+export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrirVideo, onFermer, onTheorie }: {
   elements: ElementSeance[];
   cycle: InfosCycle | null;
   onChangerCycle: (c: { axe?: any }) => void;
   onOuvrirVideo: (url: string, titre: string) => void;
   onFermer: () => void;
+  onTheorie?: (moduleId: string) => void;
 }) {
   const { parModule } = usePerfs();
   const [ressenti, setRessenti] = useState('');
@@ -284,6 +286,7 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
               </div>
 
               {!e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
+              {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
             </div>
             </li>
           );
