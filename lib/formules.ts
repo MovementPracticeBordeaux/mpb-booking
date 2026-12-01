@@ -39,7 +39,7 @@ export type Formule = {
 // et /mentorat/candidature refuse les nouvelles candidatures. Les élèves déjà
 // actifs gardent l'accès à leur espace Mentorat pendant ce temps.
 // -> Repasser à true une fois la refonte terminée.
-export const MENTORAT_OUVERT = false;
+export const MENTORAT_OUVERT = true;
 
 // Nombre de places ouvertes par session de Mentorat (accompagnement à petit
 // volume, cf. décision du 13/08/2026). Purement informatif pour l'instant :
