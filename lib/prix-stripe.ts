@@ -38,8 +38,8 @@ export const PRICE_IDS: Record<string, string> = {
   // ⚠️ Nouvelles formules (accès complet, différencié par durée seule) — à
   // créer dans Stripe (Produits > Prix, achat ponctuel) puis remplacer ces
   // 3 valeurs avant réouverture du Mentorat :
-  mentorship_3: 'À_CREER_DANS_STRIPE_mentorship_3',
-  mentorship_6: 'À_CREER_DANS_STRIPE_mentorship_6',
-  mentorship_12: 'À_CREER_DANS_STRIPE_mentorship_12',
+  mentorship_3: 'price_1UhmLTA7uUFwYAcPtwBBTuLz',
+  mentorship_6: 'price_1UhmN5A7uUFwYAcPGQE5kpmC',
+  mentorship_12: 'price_1UhmOKA7uUFwYAcPHiJF0mvA',
   post_mentorship: 'price_1U0ftFA7uUFwYAcPwzVQnERa',
 };
