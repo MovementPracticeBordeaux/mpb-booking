@@ -53,7 +53,7 @@ export default function PostIts({ items }: { items: PostIt[] }) {
       <style>{`@keyframes mpbPostIt { 0%, 100% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 14px var(--c); } }
         .mpb-postit-pulse { animation: mpbPostIt 1.8s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .mpb-postit-pulse { animation: none; } }`}</style>
-      <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '8px 4px 10px', justifyContent: 'safe center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '8px 4px 10px', justifyContent: 'center' }}>
         {tries.map((p) => {
           const estOuvert = p.id === ouvert;
           return (
@@ -61,7 +61,7 @@ export default function PostIts({ items }: { items: PostIt[] }) {
               className={p.id === aPulser && !estOuvert ? 'mpb-postit-pulse' : undefined}
               style={{
                 ['--c' as string]: `${p.couleur}88`,
-                position: 'relative', flexShrink: 0, width: 92, minHeight: 78, padding: '10px 8px 8px',
+                position: 'relative', flex: '1 1 68px', maxWidth: 92, minWidth: 0, minHeight: 78, padding: '10px 8px 8px',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
                 // Même langage que les cartes du site : fond sombre, liseré néon de la couleur du message.
                 background: p.termine ? 'rgba(255,255,255,0.02)' : `linear-gradient(180deg, ${p.couleur}14, rgba(12,32,64,0.35))`,

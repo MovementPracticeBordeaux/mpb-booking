@@ -33,7 +33,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
     {
       cible: 'onglets',
       titre: 'Comment valider un niveau',
-      texte: "1. Lis la théorie du niveau, dans l'onglet Théorie. 2. Réponds au QCM, juste en dessous : il faut 80 % de bonnes réponses. Tant qu'il n'est pas réussi, l'onglet Théorie clignote. 3. Entraîne-toi sur les exercices. 4. Quand tu atteins l'objectif d'un exercice, filme-toi et envoie la vidéo. Sylvain la regarde et te répond : validé, ou à retravailler, avec ses conseils. Le niveau est validé quand tous ses exercices le sont.",
+      texte: "1. Lis la théorie du niveau, dans l'onglet Théorie.\n2. Réponds au QCM, juste en dessous : il faut 80 % de bonnes réponses. Tant qu'il n'est pas réussi, l'onglet Théorie clignote.\n3. Entraîne-toi sur les exercices.\n4. Quand tu atteins l'objectif d'un exercice, filme-toi et envoie la vidéo. Sylvain la regarde et te répond : validé, ou à retravailler, avec ses conseils. Le niveau est validé quand tous ses exercices le sont.",
     },
     {
       cible: 'present',
@@ -108,13 +108,13 @@ export default function GuideMentorat({ ouvert, onFermer, avantEtape, branchesOu
   return (
     <div role="dialog" aria-modal="false" aria-label="Visite guidée du Mentorat"
       style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1000, padding: '0 12px 16px', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-      <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 520, background: '#0C2040', border: '1px solid #029FD6', borderRadius: 16, padding: '16px 18px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)' }}>
+      <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 520, background: '#0C2040', border: '1px solid #029FD6', borderRadius: 16, padding: '16px 18px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', maxHeight: '72vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ fontSize: 11, color: '#029FD6', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>Guide · {i + 1} / {ETAPES.length}</span>
           <button type="button" onClick={fermer} aria-label="Fermer le guide" style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', padding: 4, lineHeight: 0 }}><X size={18} /></button>
         </div>
         <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, letterSpacing: 0.3, margin: '6px 0 6px', color: COULEURS.texte }}>{etape.titre}</p>
-        <p style={{ fontSize: 14, color: COULEURS.texteAtt, lineHeight: 1.55, margin: '0 0 14px' }}>{etape.texte}</p>
+        <p style={{ fontSize: 14, color: COULEURS.texteAtt, lineHeight: 1.55, margin: '0 0 14px', whiteSpace: 'pre-line' }}>{etape.texte}</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {i > 0 && (
             <button type="button" onClick={() => setI(i - 1)} style={{ ...bouton, background: 'transparent', border: `1px solid ${COULEURS.bordure}`, color: COULEURS.texteAtt }}>

@@ -144,7 +144,7 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
 
       {((aEncaisser ?? []).length > 0 || (seancesARegler ?? []).length > 0) && (
         <section className="bloc-encaisser">
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .zone-admin main > section.bloc-encaisser {
               border: 1px solid rgba(255,138,0,0.35); border-left: 4px solid #FF8A00; border-radius: 14px;
               background: rgba(255,138,0,0.05); padding: 14px 18px 4px;
@@ -156,7 +156,7 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
             }
             .ligne-encaisser form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
             @media (max-width: 720px) { .ligne-encaisser { grid-template-columns: 1fr; } }
-          `}</style>
+          ` }} />
           <h2>⏳ À encaisser ({(aEncaisser ?? []).length + groupesARegler.size})</h2>
           {(aEncaisser ?? []).map((r) => {
             const p = r.profiles as any;

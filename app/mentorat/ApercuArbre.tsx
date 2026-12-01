@@ -41,7 +41,7 @@ export default function ApercuArbre() {
             const c = DOMAINE_COULEURS[d];
             return (
               <div key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
-                <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(9px, 2.6vw, 12px)', letterSpacing: 0.3, color: c, textTransform: 'uppercase', marginBottom: 10, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(7.5px, 2.15vw, 12px)', letterSpacing: 0, color: c, textTransform: 'uppercase', marginBottom: 10, textAlign: 'center', whiteSpace: 'nowrap' }}>
                   {DOMAINE_LABELS[d]}
                 </span>
                 {([3, 2, 1] as const).map((nv, idx) => (

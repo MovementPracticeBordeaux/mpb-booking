@@ -1433,7 +1433,9 @@ export default function ArbreCompetences({
 
   return (
     <div style={{ fontFamily: POLICE_CORPS }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
+        /* Petits écrans : les accroches des branches sous les icônes prennent trop de place. */
+        @media (max-width: 480px) { .mpb-accroche { display: none; } }
         @keyframes pulse-noeud { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
         @keyframes glow-acquis { 0%, 100% { filter: drop-shadow(0 0 3px currentColor); } 50% { filter: drop-shadow(0 0 8px currentColor); } }
         @keyframes flame-shift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
@@ -1457,7 +1459,7 @@ export default function ArbreCompetences({
           .bloc-exercice-icone { width: 28px !important; height: 28px !important; }
           .bloc-exercice-nom-groupe { gap: 7px !important; }
         }
-      `}</style>
+      ` }} />
 
       {/* Onglets et badge XP sur la même ligne ; le badge ouvre la vue Progression (plus d'onglet dédié). */}
       <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', columnGap: 12, rowGap: 6, marginBottom: 24, borderBottom: `1px solid ${COULEURS.bordure}` }}>
@@ -1943,8 +1945,8 @@ export default function ArbreCompetences({
                       <Pictogramme domaine={d} taille={16} couleur={couleur} />
                     </div>
                   </div>
-                  <p style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 12, letterSpacing: '0.04em', textTransform: 'uppercase', color: couleur, minHeight: 15, lineHeight: 1.15 }}>{DOMAINE_LABELS[d]}</p>
-                  <p style={{ margin: '2px 0 0', fontSize: 10, color: COULEURS.texteFaible, lineHeight: 1.3, minHeight: 26 }}>{DOMAINE_ACCROCHES[d]}</p>
+                  <p style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 'clamp(8px, 2.35vw, 12px)', letterSpacing: '0.01em', textTransform: 'uppercase', color: couleur, minHeight: 15, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{DOMAINE_LABELS[d]}</p>
+                  <p className="mpb-accroche" style={{ margin: '2px 0 0', fontSize: 10, color: COULEURS.texteFaible, lineHeight: 1.3, minHeight: 26 }}>{DOMAINE_ACCROCHES[d]}</p>
                 </button>
               );
             })}

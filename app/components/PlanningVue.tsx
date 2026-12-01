@@ -143,7 +143,7 @@ export default function PlanningVue({
 
   return (
     <div style={{ marginBottom: 40 }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .carrousel-planning {
           display: flex;
           overflow-x: auto;
@@ -168,7 +168,7 @@ export default function PlanningVue({
           .jour-carte-planning { flex-basis: 175px; max-width: 175px; padding: 12px; }
         }
         input[type="date"].champ-date { color-scheme: dark; }
-      `}</style>
+      ` }} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
         <button onClick={() => centrerSur(indexAujourdhui)} style={boutonStyle}>

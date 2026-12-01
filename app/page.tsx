@@ -38,7 +38,7 @@ export default async function AccueilPage() {
 
   return (
     <main>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @keyframes defiler { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         .marquee-piste { display: flex; width: max-content; animation: defiler 22s linear infinite; }
         .marquee-item { font-family: ${POLICE_DISPLAY}; font-size: 28px; letter-spacing: 1px; padding: 0 28px; white-space: nowrap; }
@@ -50,7 +50,7 @@ export default async function AccueilPage() {
         details > summary { cursor: pointer; list-style: none; }
         details > summary::-webkit-details-marker { display: none; }
         @keyframes pulse-evenement { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
-      `}</style>
+      ` }} />
 
       {evenementAVenir && (
         <a

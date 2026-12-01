@@ -284,7 +284,7 @@ export default function AdminSeancesCarousel({
 
   return (
     <div>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .carrousel-admin-seances {
           display: flex;
           overflow-x: auto;
@@ -309,7 +309,7 @@ export default function AdminSeancesCarousel({
           .jour-carte-admin-seances { flex-basis: 200px; max-width: 200px; padding: 12px; }
         }
         input[type="date"].champ-date-admin { color-scheme: dark; }
-      `}</style>
+      ` }} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
         <button type="button" onClick={() => centrerSur(indexAujourdhui)} style={boutonStyle}>
