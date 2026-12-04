@@ -11,6 +11,8 @@ import { choisirQuestionDuJour, serieSemaines, calculerBadges, xpPresence, xpPri
 import { CoeursProvider } from './Coeurs';
 import { BlocagesProvider } from './Blocages';
 import { etapesPrecedentes, type Blocage, type FicheChaine } from '@/lib/mentorship-blocage';
+import type { Ressenti } from '@/lib/mentorship-formats';
+import { FormatsProvider } from './Formats';
 import type { BilanEntree } from '@/lib/mentorship-bilan-entree';
 import { DOMAINE_COULEURS, DOMAINE_LABELS, COULEUR_TRONC, type Domaine } from '@/lib/mentorship-modules';
 
@@ -152,7 +154,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   // Suivi chiffré par objectif (table mentorship_perf) : chargé une fois, partagé à toute la page.
   const { data: perfsData } = await supabase
     .from('mentorship_perf')
-    .select('id, module_id, series, valeur, unite, charge_kg, cree_le')
+    .select('id, module_id, series, valeur, unite, charge_kg, cree_le, test_max')
     .eq('eleve_id', user.id)
     .order('cree_le', { ascending: false })
     .limit(1000);
@@ -243,8 +245,8 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   // Version plus facile d'un exercice : l'étape précédente de sa chaîne dans
   // l'outil Progression (même branche, même famille, niveau juste en dessous).
   // Une fiche qui n'apparaît que dans des niveaux encore fermés n'est pas proposée.
-  const { data: fichesData } = await supabase.from('objectifs_mentorship').select('id, titre, branche, famille, niveau, video_url');
-  const fiches = (fichesData ?? []) as FicheChaine[];
+  const { data: fichesData } = await supabase.from('objectifs_mentorship').select('id, titre, branche, famille, niveau, video_url, sous_groupe');
+  const fiches = (fichesData ?? []) as (FicheChaine & { sous_groupe: string | null })[];
   const idVideo = (url: string) => url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{6,})/)?.[1] ?? url.trim();
   const ficheParVideo = new Map(fiches.filter((f) => f.video_url).map((f) => [idVideo(f.video_url!), f]));
   const videosOuvertes = new Set<string>();
@@ -258,14 +260,25 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     }
   }
   const regressions: Record<string, { nom: string; videoUrl: string }[]> = {};
+  // Zone travaillée (sous-groupe de la bibliothèque) des exercices de mobilité,
+  // pour proposer l'alternance de deux zones opposées.
+  const zones: Record<string, string> = {};
   for (const n of TOUS_LES_NOEUDS) {
     for (const e of [...(n.exercices ?? []), ...(n.progressionBonus ?? [])]) {
       const fiche = e.videoUrl ? ficheParVideo.get(idVideo(e.videoUrl)) : undefined;
       if (!fiche) continue;
+      if (fiche.sous_groupe) zones[`${n.id}::${e.id}`] = fiche.sous_groupe;
       const avant = etapesPrecedentes(fiche, fiches).filter((f) => f.video_url && (!videosDansArbre.has(idVideo(f.video_url)) || videosOuvertes.has(idVideo(f.video_url))));
       if (avant.length > 0) regressions[`${n.id}::${e.id}`] = avant.map((f) => ({ nom: f.titre, videoUrl: f.video_url! }));
     }
   }
+
+  // Ressenti de l'élève par exercice : choisit l'étape (Découverte / Structuré /
+  // Rythmé) et donc le format proposé dans la séance du jour.
+  const { data: ressentisData } = await supabase.from('mentorship_ressenti')
+    .select('module_id, experience, sensation, technique, cree_le')
+    .eq('eleve_id', user.id).order('cree_le', { ascending: false }).limit(500);
+  const ressentis = (ressentisData ?? []) as Ressenti[];
 
   const troncPublic = TRONC.map(noeudSansReponses);
   const branchesPublic = BRANCHES.map(noeudSansReponses);
@@ -289,6 +302,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
+      <FormatsProvider initiaux={ressentis} zones={zones}>
       <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}
@@ -312,6 +326,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         bilanEntree={bilanEntree}
       />
       </BlocagesProvider>
+      </FormatsProvider>
       </CoeursProvider>
       </PerfsProvider>
     </main>

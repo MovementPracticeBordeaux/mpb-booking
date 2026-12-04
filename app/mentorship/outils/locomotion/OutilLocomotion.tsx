@@ -30,8 +30,21 @@ export default function OutilLocomotion() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Depuis la séance du jour : ?bpm=60 règle le métronome, ?ajouter=Nom
+  // ajoute le mouvement (s'il n'y est pas déjà) à la liste du Shaker.
   useEffect(() => {
-    setMouvements(chargerMouvements());
+    let liste = chargerMouvements();
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const b = Number(params.get('bpm'));
+      if (b >= 30 && b <= 200) setBpm(b);
+      const aAjouter = params.get('ajouter')?.trim();
+      if (aAjouter && !liste.some((m) => m.nom.toLowerCase() === aAjouter.toLowerCase())) {
+        liste = [...liste, { chiffre: String(liste.length + 1), nom: aAjouter.slice(0, 80) }];
+        window.localStorage.setItem(CLE_STOCKAGE, JSON.stringify(liste));
+      }
+    } catch { /* paramètres ou stockage indisponibles */ }
+    setMouvements(liste);
   }, []);
 
   function sauvegarder(liste: Mouvement[]) {
@@ -134,6 +147,7 @@ export default function OutilLocomotion() {
       <p style={{ color: COULEURS.texteFaible, fontSize: 13, margin: '0 0 24px' }}>
         Associe librement tes mouvements à des chiffres, tire des combinaisons aléatoires avec le shaker de
         mouvement, garde le rythme au métronome. Tes mouvements sont sauvegardés sur cet appareil.
+        {' '}N'y mets que des mouvements que tu as d'abord isolés et que tu maîtrises techniquement : on assemble ce qui est propre.
       </p>
 
       {/* MOUVEMENTS */}

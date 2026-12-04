@@ -1,0 +1,126 @@
+// Formats de séance du Mentorat (cadre validé avec Sylvain le 04/12/2026).
+//
+// Principe : la qualité d'abord. Le format se mérite, exercice par exercice :
+//  - Découverte : pas de format, pas de chrono, l'élève prend son temps ;
+//  - Structuré  : séries et récupération fixées, sans enchaînement imposé ;
+//  - Rythmé     : le format propre à la branche, une fois l'exercice maîtrisé.
+// L'étape vient du ressenti de l'élève (expérience, sensation, technique),
+// demandé à la première rencontre avec l'exercice puis régulièrement selon sa
+// réponse. Le suivi chiffré sert de garde-fou (le 40/90 exige un maximum).
+//
+// Formats par branche, à l'étape Rythmé :
+//  - Force et mobilité active, en répétitions : 40/90 = une série à 40 % du
+//    maximum toutes les 90 s, 10 fois ; le chrono ne s'arrête jamais. Évolution :
+//    un exercice composé pris dans la chaîne de progression (même thème).
+//  - Figures : le temps de maintien en isométrie.
+//  - Locomotion : F.A.I.A (Fragmenter, Assembler, Injecter, Amplifier) ; le
+//    Shaker seulement avec des mouvements isolés et maîtrisés ; métronome à
+//    60 BPM, blocs de pratique continue (3 min non-stop) ; jamais la vitesse.
+//  - Connexion : temps de travail puis récupération, sans compte à rebours.
+//  - Mobilité : alternance de deux zones opposées une fois la technique en place.
+
+export type Experience = 'decouvre' | 'connais' | 'maitrise';
+export type Sensation = 'facile' | 'correct' | 'difficile';
+export type Technique = 'propre' | 'pas_sur';
+export type Ressenti = { module_id: string; experience: Experience; sensation: Sensation; technique: Technique; cree_le: string };
+export type Etape = 'decouverte' | 'structure' | 'rythme';
+
+export const LIBELLES_EXPERIENCE: Record<Experience, string> = { decouvre: 'Je découvre', connais: 'Je le connais un peu', maitrise: 'Je le maîtrise' };
+export const LIBELLES_SENSATION: Record<Sensation, string> = { facile: 'Facile', correct: 'Correct', difficile: 'Difficile' };
+export const LIBELLES_TECHNIQUE: Record<Technique, string> = { propre: 'Ma technique est propre', pas_sur: 'Je ne suis pas sûr de ma technique' };
+export const LIBELLES_ETAPE: Record<Etape, string> = { decouverte: 'Découverte', structure: 'Structuré', rythme: 'Rythmé' };
+
+// Étape d'après le dernier ressenti. Sans réponse : Découverte (prudence).
+export function etapeDepuisRessenti(r: Pick<Ressenti, 'experience' | 'sensation' | 'technique'> | null | undefined): Etape {
+  if (!r || r.experience === 'decouvre') return 'decouverte';
+  if (r.technique === 'pas_sur') return r.experience === 'maitrise' ? 'structure' : 'decouverte';
+  if (r.experience === 'connais') return 'structure';
+  return r.sensation === 'difficile' ? 'structure' : 'rythme';
+}
+
+// La question revient selon la réponse précédente : une séance sur deux tant
+// que l'élève découvre, toutes les 4 séances s'il connaît un peu, plus du tout
+// s'il maîtrise (il choisit alors librement une variante de format).
+export const RYTHME_QUESTION: Record<Experience, number | null> = { decouvre: 2, connais: 4, maitrise: null };
+
+// joursPratiques : jours (AAAA-MM-JJ) où l'élève a noté une perf sur l'exercice.
+export function questionDue(dernier: Pick<Ressenti, 'experience' | 'cree_le'> | null | undefined, joursPratiques: string[]): boolean {
+  if (!dernier) return true;
+  const rythme = RYTHME_QUESTION[dernier.experience];
+  if (rythme === null) return false;
+  const depuis = dernier.cree_le.slice(0, 10);
+  const seancesDepuis = new Set(joursPratiques.filter((j) => j > depuis)).size;
+  return seancesDepuis >= rythme;
+}
+
+// --- 40/90 ---
+export const QUARANTE_NONANTE = { pourcentage: 0.4, intervalleSec: 90, series: 10 } as const;
+
+// Répétitions par série : 40 % du maximum, arrondi, au moins 1.
+export function repsQuaranteNonante(maximum: number): number {
+  return Math.max(1, Math.round(maximum * QUARANTE_NONANTE.pourcentage));
+}
+
+// Maximum utilisé pour le 40/90 : le dernier test s'il existe, sinon la
+// meilleure série notée (estimation prudente, puisqu'une série dans un bloc
+// de plusieurs séries reste sous le vrai maximum).
+export type PerfPourMax = { valeur: number; unite: 'reps' | 'sec'; cree_le: string; test_max?: boolean | null };
+export function maximumConnu(perfs: PerfPourMax[]): { valeur: number; source: 'test' | 'estimation'; date: string } | null {
+  const reps = perfs.filter((p) => p.unite === 'reps' && Number(p.valeur) > 0);
+  const tests = reps.filter((p) => p.test_max).sort((a, b) => b.cree_le.localeCompare(a.cree_le));
+  if (tests[0]) return { valeur: Number(tests[0].valeur), source: 'test', date: tests[0].cree_le };
+  if (reps.length === 0) return null;
+  const meilleure = reps.reduce((a, b) => (Number(b.valeur) > Number(a.valeur) ? b : a));
+  return { valeur: Number(meilleure.valeur), source: 'estimation', date: meilleure.cree_le };
+}
+
+// Séance test des maximums : proposée toutes les 3 semaines.
+export const JOURS_ENTRE_TESTS = 21;
+export function testMaxDu(dernierTest: string | null | undefined, maintenant: Date = new Date()): boolean {
+  if (!dernierTest) return true;
+  return maintenant.getTime() - new Date(dernierTest).getTime() >= JOURS_ENTRE_TESTS * 86400000;
+}
+
+// Meilleure tenue notée (en secondes), pour le travail de maintien des figures.
+export function meilleureTenue(perfs: PerfPourMax[]): number | null {
+  const s = perfs.filter((p) => p.unite === 'sec' && Number(p.valeur) > 0).map((p) => Number(p.valeur));
+  return s.length > 0 ? Math.max(...s) : null;
+}
+
+// Zones opposées pour l'alternance en mobilité (sous-groupes de la
+// bibliothèque Flexibilité). Seule la paire chaîne antérieure / chaîne
+// postérieure est sûre ; les autres zones restent sans alternance tant que
+// Sylvain ne les a pas associées.
+export const ZONES_OPPOSEES: Record<string, string> = {
+  'Chaîne antérieure': 'Chaîne postérieure',
+  'Chaîne postérieure': 'Chaîne antérieure',
+};
+
+// Famille de format d'un exercice de la séance.
+export type FamilleFormat = 'force' | 'mobilite' | 'figures' | 'locomotion' | 'connexion' | 'recuperation';
+export function familleFormat(moduleId: string, theme?: string, recuperation?: boolean): FamilleFormat {
+  if (recuperation || theme === 'recuperation') return 'recuperation';
+  const domaine = moduleId.split('-')[0];
+  if (domaine === 'figures') return 'figures';
+  if (domaine === 'locomotion') return 'locomotion';
+  if (domaine === 'connexion') return 'connexion';
+  if (domaine === 'flexibilite' || theme === 'mobilite') return 'mobilite';
+  return 'force';
+}
+
+// F.A.I.A en Locomotion, selon l'étape.
+export const FAIA: Record<Etape, { titre: string; texte: string }[]> = {
+  decouverte: [
+    { titre: 'Fragmenter', texte: "Isole le mouvement et travaille-le seul, lentement, jusqu'à ce que chaque partie soit propre." },
+  ],
+  structure: [
+    { titre: 'Fragmenter', texte: 'Reprends les parties encore fragiles, seules.' },
+    { titre: 'Assembler', texte: "Enchaîne ce mouvement avec un ou deux mouvements que tu maîtrises déjà, toujours sans chercher la vitesse." },
+  ],
+  rythme: [
+    { titre: 'Injecter', texte: 'Place ce mouvement dans un flow continu : 3 minutes non-stop au métronome (60 BPM), puis récupère.' },
+    { titre: 'Amplifier', texte: "Allonge la durée du bloc ou cherche plus de mobilité dans le mouvement. Jamais plus de vitesse : ce n'est pas l'objectif." },
+  ],
+};
+export const BLOC_LOCOMOTION_SEC = 180;
+export const METRONOME_BPM = 60;

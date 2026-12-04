@@ -20,13 +20,14 @@ export type Perf = {
   unite: 'reps' | 'sec';
   charge_kg: number | null;
   cree_le: string;
+  test_max?: boolean; // perf notée pendant une séance test des maximums
 };
 
-const COLONNES = 'id, module_id, series, valeur, unite, charge_kg, cree_le';
+const COLONNES = 'id, module_id, series, valeur, unite, charge_kg, cree_le, test_max';
 
 type Ctx = {
   parModule: Map<string, Perf[]>; // plus récentes d'abord
-  ajouter: (p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null }) => Promise<boolean>;
+  ajouter: (p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean }) => Promise<boolean>;
   supprimer: (id: string) => Promise<void>;
 };
 const PerfsContext = createContext<Ctx | null>(null);
@@ -44,7 +45,7 @@ export function PerfsProvider({ initial, children }: { initial: Perf[]; children
     return m;
   }, [perfs]);
 
-  async function ajouter(p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null }) {
+  async function ajouter(p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean }) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
     const { data } = await supabase.from('mentorship_perf').insert({ eleve_id: user.id, ...p }).select(COLONNES).single();

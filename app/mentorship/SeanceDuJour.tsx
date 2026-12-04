@@ -17,6 +17,7 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
+import { FormatExercice, SeanceTestMax } from './Formats';
 import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
 
@@ -242,6 +243,7 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
         </div>
       )}
 
+      <SeanceTestMax elements={elements} />
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {elements.map((e, i) => {
           const fait = !e.recuperation && perfDuJour(e.moduleId).length > 0;
@@ -285,6 +287,7 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
                 ))}
               </div>
 
+              <FormatExercice element={e} autres={elements} />
               {!e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
               {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
             </div>
