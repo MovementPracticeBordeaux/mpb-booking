@@ -41,7 +41,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       texte: (branchesOuvertes
         ? "Chaque jour, on te demande d'abord ta priorité : la branche sur laquelle tu veux mettre l'accent aujourd'hui. "
         : "Pas besoin d'inventer tes entraînements : ")
-        + "le site te propose chaque jour une séance avec les exercices de ton niveau en cours. Commence par ceux marqués « L'essentiel » : s'ils sont faits, ta séance est réussie, et les autres sont un bonus. Avant de commencer, règle la durée de ta séance (60 minutes conseillées). Pendant la séance, note ce que tu fais : séries, répétitions, temps.",
+        + "le site te propose chaque jour une séance avec les exercices de ton niveau en cours. Commence par ceux marqués « L'essentiel » : s'ils sont faits, ta séance est réussie, et les autres sont un bonus. Avant de commencer, règle la durée de ta séance (60 minutes conseillées). Pendant la séance, note ce que tu fais : séries, répétitions, temps. Sous chaque exercice, une petite question sur ton ressenti te propose la bonne façon de le travailler : d'abord sans pression, à ton rythme, puis des formats plus rythmés quand tu maîtrises le mouvement. La qualité passe toujours en premier.",
     },
     {
       cible: 'onglets',

@@ -17,7 +17,7 @@ import {
   BLOC_LOCOMOTION_SEC, METRONOME_BPM, JOURS_ENTRE_TESTS,
   type Ressenti, type Experience, type Sensation, type Technique, type Etape,
 } from '@/lib/mentorship-formats';
-import { usePerfs, modeSuivi } from './SuiviPerf';
+import { usePerfs, modeSuivi, NOTE_4090, type Perf } from './SuiviPerf';
 import { useBlocages } from './Blocages';
 import type { ElementSeance } from './SeanceDuJour';
 
@@ -58,6 +58,11 @@ const bouton = (couleur: string): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, padding: '7px 14px', borderRadius: 999,
   border: `1px solid ${couleur}`, background: `${couleur}1f`, color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none',
 });
+
+const boutonNeutre: React.CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, padding: '7px 14px', borderRadius: 999,
+  border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit',
+};
 
 // Son et vibration (même principe que le chrono de l'exercice).
 function useBip() {
@@ -142,7 +147,7 @@ function QuestionRessenti({ moduleId, couleur, deja, onFini }: { moduleId: strin
 }
 
 // --- Minuteur 40/90 : une série toutes les 90 s, 10 fois, sans jamais s'arrêter ---
-function Chrono4090({ reps, couleur, onTerminer }: { reps: number; couleur: string; onTerminer: (series: number) => void }) {
+function Chrono4090({ reps, unSurDeux, couleur, onTerminer }: { reps: number; unSurDeux: boolean; couleur: string; onTerminer: (series: number) => void }) {
   const { intervalleSec, series } = QUARANTE_NONANTE;
   const bip = useBip();
   const [debut, setDebut] = useState<number | null>(null);
@@ -154,6 +159,8 @@ function Chrono4090({ reps, couleur, onTerminer }: { reps: number; couleur: stri
   const ecoule = debut ? Math.floor((maintenant - debut) / 1000) : 0;
   const tour = Math.min(series, Math.floor(ecoule / intervalleSec) + 1);
   const restant = intervalleSec - (ecoule % intervalleSec);
+  // Une répétition de plus une série sur deux (les séries paires).
+  const repsTour = (t: number) => reps + (unSurDeux && t % 2 === 0 ? 1 : 0);
 
   useEffect(() => {
     if (debut === null || fini !== null) return;
@@ -170,7 +177,7 @@ function Chrono4090({ reps, couleur, onTerminer }: { reps: number; couleur: stri
   if (fini !== null) {
     return (
       <div style={{ marginTop: 8 }}>
-        <p style={{ ...texte, color: '#00FF91', fontWeight: 600 }}>{fini} série{fini > 1 ? 's' : ''} de {reps} faite{fini > 1 ? 's' : ''}.</p>
+        <p style={{ ...texte, color: '#00FF91', fontWeight: 600 }}>{fini} série{fini > 1 ? 's' : ''} faite{fini > 1 ? 's' : ''}{unSurDeux ? ` (${reps} et ${reps + 1} rép. en alternance)` : ` de ${reps} rép.`}.</p>
         <button type="button" onClick={() => onTerminer(fini)} style={bouton(couleur)}>Noter dans mon suivi</button>
       </div>
     );
@@ -184,10 +191,10 @@ function Chrono4090({ reps, couleur, onTerminer }: { reps: number; couleur: stri
   }
   return (
     <div style={{ marginTop: 8, border: `1px solid ${couleur}`, borderRadius: 12, padding: '12px 14px', textAlign: 'center' }}>
-      <p style={{ margin: 0, fontSize: 12, color: COULEURS.texteFaible, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: 700 }}>Série {tour} / {series} · {reps} rép.</p>
+      <p style={{ margin: 0, fontSize: 12, color: COULEURS.texteFaible, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: 700 }}>Série {tour} / {series} · {repsTour(tour)} rép.</p>
       <p style={{ margin: '4px 0', fontSize: 40, fontWeight: 700, color: COULEURS.texte, fontVariantNumeric: 'tabular-nums' }}>{formaterChrono(restant)}</p>
-      <p style={{ ...texte, fontSize: 12 }}>Fais tes {reps} répétitions dès le bip, puis récupère jusqu'au suivant.</p>
-      <button type="button" onClick={() => setFini(Math.max(1, tour - (restant > intervalleSec - 5 ? 1 : 0)))} style={{ ...bouton(COULEURS.bordure), marginTop: 4 }}>
+      <p style={{ ...texte, fontSize: 12 }}>Fais tes {repsTour(tour)} répétitions dès le bip, puis récupère jusqu'au suivant.</p>
+      <button type="button" onClick={() => setFini(Math.max(1, tour - (restant > intervalleSec - 5 ? 1 : 0)))} style={{ ...boutonNeutre, marginTop: 4 }}>
         <Square size={13} /> Arrêter
       </button>
     </div>
@@ -236,7 +243,7 @@ function BlocLocomotion({ couleur }: { couleur: string }) {
         <div style={{ textAlign: 'center' }}>
           <p style={{ margin: 0, fontSize: 12, color: COULEURS.texteFaible, letterSpacing: 0.6, textTransform: 'uppercase', fontWeight: 700 }}>Bloc {blocs + 1} · métronome {METRONOME_BPM} BPM</p>
           <p style={{ margin: '4px 0', fontSize: 40, fontWeight: 700, color: COULEURS.texte, fontVariantNumeric: 'tabular-nums' }}>{formaterChrono(Math.max(0, BLOC_LOCOMOTION_SEC - ecoule))}</p>
-          <button type="button" onClick={() => { setPhase('recup'); setDebut(Date.now()); setMaintenant(Date.now()); setBlocs((b) => b + 1); }} style={bouton(COULEURS.bordure)}><Square size={13} /> Arrêter le bloc</button>
+          <button type="button" onClick={() => { setPhase('recup'); setDebut(Date.now()); setMaintenant(Date.now()); setBlocs((b) => b + 1); }} style={boutonNeutre}><Square size={13} /> Arrêter le bloc</button>
         </div>
       )}
       {phase === 'recup' && (
@@ -245,7 +252,7 @@ function BlocLocomotion({ couleur }: { couleur: string }) {
           <p style={{ margin: '4px 0', fontSize: 32, fontWeight: 700, color: COULEURS.texteAtt, fontVariantNumeric: 'tabular-nums' }}>{formaterChrono(ecoule)}</p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button type="button" onClick={lancer} style={bouton(couleur)}><Play size={14} /> Bloc suivant</button>
-            <button type="button" onClick={() => setPhase('pret')} style={bouton(COULEURS.bordure)}>Terminer</button>
+            <button type="button" onClick={() => setPhase('pret')} style={boutonNeutre}>Terminer</button>
           </div>
         </div>
       )}
@@ -290,6 +297,8 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   const [variante, setVariante] = useState<Variante | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [repsChoisies, setRepsChoisies] = useState<number | null>(null);
+  const [unSurDeux, setUnSurDeux] = useState(false);
+  const [questionOuverte, setQuestionOuverte] = useState(false);
   const [explication, setExplication] = useState(false);
   if (famille === 'recuperation') return null;
 
@@ -304,7 +313,19 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
     <div style={{ marginTop: 12, borderTop: `1px dashed ${COULEURS.bordure}`, paddingTop: 10 }}>{contenu}</div>
   );
   if (due) {
-    return cadre(<QuestionRessenti moduleId={moduleId} couleur={couleur} deja={!!dernier} onFini={() => { setModifier(false); setVariante(null); }} />);
+    // Repliée par défaut (sauf demande de l'élève) : une ligne courte plutôt
+    // qu'un formulaire sous chaque exercice, pour ne pas noyer la séance.
+    if (!modifier && !questionOuverte) {
+      return cadre(
+        <button type="button" onClick={() => setQuestionOuverte(true)}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <Gauge size={14} color={couleur} />
+          <span style={{ fontSize: 12.5, color: COULEURS.texte }}>{dernier ? 'Où en es-tu sur ce mouvement ?' : 'Ce mouvement, tu le connais ?'}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: couleur, fontWeight: 600, whiteSpace: 'nowrap' }}>Répondre ▾</span>
+        </button>,
+      );
+    }
+    return cadre(<QuestionRessenti moduleId={moduleId} couleur={couleur} deja={!!dernier} onFini={() => { setModifier(false); setQuestionOuverte(false); setVariante(null); }} />);
   }
 
   const entete = (
@@ -339,11 +360,20 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
 
   if (famille === 'force' || famille === 'mobilite') {
     const repsPossible = mode === 'reps';
-    const choix: Variante = variante ?? (etape === 'rythme' && repsPossible && maximum ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
+    // Un 40/90 dure 15 minutes : un seul est proposé d'office par séance (le
+    // premier exercice qui s'y prête) ; les autres partent en séries, au choix.
+    const premier4090 = autres.find((a) => {
+      const f = familleFormat(a.moduleId, a.exercice.theme, a.recuperation);
+      return (f === 'force' || f === 'mobilite') && modeSuivi(a.moduleId, a.exercice.critereValidation) === 'reps'
+        && etapeDepuisRessenti(ressentis.find((r) => r.module_id === a.moduleId)) === 'rythme'
+        && maximumConnu(parModule.get(a.moduleId) ?? []) !== null;
+    });
+    const quaranteDOffice = premier4090?.moduleId === moduleId;
+    const choix: Variante = variante ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
     if (etape === 'decouverte') {
       contenu = <p style={texte}>{famille === 'mobilite'
         ? "Pas de format pour l'instant : découvre le mouvement, une série à la fois, avec tout le temps qu'il faut entre chaque."
-        : 'Pas de chrono aujourd\'hui. Fais tes séries à ton rythme, avec des répétitions propres, et arrête la série avant que la forme se dégrade.'}</p>;
+        : 'Pas de rythme imposé aujourd\'hui. Fais tes séries à ton rythme, avec des répétitions propres, et arrête la série avant que la forme se dégrade.'}</p>;
     } else {
       const variantes: { cle: Variante; label: string }[] = etape === 'rythme'
         ? [...(repsPossible ? [{ cle: 'quarante' as const, label: '40/90' }] : []), { cle: 'series', label: 'Séries' }, { cle: 'libre', label: 'À ma façon' }]
@@ -357,6 +387,9 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
           )}
           {choix === 'libre' && <p style={texte}>Comme tu le sens aujourd'hui, en gardant la qualité de chaque répétition.</p>}
           {choix === 'series' && <p style={texte}>{seriesFixes}. Pas d'enchaînement imposé : la qualité d'abord.</p>}
+          {choix === 'series' && etape === 'rythme' && repsPossible && maximum && !quaranteDOffice && premier4090 && (
+            <p style={{ ...texte, fontSize: 12 }}>Un 40/90 dure 15 minutes : un par séance suffit, il t'attend sur « {premier4090.exercice.nom} ». Tu peux aussi le faire ici à la place.</p>
+          )}
           {choix === 'quarante' && (!maximum ? (
             <p style={texte}>Pour le 40/90, il faut connaître ton maximum : fais la séance test (en haut de ta séance) ou note une série au maximum dans ton suivi. En attendant : {seriesFixes.toLowerCase()}.</p>
           ) : (() => {
@@ -373,6 +406,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
                   <button type="button" aria-label="Une répétition de moins" onClick={() => plusMoins(-1)} style={{ ...puce(false, couleur), padding: '2px 10px' }}>−</button>
                   <strong style={{ fontSize: 14, color: COULEURS.texte, minWidth: 18, textAlign: 'center' }}>{reps}</strong>
                   <button type="button" aria-label="Une répétition de plus" onClick={() => plusMoins(1)} style={{ ...puce(false, couleur), padding: '2px 10px' }}>+</button>
+                  <button type="button" aria-pressed={unSurDeux} onClick={() => setUnSurDeux((u) => !u)} style={puce(unSurDeux, couleur)}>+1 une série sur deux</button>
                   {reps !== calcul && <button type="button" onClick={() => setRepsChoisies(null)} style={{ fontSize: 11.5, color: COULEURS.texteFaible, background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>revenir à {calcul}</button>}
                 </div>
                 <button type="button" onClick={() => setExplication((x) => !x)} aria-expanded={explication}
@@ -386,9 +420,12 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
                 {reps <= 1 && etapeAvant && <p style={texte}>Une seule répétition par série : enchaîne-la directement avec quelques répétitions propres de « {etapeAvant.nom} », dans les mêmes 90 secondes.</p>}
                 {reps > 1 && etapeAvant && <p style={texte}>Évolution : quand tes 10 séries passent bien, ajoute quelques répétitions de « {etapeAvant.nom} » juste après les tiennes, dans les mêmes 90 secondes.</p>}
                 {note ? <p style={{ ...texte, color: '#00FF91' }}>{note}</p> : (
-                  <Chrono4090 reps={reps} couleur={couleur} onTerminer={async (series) => {
-                    const ok = await ajouter({ module_id: moduleId, series, valeur: reps, unite: 'reps', charge_kg: null });
-                    setNote(ok ? `Noté : ${series} × ${reps} rép.` : "Ta perf n'a pas pu être notée : ajoute-la dans ton suivi.");
+                  <Chrono4090 reps={reps} unSurDeux={unSurDeux} couleur={couleur} onTerminer={async (series) => {
+                    // En alternance, on note la moyenne par série (ex. 4,5 rép.).
+                    const pairs = Math.floor(series / 2);
+                    const valeur = unSurDeux ? Math.round(((reps * series + pairs) / series) * 10) / 10 : reps;
+                    const ok = await ajouter({ module_id: moduleId, series, valeur, unite: 'reps', charge_kg: null, note: NOTE_4090 });
+                    setNote(ok ? `Noté : ${series} séries au 40/90 (${unSurDeux ? `${reps} et ${reps + 1}` : reps} rép.).` : "Ta perf n'a pas pu être notée : ajoute-la dans ton suivi.");
                   }} />
                 )}
               </>
@@ -439,7 +476,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   if (famille === 'connexion') {
     contenu = <p style={texte}>{etape === 'decouverte'
       ? 'Découvre le jeu sans pression : pas de chrono, prends le temps de comprendre ce qui est demandé.'
-      : "Un temps de travail concentré, puis récupère avant l'exercice suivant. Pas de compte à rebours : c'est ton focus et ton adresse qui comptent."}</p>;
+      : "Un temps de travail concentré, puis récupère avant l'exercice suivant. Rien ne te presse : c'est ton focus et ton adresse qui comptent."}</p>;
   }
 
   return cadre(<>{entete}{contenu}</>);
@@ -466,21 +503,25 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
     if (modeSuivi(e.moduleId, e.exercice.critereValidation) !== 'reps') return false;
     return etapeDepuisRessenti(ressentis.find((r) => r.module_id === e.moduleId)) !== 'decouverte';
   });
-  const dernierTest = [...parModule.values()].flat().filter((p) => p.test_max).map((p) => p.cree_le).sort().pop() ?? null;
-  if (candidats.length === 0 || reporte || !testMaxDu(dernierTest)) return null;
+  // Chaque exercice a son propre rythme de test : seuls ceux dont le dernier
+  // test date de 3 semaines ou plus (ou jamais testés) sont proposés.
+  const dernierTestDe = (moduleId: string) => (parModule.get(moduleId) ?? []).filter((p: Perf) => p.test_max).map((p) => p.cree_le).sort().pop() ?? null;
+  const aTester = candidats.filter((e) => testMaxDu(dernierTestDe(e.moduleId)) || notes[e.moduleId] !== undefined);
+  const dejaTeste = aTester.some((e) => dernierTestDe(e.moduleId));
+  if (aTester.length === 0 || reporte) return null;
 
   return (
     <div style={{ marginBottom: 16, border: '1px solid #029FD6', borderRadius: 12, padding: '12px 14px', background: 'rgba(2,159,214,0.06)' }}>
       <button type="button" onClick={() => setOuvert((o) => !o)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
         <span style={{ display: 'block', fontSize: 11, color: '#029FD6', letterSpacing: 0.8, fontWeight: 700, textTransform: 'uppercase' }}>Séance test des maximums</span>
         <span style={{ display: 'block', fontSize: 13.5, color: COULEURS.texte, marginTop: 2 }}>
-          {dernierTest ? `Ton dernier test date de plus de ${JOURS_ENTRE_TESTS / 7} semaines` : 'Mesure tes maximums'} : c'est le moment de voir ta progression. {ouvert ? '▴' : '▾'}
+          {dejaTeste ? `Ton dernier test date de plus de ${JOURS_ENTRE_TESTS / 7} semaines` : 'Mesure tes maximums'} : c'est le moment de voir ta progression. {ouvert ? '▴' : '▾'}
         </span>
       </button>
       {ouvert && (
         <div style={{ marginTop: 10 }}>
           <p style={texte}>Bien échauffé et reposé : une seule série par exercice, le plus de répétitions <strong>propres</strong> possible. Ces maximums servent à calculer ton 40/90.</p>
-          {candidats.map((e) => (
+          {aTester.map((e) => (
             <div key={e.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 0' }}>
               <span style={{ fontSize: 13, color: COULEURS.texte, flex: '1 1 140px', minWidth: 0 }}>{e.exercice.nom}</span>
               {notes[e.moduleId] !== undefined ? (

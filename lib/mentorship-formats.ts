@@ -51,7 +51,7 @@ export function questionDue(reponses: Pick<Ressenti, 'experience' | 'cree_le'>[]
   const dernier = reponses[0];
   if (!dernier) return true;
   if (dernier.experience === 'maitrise' || reponses.length > RELANCES_QUESTION) return false;
-  const depuis = dernier.cree_le.slice(0, 10);
+  const depuis = new Date(dernier.cree_le).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
   const seancesDepuis = new Set(joursPratiques.filter((j) => j > depuis)).size;
   return seancesDepuis >= SEANCES_ENTRE_QUESTIONS;
 }
@@ -67,13 +67,17 @@ export function repsQuaranteNonante(maximum: number): number {
 // Maximum utilisé pour le 40/90 : le dernier test s'il existe, sinon la
 // meilleure série notée (estimation prudente, puisqu'une série dans un bloc
 // de plusieurs séries reste sous le vrai maximum).
-export type PerfPourMax = { valeur: number; unite: 'reps' | 'sec'; cree_le: string; test_max?: boolean | null };
+// Les séries au format 40/90 (note « 40/90 ») sont ignorées : volontairement
+// sous le maximum. Une série notée après le dernier test et qui le dépasse
+// devient le nouveau maximum.
+export type PerfPourMax = { valeur: number; unite: 'reps' | 'sec'; cree_le: string; test_max?: boolean | null; note?: string | null };
 export function maximumConnu(perfs: PerfPourMax[]): { valeur: number; source: 'test' | 'estimation'; date: string } | null {
-  const reps = perfs.filter((p) => p.unite === 'reps' && Number(p.valeur) > 0);
-  const tests = reps.filter((p) => p.test_max).sort((a, b) => b.cree_le.localeCompare(a.cree_le));
-  if (tests[0]) return { valeur: Number(tests[0].valeur), source: 'test', date: tests[0].cree_le };
+  const reps = perfs.filter((p) => p.unite === 'reps' && Number(p.valeur) > 0 && p.note !== '40/90');
   if (reps.length === 0) return null;
-  const meilleure = reps.reduce((a, b) => (Number(b.valeur) > Number(a.valeur) ? b : a));
+  const test = reps.filter((p) => p.test_max).sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
+  const candidates = test ? reps.filter((p) => p.cree_le > test.cree_le && Number(p.valeur) > Number(test.valeur)) : reps;
+  if (test && candidates.length === 0) return { valeur: Number(test.valeur), source: 'test', date: test.cree_le };
+  const meilleure = candidates.reduce((a, b) => (Number(b.valeur) > Number(a.valeur) ? b : a));
   return { valeur: Number(meilleure.valeur), source: 'estimation', date: meilleure.cree_le };
 }
 

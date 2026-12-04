@@ -21,13 +21,14 @@ export type Perf = {
   charge_kg: number | null;
   cree_le: string;
   test_max?: boolean; // perf notée pendant une séance test des maximums
+  note?: string | null; // « 40/90 » pour une perf faite dans ce format
 };
 
-const COLONNES = 'id, module_id, series, valeur, unite, charge_kg, cree_le, test_max';
+const COLONNES = 'id, module_id, series, valeur, unite, charge_kg, cree_le, test_max, note';
 
 type Ctx = {
   parModule: Map<string, Perf[]>; // plus récentes d'abord
-  ajouter: (p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean }) => Promise<boolean>;
+  ajouter: (p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean; note?: string }) => Promise<boolean>;
   supprimer: (id: string) => Promise<void>;
 };
 const PerfsContext = createContext<Ctx | null>(null);
@@ -45,7 +46,7 @@ export function PerfsProvider({ initial, children }: { initial: Perf[]; children
     return m;
   }, [perfs]);
 
-  async function ajouter(p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean }) {
+  async function ajouter(p: { module_id: string; series: number; valeur: number; unite: 'reps' | 'sec'; charge_kg: number | null; test_max?: boolean; note?: string }) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
     const { data } = await supabase.from('mentorship_perf').insert({ eleve_id: user.id, ...p }).select(COLONNES).single();
@@ -76,6 +77,10 @@ export function usePerfs(): Ctx {
 //              un temps de pratique, pas des répétitions).
 export type ModeSuivi = 'reps' | 'tenue' | 'temps';
 
+// Perf faite au format 40/90 : volume sous-maximal, à ne pas comparer aux
+// séries à fond (records, plateaux, maximum).
+export const NOTE_4090 = '40/90';
+
 export function modeSuivi(moduleId: string, critere?: string): ModeSuivi {
   const domaine = moduleId.split('-')[0];
   if (domaine === 'locomotion' || domaine === 'connexion') return 'temps';
@@ -99,12 +104,12 @@ function nombre(v: number): string {
 }
 
 // Les durées sont stockées en secondes ; à partir d'une minute, on affiche en minutes.
-export function formaterPerf(p: Pick<Perf, 'series' | 'valeur' | 'unite' | 'charge_kg'>): string {
+export function formaterPerf(p: Pick<Perf, 'series' | 'valeur' | 'unite' | 'charge_kg'> & { note?: string | null; test_max?: boolean }): string {
   const v = Number(p.valeur);
   const corps = p.unite === 'reps' ? `${nombre(v)} reps`
     : v >= 60 ? (v % 60 === 0 ? `${v / 60} min` : `${Math.floor(v / 60)} min ${Math.round(v % 60)} s`)
     : `${nombre(v)} s`;
-  return `${p.series} × ${corps}${p.charge_kg ? ` · ${nombre(Number(p.charge_kg))} kg` : ''}`;
+  return `${p.series} × ${corps}${p.charge_kg ? ` · ${nombre(Number(p.charge_kg))} kg` : ''}${p.note === NOTE_4090 ? ' · 40/90' : p.test_max ? ' · test max' : ''}`;
 }
 
 export function estAujourdhui(iso: string) {

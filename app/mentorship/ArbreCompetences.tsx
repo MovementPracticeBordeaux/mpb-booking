@@ -26,7 +26,7 @@ import { soumettreVideo, repondreQCM, soumettreVideoExercice, activerArmureAccel
 import ChecklistNoeud from './ChecklistNoeud';
 import JournalDuNoeud from './JournalDuNoeud';
 import JournalComplet from './JournalComplet';
-import SuiviPerf, { usePerfs } from './SuiviPerf';
+import SuiviPerf, { usePerfs, NOTE_4090 } from './SuiviPerf';
 import { BoutonBlocage, useBlocages } from './Blocages';
 import SeanceDuJour, { useDureeSeance, type ElementSeance, type InfosCycle } from './SeanceDuJour';
 import { BoutonCoeur, useCoeurs } from './Coeurs';
@@ -959,7 +959,9 @@ export default function ArbreCompetences({
         if (new Date(pf.cree_le) >= lundi) joursSemaine.add(new Date(pf.cree_le).toDateString());
       }
       const nom = nomParModule.get(moduleId);
-      if (nom) perfsParExercice.push({ nom, perfs });
+      // Les séries au format 40/90 sont volontairement sous le maximum : on ne
+      // les compare pas aux autres (records, plateaux).
+      if (nom) perfsParExercice.push({ nom, perfs: perfs.filter((pf) => pf.note !== NOTE_4090) });
     }
     const derniereDe = (noeudId: string) => {
       let max: string | null = null;

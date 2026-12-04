@@ -49,6 +49,9 @@ describe('40/90', () => {
     expect(maximumConnu(perfs)).toEqual({ valeur: 11, source: 'test', date: '2026-11-20' });
     expect(maximumConnu(perfs.filter((p) => !p.test_max))).toEqual({ valeur: 8, source: 'estimation', date: '2026-12-03' });
     expect(maximumConnu([])).toBeNull();
+    // les séries 40/90 ne comptent pas ; une série après le test qui le dépasse, si
+    expect(maximumConnu([{ valeur: 4, unite: 'reps', cree_le: '2026-12-05', note: '40/90' }])).toBeNull();
+    expect(maximumConnu([...perfs, { valeur: 13, unite: 'reps', cree_le: '2026-12-04' }])?.valeur).toBe(13);
   });
   it('test des maximums toutes les 3 semaines', () => {
     const maintenant = new Date('2026-12-22T12:00:00Z');

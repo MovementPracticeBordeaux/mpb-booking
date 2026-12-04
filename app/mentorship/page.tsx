@@ -154,7 +154,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   // Suivi chiffré par objectif (table mentorship_perf) : chargé une fois, partagé à toute la page.
   const { data: perfsData } = await supabase
     .from('mentorship_perf')
-    .select('id, module_id, series, valeur, unite, charge_kg, cree_le, test_max')
+    .select('id, module_id, series, valeur, unite, charge_kg, cree_le, test_max, note')
     .eq('eleve_id', user.id)
     .order('cree_le', { ascending: false })
     .limit(1000);
