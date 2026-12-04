@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
 import {
   ORDRE_DOMAINES,
@@ -21,8 +22,8 @@ import {
   palierFlamme,
   badgeEleve,
 } from '@/lib/mentorship-modules';
-import { COULEURS, GRADIENT_TEXTE, POLICE_DISPLAY, POLICE_CORPS } from '@/lib/theme';
-import { soumettreVideo, repondreQCM, soumettreVideoExercice, activerArmureAcceleree } from './actions';
+import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY, POLICE_CORPS } from '@/lib/theme';
+import { soumettreVideo, repondreQCM, corrigerQCM, soumettreVideoExercice, activerArmureAcceleree, type ResultatQCM } from './actions';
 import ChecklistNoeud from './ChecklistNoeud';
 import JournalDuNoeud from './JournalDuNoeud';
 import JournalComplet from './JournalComplet';
@@ -1882,7 +1883,7 @@ export default function ArbreCompetences({
                           <BlocTheorie theorie={noeud.theorie} couleur={couleur} objectif={noeud.objectifPedagogique} />
                         )}
                         {aDesExercices && !estAdmin && noeud.qcm.length > 0 && statut !== 'acquis' && (
-                          <BlocQCM noeud={noeud} couleur={couleur} reussi={!!progUnique?.quiz_reussi} score={progUnique?.quiz_score} reponsesQCM={reponsesQCM} setReponsesQCM={setReponsesQCM} />
+                          <BlocQCM noeud={noeud} couleur={couleur} reussi={!!progUnique?.quiz_reussi} score={progUnique?.quiz_score} reponsesQCM={reponsesQCM} setReponsesQCM={setReponsesQCM} onVoirExercices={() => setOngletNoeud('pratique')} />
                         )}
                       </div>
                     )}
@@ -2805,9 +2806,10 @@ function BandeauQCMRequis({ couleur, onPasserQCM }: { couleur: string; onPasserQ
 }
 
 // QCM d'un nœud à exercices : porte d'entrée du niveau. Correction côté
-// serveur (repondreQCM), aucune erreur tolérée avec 4 questions (seuil 80 %).
+// serveur (corrigerQCM), seuil 80 % : le résultat s'affiche aussitôt (score,
+// questions à revoir, ce que la réussite débloque).
 function BlocQCM({
-  noeud, couleur, reussi, score, reponsesQCM, setReponsesQCM,
+  noeud, couleur, reussi, score, reponsesQCM, setReponsesQCM, onVoirExercices,
 }: {
   noeud: NoeudMentorshipPublic;
   couleur: string;
@@ -2815,38 +2817,90 @@ function BlocQCM({
   score?: number | null;
   reponsesQCM: Record<string, number>;
   setReponsesQCM: (fn: (r: Record<string, number>) => Record<string, number>) => void;
+  onVoirExercices?: () => void;
 }) {
-  if (reussi) {
+  const router = useRouter();
+  const [resultat, setResultat] = useState<ResultatQCM | null>(null);
+  const [envoi, demarrer] = useTransition();
+  const zoneResultat = useRef<HTMLDivElement>(null);
+  const complet = noeud.qcm.every((q) => reponsesQCM[q.id] !== undefined);
+
+  // Le résultat s'affiche à la place du formulaire : on l'amène à l'écran.
+  useEffect(() => {
+    if (resultat) zoneResultat.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [resultat]);
+
+  function valider(e: React.FormEvent) {
+    e.preventDefault();
+    if (!complet || envoi) return;
+    demarrer(async () => {
+      const r = await corrigerQCM(noeud.id, reponsesQCM);
+      setResultat(r);
+      if (r.ok && r.reussi) router.refresh();
+    });
+  }
+
+  const reussite = resultat?.ok && resultat.reussi ? resultat : null;
+  if (reussi || reussite) {
+    const s = reussite ? reussite.score : score;
     return (
-      <div style={{ marginTop: 18, border: `1px solid ${VERT_VALIDATION}66`, borderRadius: 14, padding: '12px 14px' }}>
-        <p style={{ margin: 0, fontSize: 13, color: VERT_VALIDATION, fontWeight: 600 }}>✓ QCM réussi{typeof score === 'number' ? ` (${score} %)` : ''} — l'envoi de tes vidéos est débloqué.</p>
+      <div ref={zoneResultat} style={{ marginTop: 18, border: `1px solid ${VERT_VALIDATION}88`, background: `${VERT_VALIDATION}10`, borderRadius: 14, padding: '14px 16px' }}>
+        <p style={{ margin: '0 0 6px', fontSize: 15, color: VERT_VALIDATION, fontWeight: 700 }}>
+          ✓ QCM réussi{reussite ? ` : ${reussite.bonnes}/${reussite.total}` : ''}{typeof s === 'number' ? ` (${s} %)` : ''}
+        </p>
+        <p style={{ margin: '0 0 6px', fontSize: 13, color: COULEURS.texte, lineHeight: 1.55 }}>
+          {reussite ? 'Bravo ! ' : ''}Tu as débloqué <strong>l'envoi de tes vidéos de validation</strong> pour les exercices de ce niveau : quand tu atteins l'objectif d'un exercice, filme-toi et envoie le lien, Sylvain valide.
+        </p>
+        {reussite && <p style={{ margin: '0 0 10px', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>Un nouvel onglet « Validation » apparaît aussi dans ton menu : tu y suis tes vidéos envoyées.</p>}
+        {onVoirExercices && (
+          <button type="button" onClick={onVoirExercices} style={{ fontSize: 13, fontWeight: 600, padding: '9px 18px', borderRadius: 999, border: 'none', background: GRADIENT, color: 'white', cursor: 'pointer' }}>
+            Voir les exercices du niveau
+          </button>
+        )}
       </div>
     );
   }
   return (
-    <form action={repondreQCM} style={{ marginTop: 22, border: `1px solid ${couleur}66`, borderRadius: 14, padding: '16px 16px 14px' }}>
-      <input type="hidden" name="noeud_id" value={noeud.id} />
+    <form onSubmit={valider} style={{ marginTop: 22, border: `1px solid ${couleur}66`, borderRadius: 14, padding: '16px 16px 14px' }}>
       <p style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: couleur }}>QCM du niveau</p>
       <p style={{ margin: '0 0 14px', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.5 }}>
         Toutes les réponses se trouvent dans la théorie. Il faut au moins 80 % de bonnes réponses pour débloquer l'envoi de tes vidéos. Tu peux retenter autant de fois que tu veux.
       </p>
-      {noeud.qcm.map((q, i) => (
-        <fieldset key={q.id} style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
-          <legend style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8, color: COULEURS.texte, lineHeight: 1.45, padding: 0 }}>{i + 1}. {q.question}</legend>
-          {q.choix.map((choix, idx) => {
-            const coche = reponsesQCM[q.id] === idx;
-            return (
-              <label key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: coche ? COULEURS.texte : COULEURS.texteAtt, marginBottom: 6, cursor: 'pointer', padding: '8px 10px', borderRadius: 10, border: `1px solid ${coche ? couleur : COULEURS.bordure}`, background: coche ? `${couleur}14` : 'transparent', lineHeight: 1.45 }}>
-                <input type="radio" name={`reponse-${q.id}`} value={idx} required checked={coche} onChange={() => setReponsesQCM((r) => ({ ...r, [q.id]: idx }))} style={{ marginTop: 3, accentColor: couleur }} />
-                {choix}
-              </label>
-            );
-          })}
-        </fieldset>
-      ))}
-      <button type="submit" style={{ fontSize: 13, fontWeight: 600, padding: '9px 18px', borderRadius: 999, border: `1px solid ${couleur}`, background: `${couleur}1a`, color: couleur, cursor: 'pointer' }}>
-        Valider mes réponses
+      {noeud.qcm.map((q, i) => {
+        const aRevoir = resultat?.ok && !resultat.reussi && resultat.aRevoir.includes(i + 1);
+        return (
+          <fieldset key={q.id} style={{ border: 'none', padding: 0, margin: '0 0 16px' }}>
+            <legend style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 8, color: aRevoir ? '#ff9f43' : COULEURS.texte, lineHeight: 1.45, padding: 0 }}>
+              {i + 1}. {q.question}{aRevoir ? ' — à revoir' : ''}
+            </legend>
+            {q.choix.map((choix, idx) => {
+              const coche = reponsesQCM[q.id] === idx;
+              return (
+                <label key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, color: coche ? COULEURS.texte : COULEURS.texteAtt, marginBottom: 6, cursor: 'pointer', padding: '8px 10px', border: `1px solid ${coche ? couleur : COULEURS.bordure}`, borderRadius: 10, background: coche ? `${couleur}14` : 'transparent' }}>
+                  <input type="radio" name={`reponse-${q.id}`} value={idx} checked={coche} onChange={() => { setReponsesQCM((r) => ({ ...r, [q.id]: idx })); }} style={{ marginTop: 3, accentColor: couleur }} />
+                  {choix}
+                </label>
+              );
+            })}
+          </fieldset>
+        );
+      })}
+      <div ref={zoneResultat}>
+        {resultat && !resultat.ok && <p style={{ fontSize: 13, color: '#ff6b6b', margin: '0 0 10px' }}>{resultat.erreur}</p>}
+        {resultat?.ok && !resultat.reussi && (
+          <div style={{ border: '1px solid #ff9f4388', borderRadius: 12, padding: '12px 14px', margin: '0 0 12px', background: '#ff9f4310' }}>
+            <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 700, color: '#ff9f43' }}>Pas encore : {resultat.bonnes}/{resultat.total} ({resultat.score} %)</p>
+            <p style={{ margin: 0, fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
+              Il faut au moins 80 %. Relis la théorie sur {resultat.aRevoir.length > 1 ? `les questions ${resultat.aRevoir.join(', ')}` : `la question ${resultat.aRevoir[0]}`} (marquées « à revoir »), change tes réponses et retente : c'est sans limite.
+            </p>
+          </div>
+        )}
+      </div>
+      <button type="submit" disabled={!complet || envoi}
+        style={{ fontSize: 13, fontWeight: 600, padding: '10px 20px', borderRadius: 999, border: 'none', background: complet ? GRADIENT : COULEURS.surfaceForte, color: complet ? 'white' : COULEURS.texteFaible, cursor: complet && !envoi ? 'pointer' : 'default' }}>
+        {envoi ? 'Correction…' : resultat?.ok ? 'Retenter' : 'Valider mes réponses'}
       </button>
+      {!complet && <p style={{ margin: '8px 0 0', fontSize: 12, color: COULEURS.texteFaible }}>Réponds à toutes les questions pour valider.</p>}
     </form>
   );
 }

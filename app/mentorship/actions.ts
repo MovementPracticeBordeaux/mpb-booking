@@ -124,6 +124,49 @@ export async function repondreQCM(formData: FormData) {
   if (error) echouer(error.message);
 
   revalidatePath('/mentorship');
+  redirect(`/mentorship?succes=${encodeURIComponent(`QCM réussi (${score} %) : l'envoi de tes vidéos est débloqué.`)}`);
+}
+
+// Correction du QCM avec un résultat renvoyé à l'écran (au lieu d'une
+// redirection silencieuse) : l'élève voit tout de suite son score, les
+// questions à revoir, et ce que la réussite débloque.
+export type ResultatQCM =
+  | { ok: true; reussi: boolean; score: number; bonnes: number; total: number; aRevoir: number[] }
+  | { ok: false; erreur: string };
+export async function corrigerQCM(noeudId: string, reponses: Record<string, number>): Promise<ResultatQCM> {
+  const supabase = supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, erreur: 'Ta session a expiré : reconnecte-toi.' };
+  const noeud = TOUS_LES_NOEUDS.find((n) => n.id === noeudId);
+  if (!noeud || noeud.qcm.length === 0) return { ok: false, erreur: 'QCM introuvable.' };
+
+  const { data: acquisData } = await supabase
+    .from('mentorship_progression').select('module_id').eq('eleve_id', user.id).eq('statut', 'acquis');
+  const idsModulesAcquis = new Set((acquisData ?? []).map((d) => d.module_id));
+  const idsAcquis = new Set(
+    TOUS_LES_NOEUDS.filter((n) => estNoeudAcquisDepuisProgression(n, (id) => idsModulesAcquis.has(id))).map((n) => n.id)
+  );
+  if (!estNoeudDeverrouille(noeud, idsAcquis, await armureAcceleree(supabase, user.id))) return { ok: false, erreur: 'Ce niveau est encore verrouillé.' };
+
+  const aRevoir: number[] = [];
+  noeud.qcm.forEach((question, i) => { if (Number(reponses?.[question.id]) !== question.bonneReponse) aRevoir.push(i + 1); });
+  const total = noeud.qcm.length;
+  const bonnes = total - aRevoir.length;
+  const score = Math.round((bonnes / total) * 100);
+  const reussi = bonnes / total >= SEUIL_REUSSITE_QCM;
+  if (!reussi) return { ok: true, reussi, score, bonnes, total, aRevoir };
+
+  const { data: ligneExistante } = await supabase
+    .from('mentorship_progression').select('quiz_reussi').eq('eleve_id', user.id).eq('module_id', noeudId).maybeSingle();
+  if (!ligneExistante?.quiz_reussi) {
+    // Écriture par le serveur uniquement, après correction ci-dessus.
+    const { error } = await supabaseAdmin().from('mentorship_progression').insert({
+      eleve_id: user.id, module_id: noeudId, quiz_reussi: true, quiz_score: score, quiz_valide_le: new Date().toISOString(),
+    });
+    if (error) return { ok: false, erreur: "Ton résultat n'a pas pu être enregistré. Réessaie dans un instant." };
+  }
+  revalidatePath('/mentorship');
+  return { ok: true, reussi, score, bonnes, total, aRevoir };
 }
 
 // L'élève soumet le lien de sa vidéo — seulement possible après avoir
