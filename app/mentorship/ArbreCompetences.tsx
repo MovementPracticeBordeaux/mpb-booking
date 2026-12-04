@@ -29,6 +29,8 @@ import JournalDuNoeud from './JournalDuNoeud';
 import JournalComplet from './JournalComplet';
 import SuiviPerf, { usePerfs, NOTE_4090 } from './SuiviPerf';
 import { BoutonBlocage, useBlocages } from './Blocages';
+import EnvoiVideo from './EnvoiVideo';
+import { VideoDirecte } from './VideoDirecte';
 import SeanceDuJour, { useDureeSeance, type ElementSeance, type InfosCycle } from './SeanceDuJour';
 import { BoutonCoeur, useCoeurs } from './Coeurs';
 import GuideMentorat, { CLE_GUIDE_VU } from './GuideMentorat';
@@ -2779,7 +2781,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
               </div>
             </>
           ) : (
-            <p style={{ color: COULEURS.texteFaible, fontSize: 12, padding: 16 }}>Vidéo indisponible.</p>
+            <VideoDirecte url={url} />
           )}
         </div>
       </div>
@@ -3035,7 +3037,7 @@ function BlocExercice({
           )}
           {!estOutilSante && !estAdmin && statutEx === 'en_attente' && (
             <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
-              Envoyée —{' '}<a href={prog?.video_url ?? '#'} target="_blank" rel="noopener noreferrer" style={{ color: '#FF00BE' }}>revoir ce que tu as envoyé</a>
+              Envoyée —{' '}<button type="button" onClick={(e) => { e.stopPropagation(); if (prog?.video_url) onOuvrirVideo(prog.video_url, `${exercice.nom} — ta vidéo`); }} style={{ color: '#FF00BE', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit', fontSize: 'inherit' }}>revoir ce que tu as envoyé</button>
             </p>
           )}
           <div ref={zoneEnvoiRef}>
@@ -3043,19 +3045,11 @@ function BlocExercice({
             <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>🔒 Réussis le QCM de ce niveau pour débloquer l'envoi de ta vidéo.</p>
           )}
           {!estOutilSante && !estAdmin && ((statutEx === 'a_faire' && !envoiBloque) || statutEx === 'refuse') && (
-            <form action={soumettreVideoExercice} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              <input type="hidden" name="noeud_id" value={noeud.id} />
-              <input type="hidden" name="exercice_id" value={exercice.id} />
-              <input type="url" name="video_url" required placeholder="Lien de ta vidéo"
-                style={{ flexGrow: 1, minWidth: 160, fontSize: 12, padding: '7px 10px', borderRadius: 8, border: `1px solid ${COULEURS.bordure}`, background: COULEURS.surfaceForte, color: COULEURS.texte }} />
-              <button type="submit" style={{ fontSize: 12, padding: '7px 12px', borderRadius: 999, border: '1px solid #FF00BE', background: 'rgba(255,0,170,0.1)', color: '#FF00BE', cursor: 'pointer' }}>
-                {statutEx === 'refuse' ? 'Renvoyer' : 'Envoyer'}
-              </button>
-            </form>
+            <EnvoiVideo noeudId={noeud.id} exerciceId={exercice.id} moduleId={moduleIdExercice(noeud, exercice)} couleur={teinte} renvoi={statutEx === 'refuse'} />
           )}
           {!estOutilSante && estAdmin && statutEx !== 'acquis' && (
             <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 0', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 8, padding: '8px 10px' }}>
-              Aperçu admin : ici, l'élève colle le lien de sa vidéo et l'envoie pour validation. L'envoi n'est actif que sur un compte élève.
+              Aperçu admin : ici, l'élève filme sa vidéo (ou en choisit une) et l'envoie pour validation. Passe en mode élève pour tester l'envoi.
             </p>
           )}
           </div>

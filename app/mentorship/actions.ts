@@ -2,6 +2,7 @@
 
 import { notifierVideoSoumise, notifierBlocage } from '@/lib/mentorship-notifs';
 import { nettoyerSignalement, resumeBlocage, type Blocage } from '@/lib/mentorship-blocage';
+import { BUCKET_VIDEOS, PREFIXE_STOCKAGE, estVideoStockee, cheminVideo, cheminAppartientA } from '@/lib/video-stockee';
 import { prochaineRevision, INTERVALLES_REVISION_JOURS } from '@/lib/mentorship-engagement';
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
@@ -221,20 +222,19 @@ export async function soumettreVideo(formData: FormData) {
 // bonus) se soumet dès que le nœud est déverrouillé. Ne rend jamais
 // l'exercice "acquis" directement — ça reste soumis à la validation de
 // Sylvain dans /admin/mentorship, exactement comme l'ancien modèle.
-export async function soumettreVideoExercice(formData: FormData) {
+// Cœur de la soumission d'une vidéo d'exercice (lien ou vidéo filmée sur le
+// site). Renvoie un message d'erreur, ou null si tout s'est bien passé.
+async function enregistrerVideoExercice(noeudId: string, exerciceId: string, videoUrl: string): Promise<string | null> {
   const supabase = supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
-
-  const noeudId = formData.get('noeud_id') as string;
-  const exerciceId = formData.get('exercice_id') as string;
-  const videoUrl = (formData.get('video_url') as string)?.trim();
-  if (!videoUrl) echouer('Merci de coller le lien de ta vidéo.');
+  if (!user) return 'Ta session a expiré : reconnecte-toi.';
+  if (!videoUrl) return 'Ajoute ta vidéo avant d\'envoyer.';
+  if (estVideoStockee(videoUrl) && !cheminAppartientA(cheminVideo(videoUrl), user.id)) return 'Vidéo invalide.';
 
   const noeud = TOUS_LES_NOEUDS.find((n) => n.id === noeudId);
-  if (!noeud) echouer('Compétence introuvable.');
+  if (!noeud) return 'Compétence introuvable.';
   const exercice = [...(noeud.exercices ?? []), ...(noeud.progressionBonus ?? [])].find((e) => e.id === exerciceId);
-  if (!exercice) echouer('Exercice introuvable.');
+  if (!exercice) return 'Exercice introuvable.';
 
   const { data: acquisData } = await supabase
     .from('mentorship_progression')
@@ -246,7 +246,7 @@ export async function soumettreVideoExercice(formData: FormData) {
   const idsNoeudsAcquis = new Set(
     TOUS_LES_NOEUDS.filter((n) => estNoeudAcquisDepuisProgression(n, estModuleAcquis)).map((n) => n.id)
   );
-  if (!estNoeudDeverrouille(noeud, idsNoeudsAcquis, await armureAcceleree(supabase, user.id))) echouer('Ce niveau est encore verrouillé.');
+  if (!estNoeudDeverrouille(noeud, idsNoeudsAcquis, await armureAcceleree(supabase, user.id))) return 'Ce niveau est encore verrouillé.';
 
   // Le QCM du niveau est la porte d'entrée : tant qu'il n'est pas réussi,
   // aucune vidéo d'exercice (obligatoire ou bonus) ne peut être soumise.
@@ -256,21 +256,21 @@ export async function soumettreVideoExercice(formData: FormData) {
       .select('quiz_reussi')
       .eq('eleve_id', user.id).eq('module_id', noeud.id)
       .maybeSingle();
-    if (!ligneNoeud?.quiz_reussi) echouer('Réussis le QCM de ce niveau avant de soumettre tes vidéos.');
+    if (!ligneNoeud?.quiz_reussi) return 'Réussis le QCM de ce niveau avant de soumettre tes vidéos.';
   }
 
   const moduleId = moduleIdExercice(noeud, exercice);
 
   const { data: ligneActuelle } = await supabase
     .from('mentorship_progression')
-    .select('premiere_video_url, statut')
+    .select('premiere_video_url, video_url, statut')
     .eq('eleve_id', user.id)
     .eq('module_id', moduleId)
     .maybeSingle();
-  if (ligneActuelle?.statut === 'acquis') echouer('Cet exercice est déjà validé.');
-  if (ligneActuelle?.statut === 'en_attente') echouer('Ta vidéo est déjà en attente de validation.');
+  if (ligneActuelle?.statut === 'acquis') return 'Cet exercice est déjà validé.';
+  if (ligneActuelle?.statut === 'en_attente') return 'Ta vidéo est déjà en attente de validation.';
 
-  const valeurs: Record<string, unknown> = { eleve_id: user.id, module_id: moduleId, statut: 'en_attente', video_url: videoUrl, submitted_at: new Date().toISOString() };
+  const valeurs: Record<string, unknown> = { eleve_id: user.id, module_id: moduleId, statut: 'en_attente', video_url: videoUrl, submitted_at: new Date().toISOString(), video_supprimee_le: null };
   if (!ligneActuelle?.premiere_video_url) {
     valeurs.premiere_video_url = videoUrl;
     valeurs.premiere_video_date = new Date().toISOString();
@@ -278,10 +278,34 @@ export async function soumettreVideoExercice(formData: FormData) {
 
   const { error } = await supabaseAdmin().from('mentorship_progression')
     .upsert(valeurs, { onConflict: 'eleve_id,module_id' });
-  if (error) echouer(error.message);
-  await notifierVideoSoumise(user.id, moduleId);
+  if (error) return "Ta vidéo n'a pas pu être enregistrée. Réessaie dans un instant.";
 
+  // L'ancienne vidéo refusée, remplacée, est supprimée tout de suite (sauf si
+  // c'est la toute première, gardée pour la comparaison avant/après).
+  const ancienne = ligneActuelle?.video_url;
+  if (estVideoStockee(ancienne) && ancienne !== ligneActuelle?.premiere_video_url && ancienne !== videoUrl) {
+    await supabaseAdmin().storage.from(BUCKET_VIDEOS).remove([cheminVideo(ancienne)]);
+  }
+
+  await notifierVideoSoumise(user.id, moduleId);
   revalidatePath('/mentorship');
+  return null;
+}
+
+export async function soumettreVideoExercice(formData: FormData) {
+  const erreur = await enregistrerVideoExercice(
+    formData.get('noeud_id') as string,
+    formData.get('exercice_id') as string,
+    ((formData.get('video_url') as string) ?? '').trim(),
+  );
+  if (erreur) echouer(erreur);
+}
+
+// Vidéo filmée (ou choisie) sur le site puis déposée dans l'espace de
+// stockage par le navigateur de l'élève : on enregistre la soumission.
+export async function soumettreVideoStockee(noeudId: string, exerciceId: string, chemin: string): Promise<{ ok: boolean; erreur?: string }> {
+  const erreur = await enregistrerVideoExercice(noeudId, exerciceId, `${PREFIXE_STOCKAGE}${chemin}`);
+  return erreur ? { ok: false, erreur } : { ok: true };
 }
 
 // Révision espacée : l'élève répond à une question d'un QCM qu'il a déjà

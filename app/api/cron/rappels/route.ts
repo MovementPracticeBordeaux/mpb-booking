@@ -6,6 +6,7 @@ import { degelerAbonnement } from '@/lib/degel';
 import { alerterAdmin } from '@/lib/alerte-admin';
 import { envoyerRecapsHebdo, estDimancheAParis } from '@/lib/mentorship-recap';
 import { aujourdhuiParis, ajouterJoursISO } from '@/lib/dates-paris';
+import { BUCKET_VIDEOS, PREFIXE_STOCKAGE, JOURS_CONSERVATION_APRES_AVIS, estVideoStockee, cheminVideo } from '@/lib/video-stockee';
 
 // Appelée automatiquement une fois par jour par Vercel Cron (voir vercel.json).
 // Envoie un email de rappel à chaque élève ayant un cours réservé le lendemain.
@@ -19,6 +20,29 @@ export async function GET(req: NextRequest) {
 
   try {
     const admin = supabaseAdmin();
+
+    // Mentorat : suppression des vidéos filmées sur le site 30 jours après le
+    // retour de Sylvain (validée ou à retravailler), pour rester sous 1 Go de
+    // stockage. Le résultat et le commentaire restent ; seul le fichier part.
+    let videosSupprimees = 0;
+    try {
+      const limite = new Date(Date.now() - JOURS_CONSERVATION_APRES_AVIS * 86400000).toISOString();
+      const { data: aNettoyer } = await admin.from('mentorship_progression')
+        .select('eleve_id, module_id, video_url, premiere_video_url')
+        .is('video_supprimee_le', null)
+        .in('statut', ['acquis', 'refuse'])
+        .lt('reviewed_at', limite)
+        .or(`video_url.like.${PREFIXE_STOCKAGE}%,premiere_video_url.like.${PREFIXE_STOCKAGE}%`)
+        .limit(200);
+      for (const l of aNettoyer ?? []) {
+        const chemins = [...new Set([l.video_url, l.premiere_video_url].filter(estVideoStockee).map(cheminVideo))];
+        if (chemins.length > 0) await admin.storage.from(BUCKET_VIDEOS).remove(chemins);
+        await admin.from('mentorship_progression').update({ video_supprimee_le: new Date().toISOString() }).eq('eleve_id', l.eleve_id).eq('module_id', l.module_id);
+        videosSupprimees += chemins.length;
+      }
+    } catch {
+      // non bloquant : on réessaiera demain
+    }
 
     // Dégel automatique des abonnements dont la date de reprise prévue est
     // atteinte (planifiée depuis l'admin lors du gel). Fait en premier,
@@ -213,7 +237,7 @@ export async function GET(req: NextRequest) {
       // non bloquant
     }
 
-    return NextResponse.json({ envoyes, echecs, eleves: parEleve.size, reservations: (reservations ?? []).length, degeles, comptesSupprimes, recapsMentorat });
+    return NextResponse.json({ envoyes, echecs, eleves: parEleve.size, reservations: (reservations ?? []).length, degeles, comptesSupprimes, recapsMentorat, videosSupprimees });
   } catch (e: any) {
     await alerterAdmin(
       'Le cron des rappels a planté',

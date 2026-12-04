@@ -1,6 +1,7 @@
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { redirect } from 'next/navigation';
 import { BRANCHES, TRONC, TOUS_LES_NOEUDS, DOMAINE_LABELS, Domaine } from '@/lib/mentorship-modules';
+import { BUCKET_VIDEOS, estVideoStockee, cheminVideo } from '@/lib/video-stockee';
 import { COULEURS, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
 import { validerSoumission, refuserSoumission, repondreBlocage } from './actions';
 import { resumeBlocage, LIBELLES_CAUSE, type Blocage } from '@/lib/mentorship-blocage';
@@ -51,6 +52,12 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
     : { data: [] as { id: string; email: string; nom: string | null }[] };
   const profilParId = new Map((profilsEleves ?? []).map((p) => [p.id, p]));
   const soumissions = (soumissionsBrutes ?? []).map((s) => ({ ...s, profiles: profilParId.get(s.eleve_id) ?? null }));
+  // Vidéos filmées sur le site (espace privé) : lien de lecture temporaire.
+  const cheminsStockes = soumissions.map((s: any) => s.video_url).filter(estVideoStockee).map(cheminVideo);
+  const { data: liensSignes } = cheminsStockes.length > 0
+    ? await admin.storage.from(BUCKET_VIDEOS).createSignedUrls(cheminsStockes, 6 * 3600)
+    : { data: [] as { path: string | null; signedUrl: string }[] };
+  const lienLecture = (url: string | null) => (estVideoStockee(url) ? (liensSignes ?? []).find((l) => l.path === cheminVideo(url))?.signedUrl ?? null : url);
 
   // Bilans d'entrée (portrait de l'élève) : élèves du Mentorat et auteurs des vidéos à valider.
   const { data: abosPourBilan } = await admin.from('abonnements').select('eleve_id').eq('categorie', 'mentorat').eq('abonnement_actif', true);
@@ -346,10 +353,18 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
                 <div>
                   <p style={titreColonne}>Vidéo de l'élève{s.submitted_at ? ` · envoyée le ${new Date(s.submitted_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}` : ''}</p>
-                  {videoEleve && <iframe src={videoEleve} title="Vidéo de l'élève" allow="fullscreen; picture-in-picture" allowFullScreen style={cadreVideo} />}
-                  <a href={s.video_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 13, color: '#f0a', textDecoration: 'underline', wordBreak: 'break-all' }}>
-                    ▶ Ouvrir la vidéo soumise
-                  </a>
+                  {estVideoStockee(s.video_url) ? (
+                    lienLecture(s.video_url)
+                      ? <video src={lienLecture(s.video_url)!} controls playsInline preload="metadata" style={{ ...cadreVideo, objectFit: 'contain' }} />
+                      : <p style={{ fontSize: 13, color: COULEURS.texteFaible }}>Vidéo introuvable dans le stockage.</p>
+                  ) : (
+                    <>
+                      {videoEleve && <iframe src={videoEleve} title="Vidéo de l'élève" allow="fullscreen; picture-in-picture" allowFullScreen style={cadreVideo} />}
+                      <a href={s.video_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 13, color: '#f0a', textDecoration: 'underline', wordBreak: 'break-all' }}>
+                        ▶ Ouvrir la vidéo soumise
+                      </a>
+                    </>
+                  )}
                 </div>
                 {exercice && (
                   <div>
