@@ -259,7 +259,8 @@ function Explication4090() {
     ['Ton point de départ', "Ton maximum : le plus de répétitions propres que tu fais en une seule série. 40 % de ce maximum, c'est ton nombre de répétitions par série. C'est volontairement peu : chaque répétition reste propre, même quand la fatigue s'installe."],
     ['Le déroulé', "Un bip toutes les 90 secondes : tu fais tes répétitions, puis tu récupères jusqu'au bip suivant. Le chrono ne s'arrête jamais : plus tu mets de temps à faire tes répétitions, moins tu récupères. 10 fois de suite."],
     ["L'esprit", "Jamais d'échec. Tu accumules beaucoup de répétitions de qualité sans t'épuiser : c'est ce volume propre qui construit ta force."],
-    ['Pour progresser', "Quand tes 10 séries passent facilement et proprement, ajoute une répétition par série à la séance suivante (avec le bouton +). Si une série devient difficile, garde le même nombre la fois d'après."],
+    ['Pour progresser', "Quand tes 10 séries passent facilement et proprement, ajoute une répétition par série à la séance suivante (avec le bouton +). Si une répétition de plus à chaque série, c'est trop dur à tenir, ajoute-la une série sur deux. Et si une série devient difficile, garde le même nombre la fois d'après."],
+    ['La règle', "Ajuste toujours le volume à la difficulté : le volume sert la qualité, jamais l'inverse."],
     ['Pour aller plus loin', "Tu peux enchaîner un exercice composé juste après tes répétitions, dans les mêmes 90 secondes : une version plus facile du même mouvement, prise dans ta chaîne de progression."],
     ['Ton maximum évolue', 'Toutes les 3 semaines, la séance test mesure ton nouveau maximum : tes 40 % montent avec lui.'],
   ];
