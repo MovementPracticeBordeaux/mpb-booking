@@ -18,6 +18,31 @@ import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
 import { FormatExercice, SeanceTestMax } from './Formats';
+
+// Outils de l'exercice repliés derrière un seul bouton : la carte reste
+// lisible, l'élève les ouvre quand il en a besoin.
+function OutilsExercice({ outils, couleur, onOuvrirVideo }: { outils: { nom: string; videoUrl: string }[]; couleur: string; onOuvrirVideo: (url: string, titre: string) => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  if (outils.length === 0) return null;
+  return (
+    <>
+      <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}
+        style={{ fontSize: 12, color: COULEURS.texteAtt, background: 'transparent', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 999, padding: '6px 12px', minHeight: 32, cursor: 'pointer', fontFamily: 'inherit' }}>
+        Outils ({outils.length}) {ouvert ? '▴' : '▾'}
+      </button>
+      {ouvert && (
+        <div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {outils.map((o) => (
+            <button key={o.nom} type="button" onClick={() => onOuvrirVideo(o.videoUrl, o.nom)}
+              style={{ fontSize: 12, color: COULEURS.texte, background: 'transparent', border: `1px solid ${couleur}55`, borderRadius: 999, padding: '6px 12px', minHeight: 32, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              ▶ {o.nom}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
 
@@ -280,11 +305,7 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
                     ▶ Voir la référence
                   </button>
                 )}
-                {(e.exercice.outils ?? []).filter((o) => o.videoUrl).map((o) => (
-                  <button key={o.nom} type="button" onClick={() => onOuvrirVideo(o.videoUrl, o.nom)} style={{ fontSize: 12, color: COULEURS.texteAtt, background: 'transparent', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 999, padding: '6px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                    Outil : {o.nom}
-                  </button>
-                ))}
+                <OutilsExercice outils={(e.exercice.outils ?? []).filter((o) => o.videoUrl)} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} />
               </div>
 
               <FormatExercice element={e} autres={elements} />

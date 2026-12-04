@@ -49,15 +49,23 @@ export const RELANCES_QUESTION = 2;
 // joursPratiques : jours (AAAA-MM-JJ) où il a noté une perf sur l'exercice.
 export function questionDue(reponses: Pick<Ressenti, 'experience' | 'cree_le'>[], joursPratiques: string[]): boolean {
   const dernier = reponses[0];
-  if (!dernier) return true;
+  // Première question seulement une fois l'exercice essayé (au moins une perf
+  // notée) : l'élève doit l'avoir fait pour savoir ce qu'il en pense.
+  if (!dernier) return joursPratiques.length > 0;
   if (dernier.experience === 'maitrise' || reponses.length > RELANCES_QUESTION) return false;
   const depuis = new Date(dernier.cree_le).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
   const seancesDepuis = new Set(joursPratiques.filter((j) => j > depuis)).size;
   return seancesDepuis >= SEANCES_ENTRE_QUESTIONS;
 }
 
+// Récupération à la fin de chaque format (40/90, bloc de Locomotion…) :
+// au moins 3 minutes. Elle fait partie du temps de séance.
+export const RECUP_FIN_FORMAT_SEC = 180;
+
 // --- 40/90 ---
 export const QUARANTE_NONANTE = { pourcentage: 0.4, intervalleSec: 90, series: 10 } as const;
+// Durée totale, récupération de fin comprise (15 + 3 = 18 min).
+export const DUREE_4090_MIN = (QUARANTE_NONANTE.intervalleSec * QUARANTE_NONANTE.series + RECUP_FIN_FORMAT_SEC) / 60;
 
 // Répétitions par série : 40 % du maximum, arrondi, au moins 1.
 export function repsQuaranteNonante(maximum: number): number {

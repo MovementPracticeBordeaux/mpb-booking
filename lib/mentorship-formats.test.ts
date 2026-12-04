@@ -19,7 +19,10 @@ describe('etapeDepuisRessenti', () => {
 
 describe('questionDue', () => {
   const r = (experience: 'decouvre' | 'connais' | 'maitrise', cree_le = '2026-12-01T10:00:00Z') => ({ experience, cree_le });
-  it('toujours sans réponse', () => expect(questionDue([], [])).toBe(true));
+  it("pas avant d'avoir essayé, puis tout de suite", () => {
+    expect(questionDue([], [])).toBe(false);
+    expect(questionDue([], ['2026-12-03'])).toBe(true);
+  });
   it('toutes les 3 séances', () => {
     expect(questionDue([r('decouvre')], ['2026-12-01', '2026-12-02', '2026-12-03'])).toBe(false);
     expect(questionDue([r('decouvre')], ['2026-12-02', '2026-12-03', '2026-12-04'])).toBe(true);

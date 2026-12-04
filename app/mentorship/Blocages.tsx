@@ -14,6 +14,7 @@ import {
   regressionDepuisConsigne, nettoyerSignalement, type Blocage, type CauseBlocage,
 } from '@/lib/mentorship-blocage';
 import { signalerBlocage } from './actions';
+import { CHARTE, BoutonPrincipal, LienDiscret } from './ui';
 
 type Outil = { nom: string; videoUrl: string };
 type Ctx = { blocages: Blocage[]; ajouter: (b: Blocage) => void; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; blessures: string | null; actif: boolean };
@@ -35,8 +36,8 @@ export function useBlocages() {
 }
 
 const puce = (actif: boolean, couleur: string): React.CSSProperties => ({
-  fontSize: 13, padding: '7px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-  border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}22` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt,
+  fontSize: 13, padding: '7px 13px', minHeight: 34, borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+  border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}26` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt,
 });
 const etiquette: React.CSSProperties = { fontSize: 12, color: COULEURS.texteAtt, fontWeight: 600, margin: '12px 0 6px' };
 const texte: React.CSSProperties = { fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55, margin: '0 0 8px' };
@@ -70,7 +71,7 @@ export function BoutonBlocage({ moduleId, exercice, couleur, onOuvrirVideo, onTh
         <ChevronDown size={13} style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
       {ouvert && (
-        <div style={{ marginTop: 6, border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.02)' }}>
+        <div style={{ marginTop: 6, border: `1px solid ${CHARTE.bleuInterface}`, borderRadius: 12, padding: '12px 14px', background: CHARTE.bleuNuit }}>
           {dernier && !nouveau ? (
             <>
               <p style={{ fontSize: 11, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700, margin: '0 0 6px' }}>
@@ -85,9 +86,7 @@ export function BoutonBlocage({ moduleId, exercice, couleur, onOuvrirVideo, onTh
                 <p style={texte}>Sylvain a bien reçu ton signalement. En attendant sa réponse :</p>
               )}
               <Pistes moduleId={moduleId} blocage={dernier} exercice={exercice} couleur={couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie} />
-              <button type="button" onClick={() => setNouveau(true)} style={{ fontSize: 12, color: COULEURS.texteFaible, background: 'none', border: 'none', padding: 0, marginTop: 10, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}>
-                Signaler un autre blocage
-              </button>
+              <div style={{ marginTop: 8 }}><LienDiscret onClick={() => setNouveau(true)}>Signaler un autre blocage</LienDiscret></div>
             </>
           ) : (
             <Formulaire moduleId={moduleId} couleur={couleur} onEnvoye={() => setNouveau(false)} onAnnuler={dernier ? () => setNouveau(false) : () => setOuvert(false)} />
@@ -145,7 +144,7 @@ function Formulaire({ moduleId, couleur, onEnvoye, onAnnuler }: { moduleId: stri
         <>
           <p style={etiquette}>Où as-tu mal ?</p>
           <input type="text" value={rep.zone ?? ''} onChange={(e) => fixer('zone', e.target.value)} maxLength={120} placeholder="Ex. : épaule gauche, bas du dos, poignet…"
-            style={{ width: '100%', boxSizing: 'border-box', fontSize: 14, padding: '9px 12px', borderRadius: 8, border: `1px solid ${COULEURS.bordure}`, background: COULEURS.surfaceForte, color: COULEURS.texte }} />
+            style={{ width: '100%', boxSizing: 'border-box', fontSize: 14, padding: '9px 12px', borderRadius: 8, border: `1px solid ${CHARTE.bleuInterface}`, background: 'rgba(255,255,255,0.06)', color: COULEURS.texte }} />
           <p style={etiquette}>Quand ?</p>
           {choix('moment', MOMENTS_DOULEUR)}
           <p style={etiquette}>Comment la décrirais-tu ?</p>
@@ -167,17 +166,14 @@ function Formulaire({ moduleId, couleur, onEnvoye, onAnnuler }: { moduleId: stri
           <p style={etiquette}>Un mot pour Sylvain ? (facultatif)</p>
           <textarea value={rep.message ?? ''} onChange={(e) => fixer('message', e.target.value)} rows={3} maxLength={1000}
             placeholder="Où tu en es, ce que tu as essayé, ce que tu ressens…"
-            style={{ width: '100%', boxSizing: 'border-box', fontSize: 14, padding: '9px 12px', borderRadius: 8, border: `1px solid ${COULEURS.bordure}`, background: COULEURS.surfaceForte, color: COULEURS.texte, resize: 'vertical', fontFamily: 'inherit' }} />
+            style={{ width: '100%', boxSizing: 'border-box', fontSize: 14, padding: '9px 12px', borderRadius: 8, border: `1px solid ${CHARTE.bleuInterface}`, background: 'rgba(255,255,255,0.06)', color: COULEURS.texte, resize: 'vertical', fontFamily: 'inherit' }} />
         </>
       )}
 
-      {erreur && <p style={{ fontSize: 13, color: '#ff6b6b', margin: '10px 0 0' }}>{erreur}</p>}
+      {erreur && <p style={{ fontSize: 13, color: CHARTE.rouge, margin: '10px 0 0' }}>{erreur}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12 }}>
-        <button type="button" onClick={envoyer} disabled={!complet || envoi}
-          style={{ fontSize: 13, fontWeight: 700, padding: '9px 16px', borderRadius: 999, border: `1px solid ${couleur}`, background: complet ? `${couleur}22` : 'transparent', color: complet ? COULEURS.texte : COULEURS.texteFaible, cursor: complet && !envoi ? 'pointer' : 'default', fontFamily: 'inherit' }}>
-          {envoi ? 'Envoi…' : 'Envoyer à Sylvain et voir les pistes'}
-        </button>
-        <button type="button" onClick={onAnnuler} style={{ fontSize: 12, color: COULEURS.texteFaible, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+        <BoutonPrincipal onClick={envoyer} disabled={!complet || envoi}>{envoi ? 'Envoi…' : 'Envoyer à Sylvain et voir les pistes'}</BoutonPrincipal>
+        <LienDiscret onClick={onAnnuler}>Annuler</LienDiscret>
       </div>
     </>
   );
