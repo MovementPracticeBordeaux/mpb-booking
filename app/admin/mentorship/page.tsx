@@ -79,10 +79,19 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
   const [{ data: profilsMentorat }, { data: progressionTous }, { data: perfsTous }] = idsMentorat.length > 0
     ? await Promise.all([
         admin.from('profiles').select('id, email, nom').in('id', idsMentorat),
-        admin.from('mentorship_progression').select('eleve_id, module_id, statut, submitted_at, reviewed_at').in('eleve_id', idsMentorat),
+        admin.from('mentorship_progression').select('eleve_id, module_id, statut, submitted_at, reviewed_at, quiz_reussi, quiz_score, quiz_valide_le').in('eleve_id', idsMentorat),
         admin.from('mentorship_perf').select('eleve_id, cree_le').in('eleve_id', idsMentorat).order('cree_le', { ascending: false }).limit(5000),
       ])
     : [{ data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }];
+  // Tentatives de QCM (réussies ou non) : qui bloque, après combien d'essais.
+  const { data: tentativesTous } = idsMentorat.length > 0
+    ? await admin.from('mentorship_qcm_tentative').select('eleve_id, noeud_id, score, reussi, cree_le').in('eleve_id', idsMentorat).order('cree_le', { ascending: false }).limit(5000)
+    : { data: [] as any[] };
+  const nomNiveau = (noeudId: string) => {
+    const n = TOUS_LES_NOEUDS.find((x) => x.id === noeudId);
+    return n ? `${n.domaine === 'tronc' ? 'Armure' : DOMAINE_LABELS[n.domaine as Domaine]} ${n.niveau}` : noeudId;
+  };
+  const dateCourte = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }) : '');
   const lundi = lundiDeLaSemaine(new Date());
   const eleves = (profilsMentorat ?? []).map((p: any) => {
     const lignes = (progressionTous ?? []).filter((l: any) => l.eleve_id === p.id);
@@ -95,6 +104,28 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
       bilan,
       acquis: lignes.filter((l: any) => l.statut === 'acquis').length,
       aRetravailler: lignes.filter((l: any) => l.statut === 'refuse').length,
+      // QCM par niveau : réussi (score, date, nombre d'essais) ou pas encore
+      // (dernier score, nombre d'essais), du plus récent au plus ancien.
+      qcm: (() => {
+        const tentatives = (tentativesTous ?? []).filter((t: any) => t.eleve_id === p.id);
+        const niveaux = [...new Set([
+          ...tentatives.map((t: any) => t.noeud_id as string),
+          ...lignes.filter((l: any) => l.quiz_reussi && !String(l.module_id).includes('::')).map((l: any) => l.module_id as string),
+        ])];
+        return niveaux.map((id) => {
+          const ts = tentatives.filter((t: any) => t.noeud_id === id);
+          const ligne = lignes.find((l: any) => l.module_id === id && l.quiz_reussi);
+          const reussite = ts.find((t: any) => t.reussi);
+          return {
+            nom: nomNiveau(id),
+            reussi: !!ligne || !!reussite,
+            score: (ligne?.quiz_score ?? reussite?.score ?? ts[0]?.score ?? null) as number | null,
+            date: dateCourte(ligne?.quiz_valide_le ?? reussite?.cree_le ?? ts[0]?.cree_le ?? null),
+            essais: ts.length,
+            tri: String(ts[0]?.cree_le ?? ligne?.quiz_valide_le ?? ''),
+          };
+        }).sort((a, b) => b.tri.localeCompare(a.tri));
+      })(),
     };
   }).sort((a, b) => (b.bilan.derniereActivite ?? '').localeCompare(a.bilan.derniereActivite ?? ''));
   const joursDepuis = (iso: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
@@ -226,10 +257,10 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
         <p style={{ color: COULEURS.texteAtt, fontSize: 13, marginBottom: 28 }}>Aucun élève avec un Mentorat actif.</p>
       ) : (
         <div style={{ overflowX: 'auto', marginBottom: 28, border: `1px solid ${COULEURS.bordure}`, borderRadius: 12 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 980 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 1120 }}>
             <thead>
               <tr style={{ textAlign: 'left', color: COULEURS.texteFaible, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                {['Élève', 'Étape', 'Dernière activité', 'Séances cette semaine', 'Validés', 'En attente', 'À retravailler', 'Bilan d’entrée'].map((t) => (
+                {['Élève', 'Étape', 'Dernière activité', 'Séances cette semaine', 'QCM', 'Validés', 'En attente', 'À retravailler', 'Bilan d’entrée'].map((t) => (
                   <th key={t} style={{ padding: '10px 12px', fontWeight: 600, borderBottom: `1px solid ${COULEURS.bordure}` }}>{t}</th>
                 ))}
               </tr>
@@ -244,6 +275,14 @@ export default async function AdminMentorshipPage({ searchParams }: { searchPara
                     <td style={{ padding: '10px 12px', color: COULEURS.texteAtt }}>{e.etape}</td>
                     <td style={{ padding: '10px 12px', color: inactif ? '#ff6b6b' : COULEURS.texteAtt }}>{j === null ? 'Jamais' : j === 0 ? "Aujourd'hui" : j === 1 ? 'Hier' : `Il y a ${j} jours`}</td>
                     <td style={{ padding: '10px 12px', color: e.bilan.seances >= 3 ? '#9ef29e' : COULEURS.texteAtt }}>{e.bilan.seances}</td>
+                    <td style={{ padding: '10px 12px', fontSize: 12, minWidth: 150 }}>
+                      {e.qcm.length === 0 ? <span style={{ color: COULEURS.texteFaible }}>Aucun tenté</span> : e.qcm.map((q) => (
+                        <span key={q.nom} style={{ display: 'block', color: q.reussi ? '#9ef29e' : '#ff9f43' }}>
+                          {q.reussi ? '✓' : '✗'} {q.nom}{typeof q.score === 'number' ? ` · ${q.score} %` : ''}
+                          <span style={{ color: COULEURS.texteFaible }}>{q.reussi ? '' : ' · pas encore'}{q.essais > 1 ? ` · ${q.essais} essais` : ''}{q.date ? ` · ${q.date}` : ''}</span>
+                        </span>
+                      ))}
+                    </td>
                     <td style={{ padding: '10px 12px' }}>{e.acquis}</td>
                     <td style={{ padding: '10px 12px', color: e.bilan.enAttente.length > 0 ? '#f0a' : COULEURS.texteAtt }}>{e.bilan.enAttente.length}</td>
                     <td style={{ padding: '10px 12px' }}>{e.aRetravailler}</td>

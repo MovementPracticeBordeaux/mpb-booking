@@ -154,6 +154,8 @@ export async function corrigerQCM(noeudId: string, reponses: Record<string, numb
   const bonnes = total - aRevoir.length;
   const score = Math.round((bonnes / total) * 100);
   const reussi = bonnes / total >= SEUIL_REUSSITE_QCM;
+  // Chaque tentative est gardée pour le suivi de Sylvain (non bloquant).
+  await supabaseAdmin().from('mentorship_qcm_tentative').insert({ eleve_id: user.id, noeud_id: noeudId, score, reussi });
   if (!reussi) return { ok: true, reussi, score, bonnes, total, aRevoir };
 
   const { data: ligneExistante } = await supabase
