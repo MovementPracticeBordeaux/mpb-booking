@@ -1,5 +1,6 @@
 import { supabaseServer } from '@/lib/supabase-server';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { TRONC, BRANCHES, TOUS_LES_NOEUDS, STRUCTURE_SEANCE, noeudSansReponses, statutXP, xpGagneParNoeud, niveauGlobal, courbeXPParJour, estNoeudAcquisDepuisProgression, estNoeudDeverrouille, xpNoeudExercices, pourcentageFlammeNoeud, badgeEleve } from '@/lib/mentorship-modules';
 import { calculerStatsProgression } from '@/lib/stats-progression';
 import { palierMaxDeFormule } from '@/lib/formules';
@@ -37,6 +38,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   if (!user) redirect('/login');
 
   const { data: profil } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  const vueEleve = profil?.role === 'admin' && cookies().get('mentorat_vue')?.value === 'eleve';
   // Accès conditionné à un abonnement de catégorie 'mentorat' actif — un
   // élève peut très bien avoir ça EN PLUS d'un pass collectif ou d'un
   // coaching, les trois catégories étant désormais indépendantes.
@@ -293,6 +295,16 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         les cinq branches s'ouvrent et progressent chacune à son rythme.
       </p>
 
+      {/* Sylvain peut voir et utiliser son Mentorat exactement comme un élève
+          (envoi de vidéo, QCM…) pour tester le parcours, puis revenir à la vue admin. */}
+      {profil?.role === 'admin' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', border: '1px dashed #029FD6', borderRadius: 12, padding: '10px 14px', marginBottom: 16, fontSize: 13 }}>
+          <span style={{ color: COULEURS.texteAtt }}>{vueEleve ? 'Mode élève (test) : tu vois et utilises le Mentorat comme un élève.' : 'Vue admin : les actions élève (envoi de vidéo…) sont masquées.'}</span>
+          <a href={vueEleve ? '/mentorship/vue?mode=admin' : '/mentorship/vue?mode=eleve'} style={{ marginLeft: 'auto', color: '#029FD6', fontWeight: 600, textDecoration: 'none' }}>
+            {vueEleve ? 'Revenir à la vue admin' : 'Passer en mode élève'}
+          </a>
+        </div>
+      )}
       {searchParams.erreur && (
         <p style={{ color: '#ff6b6b', fontSize: 13, marginBottom: 12 }}>{searchParams.erreur}</p>
       )}
@@ -316,7 +328,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         statsProgression={statsProgression}
         objectifIdParUrl={objectifIdParUrl}
         structureSeance={STRUCTURE_SEANCE}
-        estAdmin={profil?.role === 'admin'}
+        estAdmin={profil?.role === 'admin' && !vueEleve}
         palierAutorise={palierAutorise}
         serie={serie}
         badges={badges}
