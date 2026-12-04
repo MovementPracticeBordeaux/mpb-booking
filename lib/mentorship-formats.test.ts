@@ -18,16 +18,19 @@ describe('etapeDepuisRessenti', () => {
 });
 
 describe('questionDue', () => {
-  it('toujours sans réponse', () => expect(questionDue(null, [])).toBe(true));
-  it('une séance sur deux en découverte', () => {
-    const r = { experience: 'decouvre' as const, cree_le: '2026-12-01T10:00:00Z' };
-    expect(questionDue(r, ['2026-12-01', '2026-12-02'])).toBe(false);
-    expect(questionDue(r, ['2026-12-01', '2026-12-02', '2026-12-04'])).toBe(true);
+  const r = (experience: 'decouvre' | 'connais' | 'maitrise', cree_le = '2026-12-01T10:00:00Z') => ({ experience, cree_le });
+  it('toujours sans réponse', () => expect(questionDue([], [])).toBe(true));
+  it('toutes les 3 séances', () => {
+    expect(questionDue([r('decouvre')], ['2026-12-01', '2026-12-02', '2026-12-03'])).toBe(false);
+    expect(questionDue([r('decouvre')], ['2026-12-02', '2026-12-03', '2026-12-04'])).toBe(true);
   });
-  it('toutes les 4 séances si on connaît, jamais si on maîtrise', () => {
-    expect(questionDue({ experience: 'connais', cree_le: '2026-12-01T10:00:00Z' }, ['2026-12-02', '2026-12-03', '2026-12-04'])).toBe(false);
-    expect(questionDue({ experience: 'connais', cree_le: '2026-12-01T10:00:00Z' }, ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'])).toBe(true);
-    expect(questionDue({ experience: 'maitrise', cree_le: '2026-01-01T10:00:00Z' }, ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'])).toBe(false);
+  it('deux relances seulement, puis plus rien', () => {
+    const jours = ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
+    expect(questionDue([r('connais'), r('decouvre')], jours)).toBe(true);
+    expect(questionDue([r('connais'), r('decouvre'), r('decouvre')], jours)).toBe(false);
+  });
+  it('jamais si on maîtrise', () => {
+    expect(questionDue([r('maitrise', '2026-01-01T10:00:00Z')], ['2026-12-02', '2026-12-03', '2026-12-04'])).toBe(false);
   });
 });
 

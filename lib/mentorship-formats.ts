@@ -38,19 +38,22 @@ export function etapeDepuisRessenti(r: Pick<Ressenti, 'experience' | 'sensation'
   return r.sensation === 'difficile' ? 'structure' : 'rythme';
 }
 
-// La question revient selon la réponse précédente : une séance sur deux tant
-// que l'élève découvre, toutes les 4 séances s'il connaît un peu, plus du tout
-// s'il maîtrise (il choisit alors librement une variante de format).
-export const RYTHME_QUESTION: Record<Experience, number | null> = { decouvre: 2, connais: 4, maitrise: null };
+// La question est posée à la première rencontre avec l'exercice, puis revient
+// toutes les 3 séances, deux fois seulement (décision de Sylvain, 04/12/2026).
+// Ensuite, l'élève met à jour son ressenti lui-même quand il le souhaite.
+// Un élève qui maîtrise n'est plus interrogé : il choisit librement sa variante.
+export const SEANCES_ENTRE_QUESTIONS = 3;
+export const RELANCES_QUESTION = 2;
 
-// joursPratiques : jours (AAAA-MM-JJ) où l'élève a noté une perf sur l'exercice.
-export function questionDue(dernier: Pick<Ressenti, 'experience' | 'cree_le'> | null | undefined, joursPratiques: string[]): boolean {
+// reponses : ressentis de l'élève sur cet exercice, du plus récent au plus ancien.
+// joursPratiques : jours (AAAA-MM-JJ) où il a noté une perf sur l'exercice.
+export function questionDue(reponses: Pick<Ressenti, 'experience' | 'cree_le'>[], joursPratiques: string[]): boolean {
+  const dernier = reponses[0];
   if (!dernier) return true;
-  const rythme = RYTHME_QUESTION[dernier.experience];
-  if (rythme === null) return false;
+  if (dernier.experience === 'maitrise' || reponses.length > RELANCES_QUESTION) return false;
   const depuis = dernier.cree_le.slice(0, 10);
   const seancesDepuis = new Set(joursPratiques.filter((j) => j > depuis)).size;
-  return seancesDepuis >= rythme;
+  return seancesDepuis >= SEANCES_ENTRE_QUESTIONS;
 }
 
 // --- 40/90 ---
@@ -87,13 +90,14 @@ export function meilleureTenue(perfs: PerfPourMax[]): number | null {
   return s.length > 0 ? Math.max(...s) : null;
 }
 
-// Zones opposées pour l'alternance en mobilité (sous-groupes de la
-// bibliothèque Flexibilité). Seule la paire chaîne antérieure / chaîne
-// postérieure est sûre ; les autres zones restent sans alternance tant que
-// Sylvain ne les a pas associées.
-export const ZONES_OPPOSEES: Record<string, string> = {
-  'Chaîne antérieure': 'Chaîne postérieure',
-  'Chaîne postérieure': 'Chaîne antérieure',
+// Zones qui s'alternent en mobilité (sous-groupes de la bibliothèque
+// Flexibilité), validées par Sylvain : chaîne antérieure <-> postérieure, et
+// les adducteurs avec l'une ou l'autre. Les routines générales n'ont pas de paire.
+const ADDUCTEURS = 'Adducteurs & écart latéral';
+export const ZONES_OPPOSEES: Record<string, string[]> = {
+  'Chaîne antérieure': ['Chaîne postérieure', ADDUCTEURS],
+  'Chaîne postérieure': ['Chaîne antérieure', ADDUCTEURS],
+  [ADDUCTEURS]: ['Chaîne antérieure', 'Chaîne postérieure'],
 };
 
 // Famille de format d'un exercice de la séance.

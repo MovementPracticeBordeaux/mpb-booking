@@ -253,6 +253,25 @@ function BlocLocomotion({ couleur }: { couleur: string }) {
   );
 }
 
+// --- Explication du 40/90 (principe et progression) ---
+function Explication4090() {
+  const points = [
+    ['Ton point de départ', "Ton maximum : le plus de répétitions propres que tu fais en une seule série. 40 % de ce maximum, c'est ton nombre de répétitions par série. C'est volontairement peu : chaque répétition reste propre, même quand la fatigue s'installe."],
+    ['Le déroulé', "Un bip toutes les 90 secondes : tu fais tes répétitions, puis tu récupères jusqu'au bip suivant. Le chrono ne s'arrête jamais : plus tu mets de temps à faire tes répétitions, moins tu récupères. 10 fois de suite."],
+    ["L'esprit", "Jamais d'échec. Tu accumules beaucoup de répétitions de qualité sans t'épuiser : c'est ce volume propre qui construit ta force."],
+    ['Pour progresser', "Quand tes 10 séries passent facilement et proprement, ajoute une répétition par série à la séance suivante (avec le bouton +). Si une série devient difficile, garde le même nombre la fois d'après."],
+    ['Pour aller plus loin', "Tu peux enchaîner un exercice composé juste après tes répétitions, dans les mêmes 90 secondes : une version plus facile du même mouvement, prise dans ta chaîne de progression."],
+    ['Ton maximum évolue', 'Toutes les 3 semaines, la séance test mesure ton nouveau maximum : tes 40 % montent avec lui.'],
+  ];
+  return (
+    <div style={{ borderLeft: `3px solid ${COULEURS.bordure}`, paddingLeft: 10, margin: '0 0 8px' }}>
+      {points.map(([titre, t]) => (
+        <p key={titre} style={{ ...texte, fontSize: 12 }}><strong style={{ color: COULEURS.texte }}>{titre} :</strong> {t}</p>
+      ))}
+    </div>
+  );
+}
+
 // --- Format proposé sous un exercice de la séance ---
 type Variante = 'libre' | 'series' | 'quarante';
 
@@ -263,14 +282,17 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   const { moduleId, exercice, couleur } = element;
   const famille = familleFormat(moduleId, exercice.theme, element.recuperation);
   const perfs = parModule.get(moduleId) ?? [];
-  const dernier = ressentis.find((r) => r.module_id === moduleId) ?? null;
+  const reponses = ressentis.filter((r) => r.module_id === moduleId);
+  const dernier = reponses[0] ?? null;
   const jours = useMemo(() => perfs.map((p) => jourParis(p.cree_le)), [perfs]);
   const [modifier, setModifier] = useState(false);
   const [variante, setVariante] = useState<Variante | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [repsChoisies, setRepsChoisies] = useState<number | null>(null);
+  const [explication, setExplication] = useState(false);
   if (famille === 'recuperation') return null;
 
-  const due = modifier || questionDue(dernier, jours);
+  const due = modifier || questionDue(reponses, jours);
   const etape: Etape = etapeDepuisRessenti(dernier);
   const mode = modeSuivi(moduleId, exercice.critereValidation);
   const objectif = lireObjectif(exercice.critereValidation);
@@ -303,7 +325,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   // Alternance de deux zones opposées en mobilité, une fois la technique en place.
   const partenaire = famille === 'mobilite' && etape !== 'decouverte' && zones[moduleId] && ZONES_OPPOSEES[zones[moduleId]]
     ? autres.find((a) => a.moduleId !== moduleId && familleFormat(a.moduleId, a.exercice.theme, a.recuperation) === 'mobilite'
-        && zones[a.moduleId] === ZONES_OPPOSEES[zones[moduleId]]
+        && ZONES_OPPOSEES[zones[moduleId]].includes(zones[a.moduleId])
         && etapeDepuisRessenti(ressentis.find((r) => r.module_id === a.moduleId)) !== 'decouverte')
     : undefined;
   const blocAlternance = partenaire && (
@@ -337,12 +359,26 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
           {choix === 'quarante' && (!maximum ? (
             <p style={texte}>Pour le 40/90, il faut connaître ton maximum : fais la séance test (en haut de ta séance) ou note une série au maximum dans ton suivi. En attendant : {seriesFixes.toLowerCase()}.</p>
           ) : (() => {
-            const reps = repsQuaranteNonante(maximum.valeur);
+            const calcul = repsQuaranteNonante(maximum.valeur);
+            const reps = repsChoisies ?? calcul;
+            const plusMoins = (d: number) => setRepsChoisies(Math.min(Math.max(1, reps + d), Math.max(1, maximum.valeur)));
             return (
               <>
                 <p style={{ ...texte, color: COULEURS.texte }}>
                   <strong>40/90 :</strong> {reps} répétition{reps > 1 ? 's' : ''} toutes les 90 secondes, 10 fois. Le chrono ne s'arrête jamais : le temps de tes répétitions compte dans les 90 secondes.
                 </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 6px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, color: COULEURS.texteFaible }}>Répétitions par série :</span>
+                  <button type="button" aria-label="Une répétition de moins" onClick={() => plusMoins(-1)} style={{ ...puce(false, couleur), padding: '2px 10px' }}>−</button>
+                  <strong style={{ fontSize: 14, color: COULEURS.texte, minWidth: 18, textAlign: 'center' }}>{reps}</strong>
+                  <button type="button" aria-label="Une répétition de plus" onClick={() => plusMoins(1)} style={{ ...puce(false, couleur), padding: '2px 10px' }}>+</button>
+                  {reps !== calcul && <button type="button" onClick={() => setRepsChoisies(null)} style={{ fontSize: 11.5, color: COULEURS.texteFaible, background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>revenir à {calcul}</button>}
+                </div>
+                <button type="button" onClick={() => setExplication((x) => !x)} aria-expanded={explication}
+                  style={{ fontSize: 12, color: couleur, background: 'none', border: 'none', padding: 0, margin: '0 0 6px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
+                  {explication ? '▴' : '▾'} Comment marche le 40/90, et comment progresser ?
+                </button>
+                {explication && <Explication4090 />}
                 <p style={{ ...texte, fontSize: 12 }}>
                   40 % de ton maximum ({maximum.valeur} rép., {maximum.source === 'test' ? `test du ${new Date(maximum.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}` : 'estimé d\'après ta meilleure série notée : la séance test donnera un vrai maximum'}).
                 </p>
