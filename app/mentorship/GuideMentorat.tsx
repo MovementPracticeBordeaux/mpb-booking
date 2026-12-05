@@ -22,28 +22,23 @@ function etapes(branchesOuvertes: boolean): Etape[] {
   return [
     {
       titre: 'Bienvenue dans ton Mentorat',
-      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. Ce guide te fait faire le tour de l'écran d'accueil, de haut en bas.",
-    },
-    {
-      cible: 'xp',
-      titre: "Tes points d'expérience (XP)",
-      texte: "Tu gagnes des XP en validant des exercices et des niveaux, mais aussi simplement en venant t'entraîner régulièrement. Ils te font monter de rang. Touche ce badge pour voir ta progression et tes badges.",
+      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en trois espaces : Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
     },
     {
       cible: 'seance',
-      titre: 'Ta séance du jour',
-      texte: (branchesOuvertes ? "Chaque jour, tu choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis le site " : 'Le site ')
-        + "te prépare une séance avec les exercices de ton étape. Touche ce bouton pour l'ouvrir.\n• Règle ta durée (60 minutes conseillées).\n• Commence par les exercices « L'essentiel » : s'ils sont faits, ta séance est réussie, le reste est un bonus.\n• Note ce que tu fais : séries, répétitions, temps.\n• Sous chaque exercice, une façon de le travailler t'est proposée, d'abord sans pression.",
+      titre: 'Entraînement',
+      texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Règle ta durée (60 minutes conseillées).\n• Commence par « L'essentiel » : s'il est fait, ta séance est réussie, le reste est un bonus.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
-      cible: 'afaire',
-      titre: 'À faire maintenant',
-      texte: "Les messages du moment, les plus importants d'abord : le QCM qui t'attend, une réponse de Sylvain, le mot du coach, la phrase du jour… Touche une carte pour l'ouvrir. Un point de couleur veut dire qu'elle n'est pas encore lue.",
+      cible: 'progression',
+      titre: 'Progression',
+      texte: "Tout ce qui te situe :\n• Tes XP et ton rang. Tu gagnes des XP en validant des exercices, mais aussi simplement en venant t'entraîner.\n• Ta semaine : 3 à 5 séances conseillées.\n• Ton étape : le niveau sur lequel tu travailles. Pour le valider : lis sa théorie, réussis son QCM (80 %, autant d'essais que tu veux), entraîne-toi jusqu'à l'objectif de chaque exercice, puis envoie ta vidéo depuis l'exercice. Sylvain te répond : validé, ou à retravailler.",
     },
     {
-      cible: 'etape',
-      titre: 'Ton étape en cours, et comment la valider',
-      texte: "C'est le niveau sur lequel tu travailles. Pour le valider :\n1. Lis sa théorie, dans l'espace Théorie.\n2. Réussis son QCM (80 % de bonnes réponses, autant d'essais que tu veux) : il débloque l'envoi de tes vidéos.\n3. Entraîne-toi jusqu'à atteindre l'objectif chiffré de chaque exercice.\n4. Filme-toi et envoie ta vidéo depuis l'exercice. Sylvain te répond : validé, ou à retravailler avec ses conseils.\nQuand tous ses exercices sont validés, le niveau l'est aussi.",
+      cible: 'messages',
+      titre: 'Messages',
+      texte: "Les messages du moment, les plus importants en haut : le QCM qui t'attend, une réponse de Sylvain, le mot du coach, la phrase du jour… Touche une ligne pour l'ouvrir. Un point de couleur veut dire qu'elle n'est pas encore lue.",
     },
     {
       cible: 'arbre',
@@ -59,7 +54,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       titre: 'Par où commencer ?',
       texte: (branchesOuvertes
         ? "1. Choisis ta priorité du jour et ouvre ta séance.\n2. Pense à réussir le QCM de chaque nouveau niveau.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo."
-        : "1. Touche la carte « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n2. Lance ta séance du jour et note ce que tu fais.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
+        : "1. Dans Messages, ouvre « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n2. Lance ta séance du jour et note ce que tu fais.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
         + "\nPas besoin de tout faire d'un coup : reviens souvent et fais l'essentiel. Le bouton « ? Guide » relance ce guide à tout moment.",
     },
   ];

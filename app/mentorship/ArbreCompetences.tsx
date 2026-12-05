@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare } from 'lucide-react';
+import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -492,15 +493,15 @@ const ONGLETS: { id: Onglet; label: string; icone: (c: string) => React.ReactNod
 // --- Bandeau XP permanent, au-dessus des onglets ---------------------------
 // Toujours visible quel que soit l'onglet : XP, niveau et titre du
 // pratiquant, barre vers le niveau suivant. Le détail reste dans Progression.
-function BandeauXP({ xpTotal, niveau, actif, serie, onOuvrir }: { xpTotal: number; niveau: Niveau; actif: boolean; serie: { semaines: number; activeCetteSemaine: boolean }; onOuvrir: () => void }) {
+function BandeauXP({ xpTotal, niveau, actif, serie, onOuvrir, large }: { xpTotal: number; niveau: Niveau; actif: boolean; serie: { semaines: number; activeCetteSemaine: boolean }; onOuvrir: () => void; large?: boolean }) {
   const pct = Math.max(0, Math.min(100, (niveau.xpDansPalier / niveau.xpProchainPalier) * 100));
   return (
     // Compact et calé à droite, comme un badge de statut : il reste visible
     // sur tous les onglets sans occuper toute la largeur.
-    <div style={{ flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end', marginLeft: 'auto', padding: '4px 0' }}>
+    <div style={large ? { display: 'flex' } : { flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end', marginLeft: 'auto', padding: '4px 0' }}>
       <button
         type="button" onClick={onOuvrir} aria-label="Voir ma progression"
-        style={{ display: 'flex', alignItems: 'center', gap: 10, width: 236, maxWidth: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', background: actif ? 'rgba(255,0,170,0.10)' : FOND_CARTE, border: `1px solid ${actif ? '#ff00aa' : BORDURE_CARTE}`, borderRadius: 12, padding: '6px 10px' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: large ? '100%' : 236, maxWidth: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', background: actif ? 'rgba(255,0,170,0.10)' : FOND_CARTE, border: `1px solid ${actif ? '#ff00aa' : BORDURE_CARTE}`, borderRadius: 12, padding: '6px 10px' }}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
           <defs>
@@ -1262,8 +1263,6 @@ export default function ArbreCompetences({
 
     const carte: React.CSSProperties = { background: FOND_CARTE, border: `1px solid ${BORDURE_CARTE}`, borderRadius: 12, padding: '16px 18px' };
     const titreCarte: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 15, letterSpacing: 0.3, margin: '0 0 4px', color: COULEURS.texte };
-    const titreSection: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 'clamp(22px, 5.6vw, 28px)', letterSpacing: 0.5, textTransform: 'uppercase', margin: '6px 0 10px', color: COULEURS.texte, lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: 10 };
-    const barreTitre = <span aria-hidden style={{ flexShrink: 0, width: 5, height: '1.05em', borderRadius: 3, background: 'linear-gradient(180deg, #FF00BE, #FF8A00)', transform: 'skewX(-14deg)' }} />;
     const labelNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]);
     const couleurNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[n.domaine as Domaine]);
 
@@ -1346,103 +1345,124 @@ export default function ArbreCompetences({
         </> });
     }
 
+    const ligneEtape = (n: NoeudMentorshipPublic) => {
+      const c = couleurNoeud(n);
+      const exos = exercicesAValider(n);
+      const faits = exos.filter((ex) => statutExercice(n, ex) === 'acquis').length;
+      const acquis = idsAcquis.has(n.id);
+      const accessible = estDeverrouille(n);
+      const qcmOk = n.qcm.length === 0 || !!progression.get(n.id)?.quiz_reussi;
+      const aRefaire = exos.find((ex) => statutExercice(n, ex) === 'refuse');
+      const prochain = exos.find((ex) => statutExercice(n, ex) === null);
+      const action = acquis ? 'Niveau validé'
+        : !accessible ? 'Pas inclus dans ta formule actuelle'
+        : !qcmOk ? "D'abord : la théorie et le QCM"
+        : aRefaire ? `À retravailler : ${aRefaire.nom}`
+        : prochain ? `Prochain objectif : ${prochain.nom}`
+        : 'En attente du retour de Sylvain';
+      const pct = exos.length > 0 ? (faits / exos.length) * 100 : 0;
+      return (
+        <button
+          key={n.id} type="button"
+          onClick={() => entrerBranche(n.domaine as Domaine | 'tronc', n.id, !acquis && accessible && !qcmOk ? 'theorie' : 'pratique')}
+          style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'none', border: 'none', borderTop: `1px solid ${COULEURS.bordure}`, padding: '10px 0', cursor: 'pointer', fontFamily: 'inherit' }}
+        >
+          <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${acquis ? VERT_VALIDATION : c}`, background: acquis ? VERT_VALIDATION : 'transparent', color: '#04121A', fontSize: 13 }}>
+            {acquis ? '✓' : ''}
+          </span>
+          <span style={{ flexGrow: 1, minWidth: 0 }}>
+            <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: acquis ? COULEURS.texteFaible : COULEURS.texte }}>{labelNoeud(n)} · niveau {n.niveau}</span>
+              {!acquis && exos.length > 0 && <span style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, color: c }}>{faits}/{exos.length} validés</span>}
+            </span>
+            {!acquis && exos.length > 0 && (
+              <span style={{ display: 'block', height: 4, borderRadius: 2, background: COULEURS.surfaceForte, overflow: 'hidden', margin: '6px 0 4px' }}>
+                <span style={{ display: 'block', height: '100%', width: `${Math.max(pct, 3)}%`, background: c, borderRadius: 2 }} />
+              </span>
+            )}
+            <span style={{ display: 'block', fontSize: 12.5, color: COULEURS.texteAtt }}>{action}</span>
+          </span>
+          <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />
+        </button>
+      );
+    };
+    const stat = (titre: string, valeur: string, unite: string, detail: string, couleurDetail?: string) => (
+      <div style={{ flex: '1 1 0', minWidth: 0, background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: '9px 11px' }}>
+        <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteAtt }}>{titre}</span>
+        <span style={{ display: 'block', marginTop: 3, fontFamily: POLICE_DISPLAY, fontSize: 22, lineHeight: 1, color: COULEURS.texte }}>{valeur} <span style={{ fontFamily: 'inherit', fontSize: 12.5, color: COULEURS.texteAtt }}>{unite}</span></span>
+        <span style={{ display: 'block', marginTop: 3, fontSize: 11.5, color: couleurDetail ?? COULEURS.texteFaible }}>{detail}</span>
+      </div>
+    );
+    const lienEspace: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, marginTop: 10, background: 'none', border: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 };
+
     return (
       partie === 'present' ? (
-      <div data-guide="present" style={{ marginTop: 8, marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860, marginInline: 'auto' }}>
-        {/* En-tête : bonjour, XP, accès au bilan d'entrée et au guide. */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <div data-guide="present" style={{ marginTop: 8, marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 860, marginInline: 'auto' }}>
+        {/* En-tête : bonjour, accès au bilan d'entrée et au guide. */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(26px, 7vw, 36px)', letterSpacing: 0.4, margin: 0, color: COULEURS.texte, lineHeight: 1.05 }}>
-              <span style={{ color: '#ff00aa' }}>/</span> Bonjour{prenom ? ` ${prenom}` : ''}
+              Bonjour{prenom ? ` ${prenom}` : ''}
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 14, color: COULEURS.texteAtt }}>{phraseAccueil}</p>
           </div>
-          <div data-guide="xp" style={{ display: 'flex' }}><BandeauXP xpTotal={xpTotal} niveau={niveau} serie={serie} actif={false} onOuvrir={() => { setVueBranche(null); marquerVu('progression'); setOnglet('progression'); }} /></div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: -4 }}>
-          {bilanEntree && <button type="button" onClick={() => setBilanOuvert((v) => !v)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>Mon bilan</button>}
-          <button type="button" onClick={() => setGuideOuvert(true)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>? Guide</button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {bilanEntree && <button type="button" onClick={() => setBilanOuvert((v) => !v)} style={{ fontSize: 12.5, fontWeight: 600, padding: '7px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>Mon bilan</button>}
+            <button type="button" onClick={() => setGuideOuvert(true)} style={{ fontSize: 12.5, fontWeight: 600, padding: '7px 12px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>? Guide</button>
+          </div>
         </div>
         {(!bilanEntree || bilanOuvert) && <BilanEntreeForm initial={bilanEntree} onAnnuler={bilanEntree ? () => setBilanOuvert(false) : undefined} />}
-        {/* Question du jour : « on continue ça, ou plutôt ça ? » */}
-        {cyclePlan && !cyclePlan.choisie && (
-          <div style={{ ...carte, borderColor: '#029FD688' }}>
-            <p style={titreCarte}>Aujourd'hui, quelle est ta priorité ?</p>
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 12px', lineHeight: 1.5 }}>
-              Choisis ton essentiel : s'il est fait, ta séance est réussie. Priorité tenue (au moins un exercice noté) : +{XP_PRIORITE_TENUE} XP.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {cyclePlan.suggestion && (
-                <button type="button" onClick={() => void choisirPriorite(cyclePlan.suggestion as Domaine)}
-                  style={{ fontSize: 14, fontWeight: 700, padding: '10px 18px', borderRadius: 999, border: `1px solid ${DOMAINE_COULEURS[cyclePlan.suggestion as Domaine]}`, background: `${DOMAINE_COULEURS[cyclePlan.suggestion as Domaine]}22`, color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {dernierePriorite?.priorite === cyclePlan.suggestion ? 'On continue' : 'Suggéré'} : {DOMAINE_LABELS[cyclePlan.suggestion as Domaine]}
-                </button>
-              )}
-              {cyclePlan.raison && afficherMotsCoach && (
-                <p style={{ flexBasis: '100%', margin: 0, fontSize: 12, color: COULEURS.texteFaible }}>Pourquoi {DOMAINE_LABELS[cyclePlan.suggestion as Domaine]} : {cyclePlan.raison}.</p>
-              )}
-              {cyclePlan.options.filter((o) => o.cle !== cyclePlan.suggestion).map((o) => (
-                <button key={o.cle} type="button" onClick={() => void choisirPriorite(o.cle as Domaine)}
-                  style={{ fontSize: 13, padding: '9px 14px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {dernierePriorite?.priorite === o.cle ? `On continue : ${o.label}` : `Plutôt ${o.label}`}
-                </button>
-              ))}
+
+        {/* ENTRAÎNEMENT : la priorité, la séance du jour, les coups de cœur. */}
+        <Espace guide="seance" icone={<Dumbbell size={21} />} couleur={COULEUR_ESPACE.entrainement} titre="Entraînement">
+          {cyclePlan && !cyclePlan.choisie && (
+            <div style={{ marginBottom: 12 }}>
+              <p style={{ fontSize: 14, fontWeight: 600, color: COULEURS.texte, margin: '0 0 4px' }}>Ta priorité aujourd'hui ?</p>
+              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px', lineHeight: 1.5 }}>Elle devient l'essentiel de ta séance. Tenue : +{XP_PRIORITE_TENUE} XP.</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {cyclePlan.suggestion && (
+                  <button type="button" onClick={() => void choisirPriorite(cyclePlan.suggestion as Domaine)}
+                    style={{ fontSize: 14, fontWeight: 700, padding: '10px 16px', borderRadius: 999, border: `1px solid ${DOMAINE_COULEURS[cyclePlan.suggestion as Domaine]}`, background: `${DOMAINE_COULEURS[cyclePlan.suggestion as Domaine]}22`, color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {dernierePriorite?.priorite === cyclePlan.suggestion ? 'On continue' : 'Suggéré'} : {DOMAINE_LABELS[cyclePlan.suggestion as Domaine]}
+                  </button>
+                )}
+                {cyclePlan.options.filter((o) => o.cle !== cyclePlan.suggestion).map((o) => (
+                  <button key={o.cle} type="button" onClick={() => void choisirPriorite(o.cle as Domaine)}
+                    style={{ fontSize: 13, padding: '9px 14px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {o.label}
+                  </button>
+                ))}
+                {cyclePlan.raison && afficherMotsCoach && (
+                  <p style={{ flexBasis: '100%', margin: 0, fontSize: 12, color: COULEURS.texteFaible }}>Pourquoi {DOMAINE_LABELS[cyclePlan.suggestion as Domaine]} : {cyclePlan.raison}.</p>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* Séance du jour : l'action principale, en grand. */}
-        {seanceDuJour.length > 0 && (
-          <button
-            data-guide="seance"
-            type="button" onClick={() => setSeanceOuverte(true)}
-            style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 132, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
-              padding: '18px 18px', borderRadius: 18, border: '1px solid #ff00aa', background: 'linear-gradient(120deg, rgba(255,0,190,0.38) 0%, rgba(229,28,186,0.16) 45%, rgba(12,32,64,0.9) 100%)',
-              boxShadow: '0 0 28px rgba(255,0,190,0.18)' }}
-          >
-            {/* Silhouettes du logo en filigrane (l'évolution du mouvement). */}
-            <img src="/logo.png" alt="" aria-hidden style={{ position: 'absolute', right: -18, bottom: -10, height: '110%', opacity: 0.22, pointerEvents: 'none' }} />
-            <span style={{ position: 'relative', flexShrink: 0, width: 52, height: 52, borderRadius: '50%', border: '2px solid #ff00aa', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.25)' }}>
-              <Play size={24} color="#ff00aa" fill="#ff00aa" />
-            </span>
-            <span style={{ position: 'relative', flexGrow: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontFamily: POLICE_DISPLAY, fontSize: 'clamp(22px, 6vw, 30px)', lineHeight: 1.05, color: 'white', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                {seanceCommencee ? 'Reprendre ma séance' : 'Ma séance du jour'}
+          )}
+          {seanceDuJour.length > 0 && (
+            <button
+              type="button" onClick={() => setSeanceOuverte(true)}
+              style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 104, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
+                padding: '16px 16px', borderRadius: 14, border: '1px solid #ff00aa', background: 'linear-gradient(120deg, rgba(255,0,190,0.38) 0%, rgba(229,28,186,0.16) 45%, rgba(12,32,64,0.9) 100%)' }}
+            >
+              <img src="/logo.png" alt="" aria-hidden style={{ position: 'absolute', right: -18, bottom: -10, height: '115%', opacity: 0.2, pointerEvents: 'none' }} />
+              <span style={{ position: 'relative', flexShrink: 0, width: 48, height: 48, borderRadius: '50%', border: '2px solid #ff00aa', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.25)' }}>
+                <Play size={22} color="#ff00aa" fill="#ff00aa" />
               </span>
-              <span style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
-                {[...new Set(seanceDuJour.filter((e) => e.essentiel).map((e) => e.libelleNiveau.split(' · ')[0]))].join(' + ')} · {formaterDureeCourte(dureeSeance)}
+              <span style={{ position: 'relative', flexGrow: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontFamily: POLICE_DISPLAY, fontSize: 'clamp(20px, 5.6vw, 26px)', lineHeight: 1.05, color: 'white', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                  {seanceCommencee ? 'Reprendre ma séance' : 'Séance du jour'}
+                </span>
+                <span style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 6 }}>
+                  {[...new Set(seanceDuJour.filter((e) => e.essentiel).map((e) => e.libelleNiveau.split(' · ')[0]))].join(' + ')} · {formaterDureeCourte(dureeSeance)} · {seanceDuJour.filter((e) => !e.recuperation).length} exercices
+                </span>
               </span>
-              <span style={{ display: 'block', fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>L'essentiel d'abord, le reste en bonus</span>
-            </span>
-          </button>
-        )}
-        {!troncComplet && (
-          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '-4px 0 0', textAlign: 'center' }}>Tant que l'Armure Organique n'est pas validée, ta séance suit ses exercices. Le choix d'une priorité du jour s'ouvrira avec les branches.</p>
-        )}
-
-        {/* À faire maintenant : les messages du moment, trois au maximum à la fois. */}
-        {bilanEntree && postIts.length > 0 && (
-          <div data-guide="afaire">
-            <h2 style={titreSection}>{barreTitre}<span>À faire <span style={GRADIENT_TEXTE}>maintenant</span></span></h2>
-            <PostIts items={postIts} />
-          </div>
-        )}
-
-        {/* Compteurs : la semaine, l'XP de la semaine, les coups de cœur. */}
-        <div className="mpb-afaire" style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', paddingBottom: 2 }}>
-          {[
-            { cle: 'semaine', icone: <CalendarCheck size={20} />, couleur: '#C9A7FF', titre: 'Semaine', valeur: `${donneesCoach.seancesSemaine}`, unite: 'séance' + (donneesCoach.seancesSemaine > 1 ? 's' : ''), detail: '3 à 5 conseillées', action: undefined as undefined | (() => void) },
-            { cle: 'xp', icone: <Sparkles size={20} />, couleur: '#029FD6', titre: 'XP de la semaine', valeur: `+${xpSemaine}`, unite: 'XP', detail: 'Voir ma progression', action: () => { marquerVu('progression'); setOnglet('progression'); } },
-            { cle: 'plaisir', icone: <Heart size={20} />, couleur: '#FF2D78', titre: 'Pour le plaisir', valeur: `${coupsDeCoeur.length}`, unite: 'coup' + (coupsDeCoeur.length > 1 ? 's' : '') + ' de cœur', detail: coupsDeCoeur.length > 0 ? 'Voir mes exercices aimés' : 'Le ♥ sur un exercice', action: () => setPlaisirOuvert(true) },
-          ].map((c) => (
-            <button key={c.cle} type="button" onClick={c.action} disabled={!c.action}
-              style={{ flex: '1 0 140px', scrollSnapAlign: 'start', textAlign: 'left', padding: '12px 14px', borderRadius: 14, border: `1px solid ${c.couleur}55`, background: `linear-gradient(160deg, ${c.couleur}1a, rgba(12,32,64,0.55))`, cursor: c.action ? 'pointer' : 'default', fontFamily: 'inherit', color: COULEURS.texte }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: c.couleur, fontSize: 12.5, fontWeight: 600 }}>{c.icone}{c.titre}</span>
-              <span style={{ display: 'block', marginTop: 6, fontFamily: POLICE_DISPLAY, fontSize: 26, lineHeight: 1 }}>{c.valeur} <span style={{ fontFamily: 'inherit', fontSize: 13, color: COULEURS.texteAtt }}>{c.unite}</span></span>
-              <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, color: COULEURS.texteFaible }}>{c.detail}</span>
             </button>
-          ))}
-        </div>
+          )}
+          <button type="button" onClick={() => setPlaisirOuvert(true)} style={{ ...lienEspace, color: '#FF2D78' }}>
+            <Heart size={16} /> Pour le plaisir · <span style={{ color: COULEURS.texteAtt, fontWeight: 400 }}>{coupsDeCoeur.length > 0 ? `${coupsDeCoeur.length} exercice${coupsDeCoeur.length > 1 ? 's' : ''} aimé${coupsDeCoeur.length > 1 ? 's' : ''}` : 'touche le ♥ d\'un exercice'}</span>
+            <ChevronRight size={16} color={COULEURS.texteFaible} />
+          </button>
+        </Espace>
         {plaisirOuvert && (
           <FeuilleModale onFermer={() => setPlaisirOuvert(false)}>
             <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, margin: '0 0 6px', color: '#FF2D78' }}>Pour le plaisir</p>
@@ -1462,66 +1482,44 @@ export default function ArbreCompetences({
           </FeuilleModale>
         )}
 
-        {/* Étape en cours */}
-        <div style={carte} data-guide="etape">
-          <h2 style={{ ...titreSection, margin: '0 0 8px' }}>{barreTitre}{noeudsEtape.length > 0 ? <span>Étape <span style={GRADIENT_TEXTE}>en cours</span></span> : <span>Parcours <span style={GRADIENT_TEXTE}>terminé</span></span>}</h2>
+        {/* PROGRESSION : tout ce qui situe l'élève (rang et XP, étape, semaine, retours). */}
+        <Espace guide="progression" icone={<TrendingUp size={21} />} couleur={COULEUR_ESPACE.progression} titre="Progression">
+          <BandeauXP large xpTotal={xpTotal} niveau={niveau} serie={serie} actif={false} onOuvrir={() => { setVueBranche(null); marquerVu('progression'); setOnglet('progression'); }} />
+          <div style={{ display: 'flex', gap: 8, margin: '10px 0 4px' }}>
+            {stat('Cette semaine', `${donneesCoach.seancesSemaine}`, 'séance' + (donneesCoach.seancesSemaine > 1 ? 's' : ''), '3 à 5 conseillées', donneesCoach.seancesSemaine >= 3 ? '#00FF91' : undefined)}
+            {stat('XP de la semaine', `+${xpSemaine}`, 'XP', 'en venant t\'entraîner')}
+          </div>
           {noeudsEtape.length > 0 ? (
             <>
-              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px' }}>{titreEtape} — {sousTitreEtape}</p>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {noeudsEtape.map((n) => {
-                  const c = couleurNoeud(n);
-                  const exos = exercicesAValider(n);
-                  const faits = exos.filter((ex) => statutExercice(n, ex) === 'acquis').length;
-                  const acquis = idsAcquis.has(n.id);
-                  const accessible = estDeverrouille(n);
-                  const qcmOk = n.qcm.length === 0 || !!progression.get(n.id)?.quiz_reussi;
-                  const aRefaire = exos.find((ex) => statutExercice(n, ex) === 'refuse');
-                  const prochain = exos.find((ex) => statutExercice(n, ex) === null);
-                  const action = acquis ? 'Niveau validé'
-                    : !accessible ? 'Pas inclus dans ta formule actuelle'
-                    : !qcmOk ? 'Commence par lire la théorie et réussir le QCM (onglet Théorie)'
-                    : aRefaire ? `À retravailler : ${aRefaire.nom}`
-                    : prochain ? `Prochain objectif : ${prochain.nom}`
-                    : 'En attente du retour de Sylvain';
-                  return (
-                    <button
-                      key={n.id} type="button"
-                      onClick={() => entrerBranche(n.domaine as Domaine | 'tronc', n.id, !acquis && accessible && !qcmOk ? 'theorie' : 'pratique')}
-                      style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', background: 'none', border: 'none', borderTop: `1px solid ${COULEURS.bordure}`, padding: '10px 0', cursor: 'pointer', fontFamily: 'inherit' }}
-                    >
-                      <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${acquis ? VERT_VALIDATION : c}`, background: acquis ? VERT_VALIDATION : 'transparent', color: '#04121A', fontSize: 13 }}>
-                        {acquis ? '✓' : ''}
-                      </span>
-                      <span style={{ flexGrow: 1, minWidth: 0 }}>
-                        <span style={{ display: 'block', fontSize: 11, color: c, letterSpacing: 0.8, fontWeight: 600 }}>{labelNoeud(n).toUpperCase()} · NIVEAU {n.niveau}</span>
-                        <span style={{ display: 'block', fontSize: 13, color: acquis ? COULEURS.texteFaible : COULEURS.texte, marginTop: 1 }}>{action}</span>
-                      </span>
-                      {!acquis && exos.length > 0 && (
-                        <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: c }}>{faits}/{exos.length}</span>
-                      )}
-                      <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />
-                    </button>
-                  );
-                })}
-              </div>
-              {(enAttente > 0 || aRetravailler > 0) && (
-                <button
-                  type="button" onClick={() => setOnglet('validation')}
-                  style={{ marginTop: 8, width: '100%', textAlign: 'left', background: 'none', border: `1px solid ${COULEURS.bordure}`, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, color: COULEURS.texteAtt }}
-                >
-                  {enAttente > 0 && <span style={{ color: '#FFC24B' }}>{enAttente} vidéo{enAttente > 1 ? 's' : ''} en attente de retour</span>}
-                  {enAttente > 0 && aRetravailler > 0 && ' · '}
-                  {aRetravailler > 0 && <span style={{ color: '#ff6b6b' }}>{aRetravailler} à retravailler</span>}
-                  {' — voir le détail →'}
-                </button>
-              )}
+              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 4px', lineHeight: 1.45 }}><strong style={{ color: COULEURS.texteAtt }}>{titreEtape}</strong> — {sousTitreEtape}</p>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>{noeudsEtape.map(ligneEtape)}</div>
             </>
           ) : (
-            <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '4px 0 0' }}>Tous les niveaux sont validés. Les quêtes secondaires restent ouvertes pour faire grandir tes flammes.</p>
+            <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '10px 0 0' }}>Parcours terminé : tous les niveaux sont validés. Les quêtes secondaires restent ouvertes.</p>
           )}
-        </div>
+          {(enAttente > 0 || aRetravailler > 0) && (
+            <button type="button" onClick={() => setOnglet('validation')}
+              style={{ marginTop: 6, width: '100%', textAlign: 'left', background: 'none', border: `1px solid ${COULEURS.bordure}`, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, color: COULEURS.texteAtt }}>
+              {enAttente > 0 && <span style={{ color: '#FFC24B' }}>{enAttente} vidéo{enAttente > 1 ? 's' : ''} en attente de retour</span>}
+              {enAttente > 0 && aRetravailler > 0 && ' · '}
+              {aRetravailler > 0 && <span style={{ color: '#ff6b6b' }}>{aRetravailler} à retravailler</span>}
+              {' →'}
+            </button>
+          )}
+          <button type="button" onClick={() => { marquerVu('parcours'); setVueBranche(null); setArbreDeplie(true); setOnglet('parcours'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* idem */ } }} style={{ ...lienEspace, color: COULEUR_ESPACE.progression }}>
+            Voir mon arbre <ChevronRight size={16} />
+          </button>
+        </Espace>
 
+        {/* MESSAGES : QCM à réussir, réponses de Sylvain, mot du coach, phrase du jour… */}
+        {bilanEntree && postIts.length > 0 && (
+          <section data-guide="messages" style={{ background: 'rgba(12,32,64,0.55)', border: `1px solid ${COULEUR_ESPACE.messages}40`, borderRadius: 16, padding: '14px 14px 10px' }}>
+            <PostIts items={postIts} entete={(nonLus) => (
+              <EnTeteEspace icone={<MessagesSquare size={21} />} couleur={COULEUR_ESPACE.messages} titre="Messages"
+                badge={nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined} />
+            )} />
+          </section>
+        )}
       </div>
       ) : null
     );

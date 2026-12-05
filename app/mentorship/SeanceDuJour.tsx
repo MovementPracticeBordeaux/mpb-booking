@@ -9,7 +9,8 @@
 // d'abord : s'il est fait, la séance est réussie, le reste est du bonus.
 
 import { useEffect, useState } from 'react';
-import { Timer } from 'lucide-react';
+import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check } from 'lucide-react';
+import { familleFormat } from '@/lib/mentorship-formats';
 import { phraseDuJour } from '@/lib/mentorship-phrases';
 import { XP_PAR_SEANCE, SEANCES_RECOMPENSEES_PAR_SEMAINE } from '@/lib/mentorship-engagement';
 import { BoutonCoeur } from './Coeurs';
@@ -126,22 +127,22 @@ function MinuteurSeance() {
   const couleur = fini ? '#00FF91' : restant <= 10 ? '#FFC24B' : '#ff00aa';
 
   return (
-    <div style={{ border: `1px solid ${couleur}55`, borderRadius: 12, padding: '12px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    <div style={{ border: `1px solid ${couleur}55`, borderRadius: 12, padding: '10px 12px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <Timer size={20} color={couleur} style={{ flexShrink: 0 }} />
       {debut === null ? (
         <>
-          <span style={{ flexGrow: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 13, color: COULEURS.texteAtt }}>Durée de ta séance, récupération comprise ({DUREE_RECOMMANDEE_MIN} min recommandées) :</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button type="button" aria-label="Raccourcir la séance" onClick={() => setDuree(DUREE_MAX_MIN - PAS_DUREE_MIN)} style={boutonRond}>−</button>
-              <strong style={{ fontSize: 16, color: COULEURS.texte, minWidth: 64, textAlign: 'center' }}>{formaterDuree(DUREE_MAX_MIN)}</strong>
-              <button type="button" aria-label="Allonger la séance" onClick={() => setDuree(DUREE_MAX_MIN + PAS_DUREE_MIN)} style={boutonRond}>+</button>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button type="button" aria-label="Raccourcir la séance" onClick={() => setDuree(DUREE_MAX_MIN - PAS_DUREE_MIN)} style={boutonRond}>−</button>
+            <span style={{ minWidth: 58, textAlign: 'center', lineHeight: 1.1 }}>
+              <strong style={{ display: 'block', fontSize: 16, color: COULEURS.texte }}>{formaterDuree(DUREE_MAX_MIN)}</strong>
+              <span style={{ display: 'block', fontSize: 10.5, color: COULEURS.texteFaible }}>récup incluse</span>
             </span>
+            <button type="button" aria-label="Allonger la séance" onClick={() => setDuree(DUREE_MAX_MIN + PAS_DUREE_MIN)} style={boutonRond}>+</button>
           </span>
-          <button type="button" onClick={demarrer} style={{ background: GRADIENT, color: 'white', border: 'none', borderRadius: 999, padding: '8px 16px', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Démarrer</button>
+          <button type="button" onClick={demarrer} style={{ marginLeft: 'auto', background: GRADIENT, color: 'white', border: 'none', borderRadius: 999, padding: '9px 16px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Démarrer</button>
         </>
       ) : fini ? (
-        <span style={{ flexGrow: 1, fontSize: 13, color: couleur, fontWeight: 600 }}>{formaterDuree(DUREE_MAX_MIN)} : c'est fini pour aujourd'hui. Ce qui n'est pas fait attendra, sans culpabilité. Pense juste à noter ce que tu as fait.</span>
+        <span style={{ flexGrow: 1, fontSize: 13, color: couleur, fontWeight: 600 }}>{formaterDuree(DUREE_MAX_MIN)} : c'est fini pour aujourd'hui. Note ce que tu as fait, le reste attendra.</span>
       ) : (
         <>
           <span style={{ flexGrow: 1, fontSize: 13, color: COULEURS.texte }}>
@@ -226,92 +227,73 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
     return jours.size;
   })();
 
+  // Un seul exercice ouvert à la fois : par défaut le premier pas encore noté.
+  const premierANoter = elements.find((e) => !e.recuperation && perfDuJour(e.moduleId).length === 0)?.moduleId ?? null;
+  const [ouvert, setOuvert] = useState<string | null | undefined>(undefined);
+  const exerciceOuvert = ouvert === undefined ? premierANoter : ouvert;
+  const [prioriteOuverte, setPrioriteOuverte] = useState(false);
+
   return (
     <div style={{ maxWidth: 720, marginInline: 'auto' }}>
-      <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: 0, fontFamily: 'inherit' }}>← Retour au tableau de bord</button>
-      <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 24, letterSpacing: 0.5, margin: '10px 0 4px', color: COULEURS.texte }}>MA SÉANCE DU JOUR</h2>
-      <p style={{ fontSize: 14, color: COULEURS.texte, margin: '0 0 6px', lineHeight: 1.5, fontStyle: 'italic' }}>« {phraseDuJour(1)} »</p>
-      <p style={{ fontSize: 13, color: COULEURS.texteFaible, margin: '0 0 14px', lineHeight: 1.5 }}>
-        Commence par <strong style={{ color: COULEURS.texte }}>l'essentiel</strong> : s'il est fait, ta séance est réussie. Le reste est du bonus, si tu as le temps et l'envie.
-        {' '}Une seule chose à ne pas oublier : <strong style={{ color: COULEURS.texte }}>note ce que tu fais</strong> (séries, répétitions, temps) au fur et à mesure : {faits}/{travail.length} exercice{travail.length > 1 ? 's' : ''} noté{faits > 1 ? 's' : ''}.
+      <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: '6px 0', fontFamily: 'inherit' }}>← Accueil</button>
+      <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 26, letterSpacing: 0.5, margin: '6px 0 2px', color: COULEURS.texte, textTransform: 'uppercase' }}>Séance du jour</h2>
+      <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 12px' }}>
+        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''} · l'essentiel d'abord
       </p>
 
       <MinuteurSeance />
 
       {essentielFait && (
-        <p style={{ border: '1px solid #00FF9166', background: 'rgba(0,255,145,0.07)', color: '#00FF91', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, margin: '0 0 14px' }}>
-          ✓ L'essentiel est fait : ta séance est réussie. Tout le reste est du bonus.
+        <p style={{ border: '1px solid #00FF9166', background: 'rgba(0,255,145,0.07)', color: '#00FF91', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, margin: '0 0 12px' }}>
+          ✓ L'essentiel est fait : séance réussie. Le reste est du bonus.
         </p>
       )}
 
       {cycle && (
-        <div style={{ border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '14px 16px', marginBottom: 14 }}>
-          <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, margin: '0 0 4px', color: COULEURS.texte }}>Ma priorité du jour : {cycle.options.find((o) => o.cle === cycle.axe)?.label}</p>
-          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 12px', lineHeight: 1.5 }}>
-            C'est ton essentiel d'aujourd'hui{cycle.branches[1] ? `, avec ${cycle.branches[1].label} en bonus` : ''}. Tu peux en changer : ta séance s'adapte à tes objectifs.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px' }}>
-            {cycle.branches.map((b) => (
-              <span key={b.domaine} style={{ fontSize: 12, color: b.couleur, fontWeight: 600, whiteSpace: 'nowrap' }}>{b.label} : {seancesSemaine(b.noeudId)} cette semaine</span>
-            ))}
-            <span style={{ fontSize: 12, color: seancesTotalSemaine >= 3 ? '#00FF91' : COULEURS.texteAtt, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              Semaine : {seancesTotalSemaine} séance{seancesTotalSemaine > 1 ? 's' : ''} sur 3 à 5{seancesTotalSemaine > 5 ? ' — pense à récupérer' : ''}
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-            {cycle.options.filter((o) => o.cle !== cycle.axe).map((o) => (
-              <button key={o.cle} type="button" onClick={() => onChangerCycle({ axe: o.cle })} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
-                Plutôt {o.label}{o.cle === cycle.suggestion ? ' (suggéré)' : ''}
-              </button>
-            ))}
-          </div>
+        <div style={{ border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
+          <button type="button" aria-expanded={prioriteOuverte} onClick={() => setPrioriteOuverte((o) => !o)}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: COULEURS.texte, textAlign: 'left', minHeight: 32 }}>
+            <span style={{ fontSize: 14 }}>Priorité : <strong>{cycle.options.find((o) => o.cle === cycle.axe)?.label}</strong></span>
+            <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteAtt }}>{prioriteOuverte ? 'Fermer' : 'Changer'}</span>
+          </button>
+          {prioriteOuverte && (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginTop: 8 }}>
+                {cycle.branches.map((b) => (
+                  <span key={b.domaine} style={{ fontSize: 12, color: b.couleur, fontWeight: 600, whiteSpace: 'nowrap' }}>{b.label} : {seancesSemaine(b.noeudId)} cette semaine</span>
+                ))}
+                <span style={{ fontSize: 12, color: seancesTotalSemaine >= 3 ? '#00FF91' : COULEURS.texteAtt, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  Semaine : {seancesTotalSemaine} séance{seancesTotalSemaine > 1 ? 's' : ''} sur 3 à 5{seancesTotalSemaine > 5 ? ' — pense à récupérer' : ''}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {cycle.options.filter((o) => o.cle !== cycle.axe).map((o) => (
+                  <button key={o.cle} type="button" onClick={() => { onChangerCycle({ axe: o.cle }); setPrioriteOuverte(false); }} style={{ fontSize: 13, padding: '7px 12px', minHeight: 34, borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Plutôt {o.label}{o.cle === cycle.suggestion ? ' (suggéré)' : ''}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
 
       <SeanceTestMax elements={elements} />
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {elements.map((e, i) => {
-          const fait = !e.recuperation && perfDuJour(e.moduleId).length > 0;
           const nouveauBloc = i === 0 || elements[i - 1].bloc !== e.bloc;
           return (
             <li key={e.moduleId} style={{ listStyle: 'none' }}>
-            {nouveauBloc && (
-              <p style={{ fontSize: 11, color: e.essentiel ? '#ff00aa' : COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: `${i === 0 ? 0 : 14}px 0 8px` }}>{e.bloc}</p>
-            )}
-            <div style={{ border: `1px solid ${fait ? e.couleur : COULEURS.bordure}`, borderRadius: 12, padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${e.couleur}`, background: fait ? e.couleur : 'transparent', color: fait ? '#04121A' : e.couleur, fontSize: 13, fontWeight: 700 }}>
-                  {fait ? '✓' : i + 1}
-                </span>
-                <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 11, color: e.couleur, letterSpacing: 0.8, fontWeight: 600 }}>
-                    {e.recuperation ? 'OUTIL SANTÉ' : e.libelleNiveau.toUpperCase()}{e.aRetravailler ? ' · À RETRAVAILLER' : ''}
-                  </span>
-                  <span style={{ display: 'block', fontSize: 15, color: COULEURS.texte, fontWeight: 500 }}>{e.exercice.nom}</span>
-                </span>
-                {!e.recuperation && <span style={{ marginLeft: 'auto' }}><BoutonCoeur moduleId={e.moduleId} /></span>}
-              </div>
-
-              {e.exercice.critereValidation && (
-                <p style={{ margin: '10px 0 0', fontSize: 12.5, color: e.couleur, fontWeight: 600, lineHeight: 1.45 }}>Objectif : {e.exercice.critereValidation}</p>
+              {nouveauBloc && (
+                <p style={{ fontSize: 11.5, color: e.essentiel ? '#ff00aa' : COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: `${i === 0 ? 0 : 12}px 0 6px` }}>{e.bloc}</p>
               )}
-              {e.exercice.consigne && (
-                <p style={{ margin: '6px 0 0', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{e.exercice.consigne}</p>
-              )}
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                {e.exercice.videoUrl && (
-                  <button type="button" onClick={() => onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom)} style={{ fontSize: 12, fontWeight: 600, color: COULEURS.texte, background: 'transparent', border: `1px solid ${e.couleur}`, borderRadius: 999, padding: '6px 14px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                    ▶ Voir la référence
-                  </button>
-                )}
-                <OutilsExercice outils={(e.exercice.outils ?? []).filter((o) => o.videoUrl)} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} />
-              </div>
-
-              <FormatExercice element={e} autres={elements} />
-              {!e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
-              {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
-            </div>
+              <ExerciceSeance
+                element={e} numero={i + 1} autres={elements}
+                fait={!e.recuperation && perfDuJour(e.moduleId).length > 0}
+                ouvert={exerciceOuvert === e.moduleId}
+                onBasculer={() => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
+                onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie}
+              />
             </li>
           );
         })}
@@ -327,16 +309,89 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
           <>
             <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, margin: '0 0 8px', color: COULEURS.texte }}>Fin de séance</p>
             <textarea
-              value={ressenti} onChange={(ev) => setRessenti(ev.target.value)} rows={3}
-              placeholder="Ton ressenti en quelques mots (facultatif) : ce qui a bien marché, ce qui a coincé."
+              value={ressenti} onChange={(ev) => setRessenti(ev.target.value)} rows={2}
+              placeholder="Ton ressenti en quelques mots (facultatif)"
               style={{ width: '100%', boxSizing: 'border-box', background: COULEURS.surfaceForte, border: `1px solid ${COULEURS.bordure}`, borderRadius: 8, padding: '10px 12px', color: COULEURS.texte, fontSize: 14, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.5 }}
             />
             <button type="button" onClick={terminer} disabled={!peutTerminer || etat === 'envoi'} style={{ marginTop: 10, background: peutTerminer ? GRADIENT : COULEURS.surfaceForte, color: peutTerminer ? 'white' : COULEURS.texteFaible, border: 'none', borderRadius: 999, padding: '10px 20px', fontWeight: 600, fontSize: 14, cursor: peutTerminer ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
-              Terminer et consigner dans le journal
+              Terminer la séance
             </button>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// Un exercice de la séance : une ligne compacte (numéro, nom, objectif) ;
+// ouvert, une rangée d'actions et un seul panneau à la fois.
+type Panneau = 'noter' | 'format' | 'details';
+
+function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie }: {
+  element: ElementSeance; numero: number; autres: ElementSeance[]; fait: boolean; ouvert: boolean;
+  onBasculer: () => void; onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: (moduleId: string) => void;
+}) {
+  const aFormat = familleFormat(e.moduleId, e.exercice.theme, e.recuperation) !== 'recuperation';
+  const [panneau, setPanneau] = useState<Panneau>(e.recuperation ? 'details' : 'noter');
+  const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
+  const onglets: { id: Panneau | 'video'; label: string; icone: React.ReactNode }[] = [
+    ...(e.exercice.videoUrl ? [{ id: 'video' as const, label: 'Vidéo', icone: <Play size={17} /> }] : []),
+    ...(!e.recuperation ? [{ id: 'noter' as const, label: 'Noter', icone: <PencilLine size={17} /> }] : []),
+    ...(aFormat ? [{ id: 'format' as const, label: 'Format', icone: <Repeat size={17} /> }] : []),
+    { id: 'details', label: 'Détails', icone: <Info size={17} /> },
+  ];
+
+  return (
+    <div style={{ border: `1px solid ${ouvert ? e.couleur : fait ? `${e.couleur}66` : COULEURS.bordure}`, borderRadius: 12, background: ouvert ? `${e.couleur}0d` : 'transparent' }}>
+      <button type="button" onClick={onBasculer} aria-expanded={ouvert}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 56, padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
+        <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${e.couleur}`, background: fait ? e.couleur : 'transparent', color: fait ? '#04121A' : e.couleur, fontSize: 13, fontWeight: 700 }}>
+          {fait ? <Check size={15} strokeWidth={3} /> : numero}
+        </span>
+        <span style={{ flexGrow: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.exercice.nom}</span>
+          <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {e.aRetravailler ? 'À retravailler · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+          </span>
+        </span>
+        {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
+        {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} /> : <ChevronRight size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
+      </button>
+
+      {ouvert && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <div role="tablist" style={{ display: 'flex', gap: 6 }}>
+            {onglets.map((o) => {
+              const actif = o.id === panneau;
+              return (
+                <button key={o.id} type="button" role={o.id === 'video' ? undefined : 'tab'} aria-selected={o.id === 'video' ? undefined : actif}
+                  onClick={() => (o.id === 'video' ? onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom) : setPanneau(o.id))}
+                  style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minHeight: 52, padding: '7px 4px', borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                    border: `1px solid ${actif ? e.couleur : COULEURS.bordure}`, background: actif ? `${e.couleur}26` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt }}>
+                  <span style={{ lineHeight: 0, color: e.couleur }}>{o.icone}</span><span>{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            {panneau === 'noter' && !e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
+            {panneau === 'format' && aFormat && <FormatExercice element={e} autres={autres} />}
+            {panneau === 'details' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 11, color: e.couleur, letterSpacing: 0.8, fontWeight: 600 }}>{e.recuperation ? 'OUTIL SANTÉ' : e.libelleNiveau.toUpperCase()}</span>
+                {e.exercice.critereValidation && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5 }}><strong style={{ color: e.couleur }}>Objectif :</strong> {e.exercice.critereValidation}</p>}
+                {e.exercice.consigne && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55 }}>{e.exercice.consigne}</p>}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <OutilsExercice outils={outils} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} />
+                  {!e.recuperation && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: COULEURS.texteAtt }}><BoutonCoeur moduleId={e.moduleId} /> J'aime</span>}
+                </div>
+                {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

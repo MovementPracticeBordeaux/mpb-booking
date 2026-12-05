@@ -1,17 +1,15 @@
 'use client';
 
-// « À faire maintenant » : les messages du moment (QCM, réponse de Sylvain,
-// mot du coach, phrase du jour, révision…) en cartes à ouvrir, classées par
-// importance, trois au maximum à la fois, pour laisser la place centrale à la
-// séance du jour.
-//  - non lu : un point ; le plus important non lu pulse doucement (un seul) ;
-//  - lu : reste à sa place ; « terminé » (ex. révision faite) : grisé.
+// Espace « Messages » de l'accueil : les messages du moment (QCM, réponse de
+// Sylvain, mot du coach, phrase du jour, révision…) en liste, classés par
+// importance, trois visibles au maximum. Une ligne s'ouvre sur place.
+//  - non lu : un point de couleur ; « terminé » (ex. révision faite) : grisé.
 // Les identifiants changent avec le contenu ou le jour : un nouveau message
 // redevient « non lu ». Lus mémorisés sur l'appareil.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { COULEURS, POLICE_DISPLAY } from '@/lib/theme';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { COULEURS } from '@/lib/theme';
 
 export type PostIt = {
   id: string;
@@ -20,7 +18,7 @@ export type PostIt = {
   couleur: string;
   importance: number;
   termine?: boolean;
-  resume?: string; // une ligne d'aperçu sur la carte
+  resume?: string; // une ligne d'aperçu
   contenu: ReactNode;
 };
 
@@ -28,7 +26,7 @@ const MAX_VISIBLES = 3;
 
 const CLE = 'mentorat-postits-lus';
 
-export default function PostIts({ items }: { items: PostIt[] }) {
+export default function PostIts({ items, entete }: { items: PostIt[]; entete?: (nonLus: number) => ReactNode }) {
   const [lus, setLus] = useState<Set<string> | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [toutVoir, setToutVoir] = useState(false);
@@ -50,56 +48,40 @@ export default function PostIts({ items }: { items: PostIt[] }) {
   if (items.length === 0) return null;
   const tries = [...items].sort((a, b) => Number(!!a.termine) - Number(!!b.termine) || b.importance - a.importance);
   const nonLu = (p: PostIt) => lus !== null && !lus.has(p.id) && !p.termine;
-  const aPulser = tries.find(nonLu)?.id ?? null;
-  const itemOuvert = tries.find((p) => p.id === ouvert) ?? null;
-  // Trois cartes au maximum à la fois ; les autres derrière « Tout voir ».
+  const nbNonLus = tries.filter(nonLu).length;
   const visibles = toutVoir ? tries : tries.slice(0, MAX_VISIBLES);
   const caches = tries.length - visibles.length;
 
   return (
     <div>
-      <style>{`@keyframes mpbPostIt { 0%, 100% { box-shadow: 0 0 0 transparent; } 50% { box-shadow: 0 0 14px var(--c); } }
-        .mpb-postit-pulse { animation: mpbPostIt 1.8s ease-in-out infinite; }
-        .mpb-afaire { scrollbar-width: none; } .mpb-afaire::-webkit-scrollbar { display: none; }
-        @media (prefers-reduced-motion: reduce) { .mpb-postit-pulse { animation: none; } }`}</style>
-      {/* Les cartes défilent sur le côté au doigt (téléphone), sans défilement automatique. */}
-      <div className="mpb-afaire" style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '4px 2px 8px', WebkitOverflowScrolling: 'touch' }}>
-        {visibles.map((p) => {
+      {entete?.(nbNonLus)}
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {visibles.map((p, i) => {
           const estOuvert = p.id === ouvert;
           return (
-            <button key={p.id} type="button" onClick={() => ouvrir(p.id)} aria-expanded={estOuvert}
-              className={p.id === aPulser && !estOuvert ? 'mpb-postit-pulse' : undefined}
-              style={{
-                ['--c' as string]: `${p.couleur}88`,
-                position: 'relative', flex: '1 0 150px', maxWidth: 260, minHeight: 92, padding: '12px 12px 10px', scrollSnapAlign: 'start',
-                display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, textAlign: 'left',
-                background: p.termine ? 'rgba(255,255,255,0.02)' : `linear-gradient(160deg, ${p.couleur}1f, rgba(12,32,64,0.55))`,
-                border: `1px solid ${p.termine ? COULEURS.bordure : estOuvert ? p.couleur : `${p.couleur}66`}`,
-                borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit',
-                opacity: p.termine ? 0.45 : 1, color: COULEURS.texte,
-              } as React.CSSProperties}>
-              {nonLu(p) && <span aria-label="Non lu" style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 999, background: p.couleur }} />}
-              <span style={{ lineHeight: 0, color: p.termine ? COULEURS.texteFaible : p.couleur }}>{p.icone}</span>
-              <span>
-                <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, lineHeight: 1.25, color: p.termine ? COULEURS.texteFaible : COULEURS.texte }}>{p.titre}</span>
-                {p.resume && <span style={{ display: '-webkit-box', fontSize: 12, lineHeight: 1.35, color: COULEURS.texteAtt, marginTop: 3, overflow: 'hidden', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as React.CSSProperties}>{p.resume}</span>}
-              </span>
-            </button>
+            <div key={p.id} style={{ borderTop: i === 0 ? 'none' : `1px solid ${COULEURS.bordure}`, opacity: p.termine ? 0.5 : 1 }}>
+              <button type="button" onClick={() => ouvrir(p.id)} aria-expanded={estOuvert}
+                style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 52, padding: '9px 2px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
+                <span style={{ position: 'relative', flexShrink: 0, lineHeight: 0, color: p.termine ? COULEURS.texteFaible : p.couleur }}>
+                  {p.icone}
+                  {nonLu(p) && <span aria-label="Non lu" style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: 999, background: p.couleur, boxShadow: `0 0 6px ${p.couleur}` }} />}
+                </span>
+                <span style={{ flexGrow: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: nonLu(p) ? 700 : 600, lineHeight: 1.3 }}>{p.titre}</span>
+                  {p.resume && !estOuvert && <span style={{ display: 'block', fontSize: 12.5, color: COULEURS.texteAtt, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.resume}</span>}
+                </span>
+                {estOuvert ? <ChevronDown size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} /> : <ChevronRight size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
+              </button>
+              {estOuvert && <div style={{ padding: '0 2px 12px 34px' }}>{p.contenu}</div>}
+            </div>
           );
         })}
-        {caches > 0 && (
-          <button type="button" onClick={() => setToutVoir(true)}
-            style={{ flex: '0 0 92px', minHeight: 92, borderRadius: 14, border: `1px dashed ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', scrollSnapAlign: 'start' }}>
-            Tout voir<br /><strong style={{ color: COULEURS.texte, fontSize: 15 }}>+{caches}</strong>
-          </button>
-        )}
       </div>
-      {itemOuvert && (
-        <div style={{ position: 'relative', marginTop: 4, background: `${itemOuvert.couleur}12`, border: `1px solid ${itemOuvert.couleur}66`, borderRadius: 14, padding: '14px 40px 14px 16px' }}>
-          <button type="button" onClick={() => setOuvert(null)} aria-label="Fermer" style={{ position: 'absolute', top: 8, right: 8, background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', padding: 4, lineHeight: 0 }}><X size={18} /></button>
-          <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, letterSpacing: 0.3, margin: '0 0 8px', color: itemOuvert.couleur }}>{itemOuvert.titre}</p>
-          {itemOuvert.contenu}
-        </div>
+      {caches > 0 && (
+        <button type="button" onClick={() => setToutVoir(true)}
+          style={{ marginTop: 4, background: 'none', border: 'none', padding: '8px 2px', color: COULEURS.texteAtt, fontSize: 13, textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer', fontFamily: 'inherit' }}>
+          Voir {caches === 1 ? "l'autre message" : `les ${caches} autres messages`}
+        </button>
       )}
     </div>
   );
