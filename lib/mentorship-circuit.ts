@@ -1,6 +1,6 @@
 // Circuit de séance (décisions de Sylvain, 05/12/2026) :
 //  - y entrent les exercices du jour dont l'élève a déclaré la technique
-//    propre (💪) ; aucun autre filtre. Proposé dès qu'il y en a au moins deux ;
+//    propre (💪) ; aucun autre filtre. Proposé dès qu'il y en a au moins trois ;
 //  - il ne remplace pas le format individuel de chaque exercice ;
 //  - base : le nombre de répétitions (ou la tenue) de l'objectif, ajustable ;
 //    locomotion : une distance, 10 à 20 m selon l'élève ;
@@ -12,7 +12,7 @@ export const NOTE_CIRCUIT = 'circuit';
 export const NOTES_VOLUME = ['40/90', NOTE_CIRCUIT];
 export const estPerfVolume = (note?: string | null) => !!note && NOTES_VOLUME.includes(note);
 
-export const MIN_EXERCICES_CIRCUIT = 2;
+export const MIN_EXERCICES_CIRCUIT = 3;
 export const TOURS_MIN = 3;
 export const TOURS_MAX = 5;
 export const RECUP_TOUR_SEC = 180;

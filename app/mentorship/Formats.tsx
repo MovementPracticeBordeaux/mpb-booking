@@ -28,8 +28,9 @@ type Ctx = {
   ressentis: Ressenti[]; ajouter: (r: Omit<Ressenti, 'cree_le'>) => Promise<boolean>; zones: Record<string, string>;
   // Exercices dont l'élève a déclaré la technique propre (💪) : ils peuvent entrer dans le circuit.
   techniqueOk: Set<string>; basculerTechnique: (moduleId: string) => void;
+  etapeDe: (moduleId: string) => Etape;
 };
-const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, techniqueOk: new Set(), basculerTechnique: () => {} });
+const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
 
 export function FormatsProvider({ initiaux, zones, techniqueOkInitiale = [], children }: { initiaux: Ressenti[]; zones: Record<string, string>; techniqueOkInitiale?: string[]; children: ReactNode }) {
   const [ressentis, setRessentis] = useState(initiaux);
@@ -59,7 +60,15 @@ export function FormatsProvider({ initiaux, zones, techniqueOkInitiale = [], chi
     setRessentis((l) => [data as Ressenti, ...l]);
     return true;
   }
-  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, techniqueOk, basculerTechnique }}>{children}</FormatsContext.Provider>;
+  // L'accès aux formats repose sur le 💪 (= « ma technique est propre »,
+  // décision de Sylvain du 05/12/2026) : sans lui, Découverte. Avec lui, le
+  // ressenti (expérience, sensation) choisit entre Structuré et Rythmé.
+  function etapeDe(moduleId: string): Etape {
+    if (!techniqueOk.has(moduleId)) return 'decouverte';
+    const r = ressentis.find((x) => x.module_id === moduleId);
+    return etapeDepuisRessenti({ experience: !r || r.experience === 'decouvre' ? 'connais' : r.experience, sensation: r?.sensation ?? 'correct', technique: 'propre' });
+  }
+  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, techniqueOk, basculerTechnique, etapeDe }}>{children}</FormatsContext.Provider>;
 }
 export function useFormats() { return useContext(FormatsContext); }
 
@@ -120,20 +129,21 @@ function useHorloge(actif: boolean, pasMs = 250) {
 
 // --- Question de ressenti (une fois l'exercice essayé) ---
 function QuestionRessenti({ moduleId, couleur, deja, onFini, onAnnuler }: { moduleId: string; couleur: string; deja: boolean; onFini: () => void; onAnnuler: () => void }) {
-  const { ajouter } = useFormats();
+  const { ajouter, techniqueOk } = useFormats();
   const [experience, setExperience] = useState<Experience | null>(null);
   const [sensation, setSensation] = useState<Sensation | null>(null);
-  const [technique, setTechnique] = useState<Technique | null>(null);
+  // La technique n'est plus demandée : c'est le 💪 de l'exercice.
+  const technique: Technique = techniqueOk.has(moduleId) ? 'propre' : 'pas_sur';
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(false);
-  const complet = !!experience && !!sensation && !!technique;
+  const complet = !!experience && !!sensation;
   const options = <T extends string>(table: Record<T, string>) => (Object.keys(table) as T[]).map((cle) => ({ cle, label: table[cle] }));
 
   async function valider() {
     if (!complet || envoi) return;
     setEnvoi(true);
     setErreur(false);
-    const ok = await ajouter({ module_id: moduleId, experience: experience!, sensation: sensation!, technique: technique! });
+    const ok = await ajouter({ module_id: moduleId, experience: experience!, sensation: sensation!, technique });
     setEnvoi(false);
     if (ok) onFini(); else setErreur(true);
   }
@@ -146,8 +156,6 @@ function QuestionRessenti({ moduleId, couleur, deja, onFini, onAnnuler }: { modu
       <Puces options={options(LIBELLES_EXPERIENCE)} valeur={experience} onChange={setExperience} couleur={couleur} />
       {titre('Mon ressenti')}
       <Puces options={options(LIBELLES_SENSATION)} valeur={sensation} onChange={setSensation} couleur={couleur} />
-      {titre('Ma technique')}
-      <Puces options={options(LIBELLES_TECHNIQUE)} valeur={technique} onChange={setTechnique} couleur={couleur} />
       {erreur && <p style={{ ...texteDiscret, color: CHARTE.rouge }}>Ta réponse n'a pas pu être enregistrée. Réessaie dans un instant.</p>}
       <RangeeBoutons>
         <BoutonPrincipal onClick={valider} disabled={!complet || envoi}>{envoi ? 'Enregistrement…' : 'Voir mon format'}</BoutonPrincipal>
@@ -325,7 +333,7 @@ function Depliable({ titre, couleur, children }: { titre: string; couleur: strin
 type Variante = 'libre' | 'series' | 'quarante';
 
 export function FormatExercice({ element, autres }: { element: ElementSeance; autres: ElementSeance[] }) {
-  const { ressentis, zones } = useFormats();
+  const { ressentis, zones, techniqueOk, basculerTechnique, etapeDe } = useFormats();
   const { parModule, ajouter } = usePerfs();
   const { regressions } = useBlocages();
   const { moduleId, exercice, couleur } = element;
@@ -336,12 +344,14 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   const jours = useMemo(() => perfs.map((p) => jourParis(p.cree_le)), [perfs]);
   const [question, setQuestion] = useState<'fermee' | 'ouverte' | 'reportee'>('fermee');
   const [variante, setVariante] = useState<Variante | null>(null);
+  const [genre, setGenre] = useState<string | null>(null); // figures, locomotion
   const [repsChoisies, setRepsChoisies] = useState<number | null>(null);
   const [unSurDeux, setUnSurDeux] = useState(false);
   if (famille === 'recuperation') return null;
 
   const due = question !== 'reportee' && questionDue(reponses, jours);
-  const etape: Etape = etapeDepuisRessenti(dernier);
+  const etape: Etape = etapeDe(moduleId);
+  const ok = techniqueOk.has(moduleId);
   const mode = modeSuivi(moduleId, exercice.critereValidation);
   const objectif = lireObjectif(exercice.critereValidation);
   const etapeAvant = regressions[moduleId]?.[0] ?? null; // version plus facile / exercice composé
@@ -361,8 +371,18 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   const entete = (
     <Etiquette icone={<Gauge size={14} />} couleur={couleur}
       droite={dernier && !due ? <LienDiscret onClick={() => setQuestion('ouverte')}>Mon ressenti</LienDiscret> : undefined}>
-      Format · {LIBELLES_ETAPE[etape]}
+      {ok ? 'Choisis ton format' : 'Format'}
     </Etiquette>
+  );
+  // Sans 💪 : pas de format, juste la découverte et l'accès au 💪.
+  const verrou = !ok && (
+    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 11px', borderRadius: 10, border: `1px dashed ${COULEURS.bordure}` }}>
+      <span style={{ flex: '1 1 180px', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.45 }}>Les formats se débloquent quand ta technique est propre.</span>
+      <button type="button" onClick={() => basculerTechnique(moduleId)}
+        style={{ fontSize: 13, fontWeight: 600, padding: '7px 12px', borderRadius: 999, border: '1px solid #00FF91', background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
+        💪 Ma technique est propre
+      </button>
+    </div>
   );
   // Question due : une seule ligne, discrète, en haut du format.
   const rappelQuestion = due && (
@@ -386,7 +406,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   const partenaire = famille === 'mobilite' && etape !== 'decouverte' && paires
     ? autres.find((a) => a.moduleId !== moduleId && familleFormat(a.moduleId, a.exercice.theme, a.recuperation) === 'mobilite'
         && paires.includes(zones[a.moduleId])
-        && etapeDepuisRessenti(ressentis.find((r) => r.module_id === a.moduleId)) !== 'decouverte')
+        && etapeDe(a.moduleId) !== 'decouverte')
     : undefined;
   const blocAlternance = partenaire && (
     <p style={{ ...texteCorps, margin: '10px 0 0' }}>
@@ -403,7 +423,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
     const premier4090 = autres.find((a) => {
       const f = familleFormat(a.moduleId, a.exercice.theme, a.recuperation);
       return (f === 'force' || f === 'mobilite') && modeSuivi(a.moduleId, a.exercice.critereValidation) === 'reps'
-        && etapeDepuisRessenti(ressentis.find((r) => r.module_id === a.moduleId)) === 'rythme'
+        && etapeDe(a.moduleId) === 'rythme'
         && maximumConnu(parModule.get(a.moduleId) ?? []) !== null;
     });
     const quaranteDOffice = premier4090?.moduleId === moduleId;
@@ -414,9 +434,8 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
         ? "Pas de format pour l'instant : découvre le mouvement, une série à la fois, avec tout le temps qu'il faut entre chaque."
         : 'À ton rythme : des répétitions propres, et tu arrêtes la série avant que la forme se dégrade.'}</p>;
     } else {
-      const variantes: { cle: Variante; label: string }[] = etape === 'rythme'
-        ? [...(repsPossible ? [{ cle: 'quarante' as const, label: '40/90' }] : []), { cle: 'series', label: 'Séries' }, { cle: 'libre', label: 'À ma façon' }]
-        : [];
+      const variantes: { cle: Variante; label: string }[] =
+        [...(repsPossible ? [{ cle: 'quarante' as const, label: '40/90' }] : []), { cle: 'series', label: 'Séries' }, { cle: 'libre', label: 'À ma façon' }];
       let corps: ReactNode = null;
       if (choix === 'libre') corps = <p style={{ ...texteCorps, margin: 0 }}>Comme tu le sens aujourd'hui, en gardant la qualité de chaque répétition.</p>;
       if (choix === 'series') {
@@ -465,13 +484,17 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
 
   if (famille === 'figures') {
     const tenue = meilleureTenue(perfs);
+    const choixFig = genre ?? (etape === 'rythme' ? 'record' : 'maintien');
     contenu = (
       <>
+        {ok && <Puces options={[{ cle: 'maintien', label: 'Séries de maintien' }, { cle: 'record', label: 'Ma meilleure tenue' }, { cle: 'libre', label: 'À ma façon' }]} valeur={choixFig} onChange={setGenre} couleur={couleur} />}
         <p style={{ ...texteCorps, margin: 0 }}>{etape === 'decouverte'
           ? 'Tentatives courtes, en début de bloc, quand tu es frais. Cherche la bonne position avant la durée.'
-          : etape === 'structure'
+          : choixFig === 'maintien'
             ? 'Séries de maintien en isométrie, récupération complète entre chaque. Note chaque tenue : ton temps de maintien te fait avancer.'
-            : 'Approche puis dépasse ta meilleure tenue, sans sacrifier la forme. Arrête la série dès que la position se dégrade.'}</p>
+            : choixFig === 'record'
+              ? 'Approche puis dépasse ta meilleure tenue, sans sacrifier la forme. Arrête la série dès que la position se dégrade.'
+              : "Comme tu le sens aujourd'hui, en gardant une position propre."}</p>
         {tenue !== null && etape !== 'decouverte' && (
           <p style={{ ...texteDiscret, margin: '8px 0 0' }}><Trophy size={13} color={couleur} style={{ verticalAlign: -2 }} /> Ta meilleure tenue : <strong style={{ color: COULEURS.texte }}>{duree(tenue)}</strong></p>
         )}
@@ -481,13 +504,14 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
   }
 
   if (famille === 'locomotion') {
-    const techniqueOk = dernier?.technique === 'propre' && etape !== 'decouverte';
+    const choixLoco = genre ?? (etape === 'rythme' ? 'blocs' : 'etapes');
     contenu = (
       <>
-        {FAIA[etape].map((f) => (
+        {ok && <Puces options={[{ cle: 'etapes', label: 'Étape par étape' }, { cle: 'blocs', label: 'Blocs au métronome' }, { cle: 'shaker', label: 'Shaker' }]} valeur={choixLoco} onChange={setGenre} couleur={couleur} />}
+        {(!ok || choixLoco === 'etapes') && FAIA[etape].map((f) => (
           <p key={f.titre} style={{ ...texteCorps, margin: '0 0 6px' }}><strong style={{ color: couleur }}>{f.titre}</strong> · {f.texte}</p>
         ))}
-        {techniqueOk && (
+        {ok && choixLoco === 'shaker' && (
           <div style={{ margin: '8px 0 4px' }}>
             <BoutonSecondaire couleur={couleur} href={`/mentorship/outils/locomotion?bpm=${METRONOME_BPM}&ajouter=${encodeURIComponent(exercice.nom)}`}>
               <Shuffle size={14} /> Ajouter à mon Shaker
@@ -495,7 +519,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
             <p style={{ ...texteDiscret, margin: '6px 0 0' }}>Dans le Shaker, seulement des mouvements isolés et maîtrisés.</p>
           </div>
         )}
-        {etape === 'rythme' && <BlocLocomotion couleur={couleur} />}
+        {ok && choixLoco === 'blocs' && <BlocLocomotion couleur={couleur} />}
       </>
     );
   }
@@ -506,14 +530,14 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
       : "Un temps de travail concentré, puis récupère avant l'exercice suivant. Rien ne te presse : ton focus et ton adresse comptent."}</p>;
   }
 
-  return <Panneau>{entete}{rappelQuestion}{contenu}</Panneau>;
+  return <Panneau>{entete}{rappelQuestion}{contenu}{verrou}</Panneau>;
 }
 
 // --- Séance test des maximums (toutes les 3 semaines, par exercice) ---
 const CLE_REPORT_TEST = 'mentorat-test-max-reporte';
 
 export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
-  const { ressentis } = useFormats();
+  const { etapeDe } = useFormats();
   const { parModule, ajouter } = usePerfs();
   const [ouvert, setOuvert] = useState(false);
   const [reporte, setReporte] = useState(false);
@@ -530,7 +554,7 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
     const f = familleFormat(e.moduleId, e.exercice.theme, e.recuperation);
     if (f !== 'force' && f !== 'mobilite') return false;
     if (modeSuivi(e.moduleId, e.exercice.critereValidation) !== 'reps') return false;
-    if (etapeDepuisRessenti(ressentis.find((r) => r.module_id === e.moduleId)) === 'decouverte') return false;
+    if (etapeDe(e.moduleId) === 'decouverte') return false;
     return testMaxDu(dernierTestDe(e.moduleId)) || notes[e.moduleId] !== undefined;
   });
   if (aTester.length === 0 || reporte) return null;
@@ -582,7 +606,7 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
 
 // --- Circuit de la séance ---
 // Regroupe les exercices du jour à la technique déclarée propre (💪), dès
-// qu'il y en a au moins deux. Enchaînés dans l'ordre de la séance ; un tour =
+// qu'il y en a au moins trois. Enchaînés dans l'ordre de la séance ; un tour =
 // tous les exercices, puis 3 min de récupération. 3 à 5 tours par défaut.
 // Ne remplace pas le format individuel des exercices.
 const COULEUR_CIRCUIT = '#029FD6';
