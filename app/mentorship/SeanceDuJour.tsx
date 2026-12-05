@@ -18,7 +18,7 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
-import { FormatExercice, SeanceTestMax } from './Formats';
+import { FormatExercice, SeanceTestMax, CircuitSeance, useFormats } from './Formats';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -279,6 +279,7 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
       )}
 
       <SeanceTestMax elements={elements} />
+      <CircuitSeance elements={elements} />
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {elements.map((e, i) => {
           const nouveauBloc = i === 0 || elements[i - 1].bloc !== e.bloc;
@@ -334,6 +335,18 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
   const aFormat = familleFormat(e.moduleId, e.exercice.theme, e.recuperation) !== 'recuperation';
   const [panneau, setPanneau] = useState<Panneau>(e.recuperation ? 'details' : 'noter');
   const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
+  const { techniqueOk, basculerTechnique } = useFormats();
+  const techOk = techniqueOk.has(e.moduleId);
+  const [message, setMessage] = useState<{ ok: boolean; n: number } | null>(null);
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(t);
+  }, [message]);
+  function basculerOk() {
+    basculerTechnique(e.moduleId);
+    setMessage((m) => ({ ok: !techOk, n: (m?.n ?? 0) + 1 }));
+  }
   const onglets: { id: Panneau | 'video'; label: string; icone: React.ReactNode }[] = [
     ...(e.exercice.videoUrl ? [{ id: 'video' as const, label: 'Vidéo', icone: <Play size={17} /> }] : []),
     ...(!e.recuperation ? [{ id: 'noter' as const, label: 'Noter', icone: <PencilLine size={17} /> }] : []),
@@ -343,8 +356,9 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
 
   return (
     <div style={{ border: `1px solid ${ouvert ? e.couleur : fait ? `${e.couleur}66` : COULEURS.bordure}`, borderRadius: 12, background: ouvert ? `${e.couleur}0d` : 'transparent' }}>
+      <div style={{ display: 'flex', alignItems: 'center' }}>
       <button type="button" onClick={onBasculer} aria-expanded={ouvert}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 56, padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 10, flexGrow: 1, minWidth: 0, minHeight: 56, padding: '10px 4px 10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
         <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${e.couleur}`, background: fait ? e.couleur : 'transparent', color: fait ? '#04121A' : e.couleur, fontSize: 13, fontWeight: 700 }}>
           {fait ? <Check size={15} strokeWidth={3} /> : numero}
         </span>
@@ -355,8 +369,25 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
-        {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} /> : <ChevronRight size={18} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
       </button>
+      {!e.recuperation && (
+        <button type="button" onClick={basculerOk} aria-pressed={techOk}
+          aria-label={techOk ? 'Technique propre (toucher pour retirer)' : 'Marquer ma technique comme propre'}
+          style={{ flexShrink: 0, width: 38, height: 38, marginRight: 4, borderRadius: '50%', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: 0,
+            border: `1.5px solid ${techOk ? '#00FF91' : COULEURS.bordure}`, background: techOk ? 'rgba(0,255,145,0.28)' : 'transparent',
+            boxShadow: techOk ? '0 0 10px rgba(0,255,145,0.45)' : 'none', filter: techOk ? 'none' : 'grayscale(1)', opacity: techOk ? 1 : 0.55 }}>
+          💪
+        </button>
+      )}
+      <button type="button" onClick={onBasculer} aria-label={ouvert ? 'Fermer' : 'Ouvrir'} style={{ flexShrink: 0, background: 'none', border: 'none', padding: '10px 12px 10px 4px', cursor: 'pointer', lineHeight: 0 }}>
+        {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} /> : <ChevronRight size={18} color={COULEURS.texteFaible} />}
+      </button>
+      </div>
+      {message && (
+        <p role="status" style={{ margin: '0 12px 10px', fontSize: 12.5, fontWeight: 600, color: message.ok ? '#00FF91' : COULEURS.texteAtt }}>
+          {message.ok ? '💪 Technique propre : cet exercice peut entrer dans un circuit.' : 'Technique à reprendre : il sort du circuit.'}
+        </p>
+      )}
 
       {ouvert && (
         <div style={{ padding: '0 12px 12px' }}>

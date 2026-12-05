@@ -1,3 +1,4 @@
+import { estPerfVolume } from './mentorship-circuit';
 // Formats de séance du Mentorat (cadre validé avec Sylvain le 04/12/2026).
 //
 // Principe : la qualité d'abord. Le format se mérite, exercice par exercice :
@@ -80,7 +81,7 @@ export function repsQuaranteNonante(maximum: number): number {
 // devient le nouveau maximum.
 export type PerfPourMax = { valeur: number; unite: 'reps' | 'sec'; cree_le: string; test_max?: boolean | null; note?: string | null };
 export function maximumConnu(perfs: PerfPourMax[]): { valeur: number; source: 'test' | 'estimation'; date: string } | null {
-  const reps = perfs.filter((p) => p.unite === 'reps' && Number(p.valeur) > 0 && p.note !== '40/90');
+  const reps = perfs.filter((p) => p.unite === 'reps' && Number(p.valeur) > 0 && !estPerfVolume(p.note));
   if (reps.length === 0) return null;
   const test = reps.filter((p) => p.test_max).sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
   const candidates = test ? reps.filter((p) => p.cree_le > test.cree_le && Number(p.valeur) > Number(test.valeur)) : reps;
@@ -98,7 +99,7 @@ export function testMaxDu(dernierTest: string | null | undefined, maintenant: Da
 
 // Meilleure tenue notée (en secondes), pour le travail de maintien des figures.
 export function meilleureTenue(perfs: PerfPourMax[]): number | null {
-  const s = perfs.filter((p) => p.unite === 'sec' && Number(p.valeur) > 0).map((p) => Number(p.valeur));
+  const s = perfs.filter((p) => p.unite === 'sec' && Number(p.valeur) > 0 && !estPerfVolume(p.note)).map((p) => Number(p.valeur));
   return s.length > 0 ? Math.max(...s) : null;
 }
 

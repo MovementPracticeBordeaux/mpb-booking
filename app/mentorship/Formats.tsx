@@ -7,7 +7,7 @@
 // textes : lib/mentorship-formats.ts. Présentation : ./ui.tsx (charte).
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Play, Square, Shuffle, Gauge, RotateCcw, ChevronDown, Check, Trophy } from 'lucide-react';
+import { Play, Square, Shuffle, Gauge, RotateCcw, ChevronDown, ChevronRight, Check, Trophy, Repeat } from 'lucide-react';
 import { COULEURS } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { lireObjectif, formaterChrono } from '@/lib/mentorship-chrono';
@@ -20,14 +20,35 @@ import {
 import { usePerfs, modeSuivi, NOTE_4090, type Perf } from './SuiviPerf';
 import { useBlocages } from './Blocages';
 import type { ElementSeance } from './SeanceDuJour';
+import { baseCircuit, pasCircuit, formaterValeur, NOTE_CIRCUIT, MIN_EXERCICES_CIRCUIT, TOURS_MIN, TOURS_MAX, RECUP_TOUR_SEC } from '@/lib/mentorship-circuit';
 import { CHARTE, Panneau, Etiquette, texteCorps, texteDiscret, BoutonPrincipal, BoutonSecondaire, LienDiscret, Puces, Compteur, Cadran, RangeeBoutons } from './ui';
 
 // --- Contexte : ressentis de l'élève et zones de mobilité ---
-type Ctx = { ressentis: Ressenti[]; ajouter: (r: Omit<Ressenti, 'cree_le'>) => Promise<boolean>; zones: Record<string, string> };
-const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {} });
+type Ctx = {
+  ressentis: Ressenti[]; ajouter: (r: Omit<Ressenti, 'cree_le'>) => Promise<boolean>; zones: Record<string, string>;
+  // Exercices dont l'élève a déclaré la technique propre (💪) : ils peuvent entrer dans le circuit.
+  techniqueOk: Set<string>; basculerTechnique: (moduleId: string) => void;
+};
+const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, techniqueOk: new Set(), basculerTechnique: () => {} });
 
-export function FormatsProvider({ initiaux, zones, children }: { initiaux: Ressenti[]; zones: Record<string, string>; children: ReactNode }) {
+export function FormatsProvider({ initiaux, zones, techniqueOkInitiale = [], children }: { initiaux: Ressenti[]; zones: Record<string, string>; techniqueOkInitiale?: string[]; children: ReactNode }) {
   const [ressentis, setRessentis] = useState(initiaux);
+  const [techniqueOk, setTechniqueOk] = useState(() => new Set(techniqueOkInitiale));
+  // Affichage immédiat, enregistrement en arrière-plan ; en cas d'échec on revient en arrière.
+  function basculerTechnique(moduleId: string) {
+    const ok = !techniqueOk.has(moduleId);
+    const appliquer = (v: boolean) => setTechniqueOk((s) => { const n = new Set(s); if (v) n.add(moduleId); else n.delete(moduleId); return n; });
+    appliquer(ok);
+    void (async () => {
+      const supabase = supabaseBrowser();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = ok
+        ? await supabase.from('mentorship_technique_ok').upsert({ eleve_id: user.id, module_id: moduleId }, { onConflict: 'eleve_id,module_id', ignoreDuplicates: true })
+        : await supabase.from('mentorship_technique_ok').delete().eq('eleve_id', user.id).eq('module_id', moduleId);
+      if (error) appliquer(!ok);
+    })();
+  }
   async function ajouter(r: Omit<Ressenti, 'cree_le'>) {
     const supabase = supabaseBrowser();
     const { data: { user } } = await supabase.auth.getUser();
@@ -38,7 +59,7 @@ export function FormatsProvider({ initiaux, zones, children }: { initiaux: Resse
     setRessentis((l) => [data as Ressenti, ...l]);
     return true;
   }
-  return <FormatsContext.Provider value={{ ressentis, ajouter, zones }}>{children}</FormatsContext.Provider>;
+  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, techniqueOk, basculerTechnique }}>{children}</FormatsContext.Provider>;
 }
 export function useFormats() { return useContext(FormatsContext); }
 
@@ -553,6 +574,125 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
           <div style={{ marginTop: 6 }}>
             <LienDiscret onClick={() => { setReporte(true); try { localStorage.setItem(CLE_REPORT_TEST, jourParis(new Date().toISOString())); } catch { /* idem */ } }}>Pas aujourd'hui</LienDiscret>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- Circuit de la séance ---
+// Regroupe les exercices du jour à la technique déclarée propre (💪), dès
+// qu'il y en a au moins deux. Enchaînés dans l'ordre de la séance ; un tour =
+// tous les exercices, puis 3 min de récupération. 3 à 5 tours par défaut.
+// Ne remplace pas le format individuel des exercices.
+const COULEUR_CIRCUIT = '#029FD6';
+
+export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
+  const { techniqueOk } = useFormats();
+  const { ajouter } = usePerfs();
+  const bip = useBip();
+  const [ouvert, setOuvert] = useState(false);
+  const [objectif, setObjectif] = useState<'3' | '4' | '5'>(String(TOURS_MIN) as '3');
+  const [ajustes, setAjustes] = useState<Record<string, number>>({});
+  const [tours, setTours] = useState(0);
+  const [finRecup, setFinRecup] = useState<number | null>(null);
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [enregistre, setEnregistre] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (finRecup === null) return;
+    const t = setInterval(() => setMaintenant(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [finRecup]);
+  const restant = finRecup === null ? 0 : Math.max(0, Math.ceil((finRecup - maintenant) / 1000));
+  useEffect(() => {
+    if (finRecup !== null && restant === 0) {
+      bip('fin');
+      try { navigator.vibrate?.([200, 100, 200]); } catch { /* indisponible */ }
+      setFinRecup(null);
+    }
+  }, [restant, finRecup]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const exercices = elements.filter((e) => !e.recuperation && techniqueOk.has(e.moduleId)).map((e) => {
+    const base = baseCircuit(e.moduleId, e.exercice.critereValidation, modeSuivi(e.moduleId, e.exercice.critereValidation));
+    return { e, base, valeur: ajustes[e.moduleId] ?? base.valeur };
+  });
+  if (exercices.length < MIN_EXERCICES_CIRCUIT) return null;
+  const nbObjectif = Number(objectif);
+
+  function tourTermine() {
+    setTours((t) => t + 1);
+    setEnregistre(null);
+    setMaintenant(Date.now());
+    setFinRecup(Date.now() + RECUP_TOUR_SEC * 1000);
+  }
+  async function noter() {
+    const n = tours;
+    for (const { e, base, valeur } of exercices) {
+      if (base.unite === 'm') continue; // distance : pas de suivi chiffré pour l'instant
+      await ajouter({ module_id: e.moduleId, series: n, valeur, unite: base.unite, charge_kg: null, note: NOTE_CIRCUIT });
+    }
+    setEnregistre(n);
+    setTours(0);
+    setFinRecup(null);
+  }
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+  return (
+    <div style={{ border: `1px solid ${COULEUR_CIRCUIT}66`, borderRadius: 12, marginBottom: 12, background: ouvert ? `${COULEUR_CIRCUIT}0d` : 'transparent' }}>
+      <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 54, padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
+        <span aria-hidden style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: `1.5px solid ${COULEUR_CIRCUIT}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COULEUR_CIRCUIT }}><Repeat size={16} /></span>
+        <span style={{ flexGrow: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Circuit</span>
+          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{exercices.length} exercices à la technique propre{tours > 0 ? ` · tour ${Math.min(tours + 1, 99)} en cours` : ''}</span>
+        </span>
+        {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} /> : <ChevronRight size={18} color={COULEURS.texteFaible} />}
+      </button>
+
+      {ouvert && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <p style={{ ...texteDiscret, margin: '0 0 10px' }}>Enchaîne ces exercices dans l'ordre, puis {RECUP_TOUR_SEC / 60} min de récupération : c'est un tour. Le circuit ne remplace pas leurs formats.</p>
+          <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 6px' }}>Nombre de tours</p>
+          <Puces options={Array.from({ length: TOURS_MAX - TOURS_MIN + 1 }, (_, i) => String(TOURS_MIN + i) as '3' | '4' | '5').map((t) => ({ cle: t, label: `${t} tours` }))}
+            valeur={objectif} onChange={setObjectif} couleur={COULEUR_CIRCUIT} />
+
+          <ol style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {exercices.map(({ e, base, valeur }, i) => (
+              <li key={e.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', borderTop: i === 0 ? 'none' : `1px solid ${COULEURS.bordure}`, paddingTop: i === 0 ? 0 : 8 }}>
+                <span style={{ flex: '1 1 140px', minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: COULEURS.texte }}>{i + 1}. {e.exercice.nom}</span>
+                  {base.precision && <span style={{ display: 'block', fontSize: 11.5, color: COULEURS.texteFaible }}>{base.precision}</span>}
+                </span>
+                <Compteur valeur={valeur} initial={base.valeur} min={pasCircuit(base.unite)} pas={pasCircuit(base.unite)} unite={base.unite === 'reps' ? 'rép.' : base.unite === 'm' ? 'm' : 's'} couleur={e.couleur}
+                  affichage={(v) => formaterValeur(v, base.unite)}
+                  onChange={(v) => setAjustes((a) => ({ ...a, [e.moduleId]: v }))} />
+              </li>
+            ))}
+          </ol>
+
+          {finRecup !== null ? (
+            <div>
+              <Cadran titre={`Récupération après le tour ${tours}`} temps={mmss(restant)} couleur={COULEUR_CIRCUIT} />
+              <div style={{ textAlign: 'center' }}><LienDiscret onClick={() => setFinRecup(null)}>Passer la récupération</LienDiscret></div>
+            </div>
+          ) : (
+            <>
+              <p style={{ textAlign: 'center', margin: '0 0 8px', fontSize: 14, color: COULEURS.texte }}>
+                <strong style={{ color: COULEUR_CIRCUIT, fontSize: 18 }}>{tours}</strong> / {nbObjectif} tours
+                {tours >= nbObjectif && <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteAtt, marginTop: 2 }}>Objectif atteint. Un tour de plus si tu en as envie, sinon note-le.</span>}
+              </p>
+              <BoutonPrincipal onClick={tourTermine}>Tour {tours + 1} terminé</BoutonPrincipal>
+            </>
+          )}
+          {tours > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <BoutonSecondaire couleur={COULEUR_CIRCUIT} onClick={() => void noter()}>Terminer et noter ({tours} tour{tours > 1 ? 's' : ''})</BoutonSecondaire>
+            </div>
+          )}
+          {enregistre !== null && (
+            <p style={{ margin: '10px 0 0', fontSize: 13, color: '#00FF91', fontWeight: 600 }}>✓ Circuit noté : {enregistre} tour{enregistre > 1 ? 's' : ''}.</p>
+          )}
         </div>
       )}
     </div>

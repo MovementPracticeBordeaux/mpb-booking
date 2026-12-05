@@ -281,6 +281,9 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     .select('module_id, experience, sensation, technique, cree_le')
     .eq('eleve_id', user.id).order('cree_le', { ascending: false }).limit(500);
   const ressentis = (ressentisData ?? []) as Ressenti[];
+  // Exercices à la technique déclarée propre (💪) : ils peuvent entrer dans le circuit.
+  const { data: techniqueOkData } = await supabase.from('mentorship_technique_ok').select('module_id').eq('eleve_id', user.id);
+  const techniqueOk = (techniqueOkData ?? []).map((r) => r.module_id as string);
 
   const troncPublic = TRONC.map(noeudSansReponses);
   const branchesPublic = BRANCHES.map(noeudSansReponses);
@@ -310,7 +313,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
-      <FormatsProvider initiaux={ressentis} zones={zones}>
+      <FormatsProvider initiaux={ressentis} zones={zones} techniqueOkInitiale={techniqueOk}>
       <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}

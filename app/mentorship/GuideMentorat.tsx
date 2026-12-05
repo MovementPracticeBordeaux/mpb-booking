@@ -28,7 +28,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n• Touche 💪 quand ta technique est propre : dès deux exercices marqués, un circuit t'est proposé.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
       cible: 'progression',

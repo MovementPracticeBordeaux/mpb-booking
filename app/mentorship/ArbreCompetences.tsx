@@ -29,6 +29,7 @@ import ChecklistNoeud from './ChecklistNoeud';
 import JournalDuNoeud from './JournalDuNoeud';
 import JournalComplet from './JournalComplet';
 import SuiviPerf, { usePerfs, NOTE_4090 } from './SuiviPerf';
+import { estPerfVolume } from '@/lib/mentorship-circuit';
 import { BoutonBlocage, useBlocages } from './Blocages';
 import EnvoiVideo from './EnvoiVideo';
 import { VideoDirecte } from './VideoDirecte';
@@ -1067,7 +1068,7 @@ export default function ArbreCompetences({
       const nom = nomParModule.get(moduleId);
       // Les séries au format 40/90 sont volontairement sous le maximum : on ne
       // les compare pas aux autres (records, plateaux).
-      if (nom) perfsParExercice.push({ nom, perfs: perfs.filter((pf) => pf.note !== NOTE_4090) });
+      if (nom) perfsParExercice.push({ nom, perfs: perfs.filter((pf) => !estPerfVolume(pf.note)) });
     }
     const derniereDe = (noeudId: string) => {
       let max: string | null = null;

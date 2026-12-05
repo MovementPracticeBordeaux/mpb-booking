@@ -109,7 +109,7 @@ export function formaterPerf(p: Pick<Perf, 'series' | 'valeur' | 'unite' | 'char
   const corps = p.unite === 'reps' ? `${nombre(v)} reps`
     : v >= 60 ? (v % 60 === 0 ? `${v / 60} min` : `${Math.floor(v / 60)} min ${Math.round(v % 60)} s`)
     : `${nombre(v)} s`;
-  return `${p.series} × ${corps}${p.charge_kg ? ` · ${nombre(Number(p.charge_kg))} kg` : ''}${p.note === NOTE_4090 ? ' · 40/90' : p.test_max ? ' · test max' : ''}`;
+  return `${p.series} × ${corps}${p.charge_kg ? ` · ${nombre(Number(p.charge_kg))} kg` : ''}${p.note === NOTE_4090 ? ' · 40/90' : p.note === 'circuit' ? ' · circuit' : p.test_max ? ' · test max' : ''}`;
 }
 
 export function estAujourdhui(iso: string) {

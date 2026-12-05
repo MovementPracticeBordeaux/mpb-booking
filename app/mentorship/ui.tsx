@@ -87,15 +87,16 @@ export function Puces<T extends string>({ options, valeur, onChange, couleur }: 
 }
 
 // Réglage d'un nombre : retirer, ajouter, réinitialiser.
-export function Compteur({ valeur, onChange, min = 1, max = 999, initial, unite, couleur }: {
+export function Compteur({ valeur, onChange, min = 1, max = 999, initial, unite, couleur, pas = 1, affichage }: {
   valeur: number; onChange: (v: number) => void; min?: number; max?: number; initial: number; unite: string; couleur: string;
+  pas?: number; affichage?: (v: number) => string; // affichage : remplace « valeur + unité »
 }) {
   const rond: CSSProperties = { width: 34, height: 34, borderRadius: '50%', border: `1px solid ${couleur}`, background: 'transparent', color: COULEURS.texte, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' };
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-      <button type="button" aria-label={`Retirer une ${unite}`} onClick={() => onChange(Math.max(min, valeur - 1))} disabled={valeur <= min} style={{ ...rond, opacity: valeur <= min ? 0.35 : 1 }}><Minus size={15} /></button>
-      <span style={{ minWidth: 54, textAlign: 'center', fontSize: 15, color: COULEURS.texte, fontWeight: 700 }}>{valeur} <span style={{ fontSize: 12, fontWeight: 400, color: COULEURS.texteAtt }}>{unite}{valeur > 1 && !unite.endsWith('.') ? 's' : ''}</span></span>
-      <button type="button" aria-label={`Ajouter une ${unite}`} onClick={() => onChange(Math.min(max, valeur + 1))} disabled={valeur >= max} style={{ ...rond, opacity: valeur >= max ? 0.35 : 1 }}><Plus size={15} /></button>
+      <button type="button" aria-label={`Retirer une ${unite}`} onClick={() => onChange(Math.max(min, valeur - pas))} disabled={valeur <= min} style={{ ...rond, opacity: valeur <= min ? 0.35 : 1 }}><Minus size={15} /></button>
+      <span style={{ minWidth: 54, textAlign: 'center', fontSize: 15, color: COULEURS.texte, fontWeight: 700 }}>{affichage ? affichage(valeur) : <>{valeur} <span style={{ fontSize: 12, fontWeight: 400, color: COULEURS.texteAtt }}>{unite}{valeur > 1 && !unite.endsWith('.') ? 's' : ''}</span></>}</span>
+      <button type="button" aria-label={`Ajouter une ${unite}`} onClick={() => onChange(Math.min(max, valeur + pas))} disabled={valeur >= max} style={{ ...rond, opacity: valeur >= max ? 0.35 : 1 }}><Plus size={15} /></button>
       {valeur !== initial && (
         <button type="button" onClick={() => onChange(initial)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: COULEURS.texteAtt, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
           <RotateCcw size={13} /> Réinitialiser
