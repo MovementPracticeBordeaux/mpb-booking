@@ -1618,6 +1618,8 @@ export default function ArbreCompetences({
   // haut (masque en % de la hauteur de l'arbre complet ; niveaux à 38 %,
   // 21 % et 5 %).
   const palierArbre = palierVisibleBranches();
+  // Niveau(x) en cours : ils clignotent, avec « Tu es ici ».
+  const idsIci = new Set(noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id)).map((n) => n.id));
   const rognageArbre = palierArbre === 0 ? 0.14 : 0;
   const fonduArbre: string | null =
     palierArbre === 0 ? 'linear-gradient(to bottom, transparent 14%, rgba(0,0,0,0.14) 21%, rgba(0,0,0,0.75) 38%, black 50%)'
@@ -1634,6 +1636,9 @@ export default function ArbreCompetences({
         /* Petits écrans : les accroches des branches sous les icônes prennent trop de place. */
         @media (max-width: 480px) { .mpb-accroche { display: none; } }
         @keyframes pulse-noeud { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        @keyframes ici-halo { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(1.55); opacity: 0; } }
+        @keyframes ici-lueur { 0%, 100% { filter: drop-shadow(0 0 2px currentColor); } 50% { filter: drop-shadow(0 0 14px currentColor) brightness(1.35); } }
+        @keyframes ici-texte { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
         @keyframes glow-acquis { 0%, 100% { filter: drop-shadow(0 0 3px currentColor); } 50% { filter: drop-shadow(0 0 8px currentColor); } }
         @keyframes flame-shift { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
         /* Sur mobile : le rail flotte à gauche (compact, colonne verticale
@@ -1647,6 +1652,7 @@ export default function ArbreCompetences({
           .chemin-branche > .chemin-rail { float: left !important; max-height: none !important; margin-right: 12px !important; padding: 4px !important; }
           .chemin-rail .chemin-connecteur { height: 8px !important; }
           .chemin-rail .chemin-pastille { width: 34px !important; height: 34px !important; font-size: 10px !important; }
+          .chemin-rail .chemin-ici { font-size: 9px !important; margin-top: 3px !important; }
           .chemin-onglets { clear: both !important; }
           /* Sur mobile, les badges (validation + icône) de chaque ligne
              d'exercice prennent trop de place à côté d'un nom parfois long
@@ -1769,6 +1775,7 @@ export default function ArbreCompetences({
                         transition: 'all 0.15s',
                       }}
                     >
+                      {idsIci.has(noeud.id) && <span aria-hidden style={{ position: 'absolute', inset: -7, borderRadius: '50%', border: `2px solid ${couleurNoeud}`, animation: 'ici-halo 1.6s ease-out infinite', pointerEvents: 'none' }} />}
                       {noeud.image ? (
                         <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden' }}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1782,6 +1789,9 @@ export default function ArbreCompetences({
                         <span style={{ color: couleur, fontSize: 12, fontFamily: POLICE_DISPLAY }}>{noeud.niveau}</span>
                       )}
                     </button>
+                    {idsIci.has(noeud.id) && (
+                      <span className="chemin-ici" style={{ marginTop: 6, whiteSpace: 'nowrap', fontSize: 11, fontWeight: 700, color: couleurNoeud, animation: 'ici-texte 1.6s ease-in-out infinite' }}>Tu es ici</span>
+                    )}
                   </div>
                 );
               })}
@@ -2243,6 +2253,7 @@ export default function ArbreCompetences({
                     image={noeud.image}
                     onClick={() => { if (visibiliteBranche(lvl) === 'net') entrerBranche(d, noeud.id); }}
                     voile={(() => { const v = visibiliteBranche(lvl); return v === 'flou' || v === 'fondu' ? v : undefined; })()}
+                    ici={idsIci.has(noeud.id)}
                   />
                 );
               })
@@ -2258,8 +2269,29 @@ export default function ArbreCompetences({
                 domaine="tronc"
                 image={noeud.image}
                 onClick={() => entrerBranche('tronc', noeud.id)}
+                ici={idsIci.has(noeud.id)}
               />
             ))}
+
+            {/* « Tu es ici » : à côté du niveau en cours de l'Armure, sous la
+                rangée quand c'est un palier des cinq branches. */}
+            {(() => {
+              const ici = [...tronc, ...branches].filter((n) => idsIci.has(n.id));
+              if (ici.length === 0) return null;
+              const n0 = ici[0];
+              const tr = n0.domaine === 'tronc';
+              const pos = tr ? TRUNK_POS[n0.niveau as 1 | 2 | 3] : { x: ici.length === 1 ? BRANCH_X[n0.domaine as Domaine] : 50, y: BRANCH_LEVEL_Y[n0.niveau as 1 | 2 | 3] };
+              const couleur = tr ? COULEUR_TRONC : ici.length === 1 ? DOMAINE_COULEURS[n0.domaine as Domaine] : '#ffffff';
+              const style: React.CSSProperties = tr
+                ? n0.niveau === 1 ? { left: `${pos.x - 8}%`, top: `${pos.y}%`, transform: 'translate(-100%, -50%)' } : { left: `${pos.x + 8}%`, top: `${pos.y}%`, transform: 'translateY(-50%)' }
+                : { left: `${pos.x}%`, top: `${pos.y + 7}%`, transform: 'translate(-50%, -50%)' };
+              return (
+                <span style={{ position: 'absolute', ...style, zIndex: 4, pointerEvents: 'none', whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3,
+                  padding: '3px 9px', borderRadius: 999, background: 'rgba(11,11,13,0.85)', border: `1px solid ${couleur}`, color: couleur, animation: 'ici-texte 1.6s ease-in-out infinite' }}>
+                  {ici.length > 1 ? `Tu es ici : niveau ${n0.niveau}` : 'Tu es ici'}
+                </span>
+              );
+            })()}
           </div>
           </div>
           <p style={{ textAlign: 'center', fontFamily: POLICE_DISPLAY, fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ff00aa', marginTop: 'calc(-0.2 * min(560px, 100vw - 40px))', position: 'relative' }}>
@@ -2570,7 +2602,7 @@ function LigneProgression({ label, pourcentage, couleur, domaine, entrees, compa
 // reprend exactement la structure du prototype validé, appliquée ici en SVG
 // local au bouton (pas dans le SVG général de l'arbre, qui est étiré et
 // déformerait un cercle).
-function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick, voile }: { x: number; y: number; statut: StatutAffiche; couleur: string; domaine: DomaineOuTronc; flamme?: PalierFlamme; image?: string; onClick: () => void; voile?: 'flou' | 'fondu' }) {
+function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick, voile, ici }: { x: number; y: number; statut: StatutAffiche; couleur: string; domaine: DomaineOuTronc; flamme?: PalierFlamme; image?: string; onClick: () => void; voile?: 'flou' | 'fondu'; ici?: boolean }) {
   const meta = metaPour(statut, couleur);
   const pulse = statut === 'en_attente';
   const acquis = statut === 'acquis';
@@ -2587,6 +2619,7 @@ function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick, voile }
   return (
     <div aria-hidden={voile ? true : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)', width: 'clamp(32px, 10%, 56px)', aspectRatio: '1 / 1',
       ...(voile ? { filter: voile === 'flou' ? 'blur(2px)' : 'blur(3.5px)', pointerEvents: 'none' as const } : {}) }}>
+      {ici && <span aria-hidden style={{ position: 'absolute', inset: '-14%', borderRadius: '50%', border: `2px solid ${couleur}`, animation: 'ici-halo 1.6s ease-out infinite', pointerEvents: 'none' }} />}
       <button
         onClick={onClick}
         aria-label={meta.label}
@@ -2595,7 +2628,7 @@ function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick, voile }
           background: aImage ? COULEURS.fond : acquis ? `radial-gradient(circle at 35% 30%, ${couleur}, ${couleur}bb)` : meta.fill,
           border: meta.dash ? `1.5px dashed ${meta.border}` : 'none',
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer',
-          animation: pulse ? 'pulse-noeud 1.8s ease-in-out infinite' : 'none',
+          animation: ici ? 'ici-lueur 1.6s ease-in-out infinite' : pulse ? 'pulse-noeud 1.8s ease-in-out infinite' : 'none',
           color: couleur,
         }}
       >
