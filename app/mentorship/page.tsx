@@ -287,13 +287,9 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
   return (
     <main style={{ maxWidth: 900, margin: '0 auto', padding: 20 }}>
-      <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(28px, 7vw, 40px)', letterSpacing: 0.5, marginBottom: 4 }}>
+      <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(28px, 7vw, 40px)', letterSpacing: 0.5, marginBottom: 16 }}>
         LE <span style={GRADIENT_TEXTE}>MENTORAT</span>
       </h1>
-      <p style={{ color: COULEURS.texteFaible, fontSize: 13, marginBottom: 24 }}>
-        Le tronc — l'Armure Organique — se gravit seul, niveau après niveau. Une fois validé en entier,
-        les cinq branches s'ouvrent et progressent chacune à son rythme.
-      </p>
 
       {/* Sylvain peut voir et utiliser son Mentorat exactement comme un élève
           (envoi de vidéo, QCM…) pour tester le parcours, puis revenir à la vue admin. */}
