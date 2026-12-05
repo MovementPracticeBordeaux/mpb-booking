@@ -715,22 +715,12 @@ export default function ArbreCompetences({
   // choix mémorisé sur l'appareil. Visite guidée à la première ouverture.
   const [arbreDeplie, setArbreDeplie] = useState(true);
   const [guideOuvert, setGuideOuvert] = useState(false);
-  // L'arbre montre le présent : ce qui vient plus tard (niveaux au-dessus de
-  // l'étape en cours) est voilé par défaut, dévoilable d'un geste.
-  const [suiteVisible, setSuiteVisible] = useState(false);
   const [bilanOuvert, setBilanOuvert] = useState(false);
   useEffect(() => {
     try {
-      if (localStorage.getItem('mentorat-arbre-deplie') === '0') setArbreDeplie(false);
       if (!localStorage.getItem(CLE_GUIDE_VU) && bilanEntree) setGuideOuvert(true);
     } catch { /* stockage indisponible */ }
   }, []);
-  function basculerArbre() {
-    setArbreDeplie((v) => {
-      try { localStorage.setItem('mentorat-arbre-deplie', v ? '0' : '1'); } catch { /* idem */ }
-      return !v;
-    });
-  }
   const { coeurs } = useCoeurs();
   const { blocages } = useBlocages();
   const [dureeSeance] = useDureeSeance();
@@ -982,6 +972,22 @@ export default function ArbreCompetences({
   // le QCM y est proposé, juste sous la théorie du niveau.
   function qcmAFaire(n: NoeudMentorshipPublic): boolean {
     return estDeverrouille(n) && !idsAcquis.has(n.id) && n.qcm.length > 0 && (n.exercices?.length ?? 0) > 0 && !progression.get(n.id)?.quiz_reussi;
+  }
+
+  // Ce que l'élève voit des branches : les niveaux jusqu'à son étape en
+  // cours, net ; le niveau suivant flouté ; celui d'après presque effacé ;
+  // le reste invisible. Il sait qu'il y a une suite, sans en connaître le
+  // nombre d'étapes ni le détail. Rien de flouté n'est cliquable. L'admin
+  // voit tout (le mode élève montre la vue de l'élève).
+  function palierVisibleBranches(): number {
+    if (estAdmin) return 3;
+    if (!troncComplet) return 0;
+    const etape = noeudsEtapeEnCours();
+    return etape.length > 0 ? Math.min(...etape.map((n) => n.niveau)) : 3;
+  }
+  function visibiliteBranche(niveau: number): 'net' | 'flou' | 'fondu' | 'cache' {
+    const p = palierVisibleBranches();
+    return niveau <= p ? 'net' : niveau === p + 1 ? 'flou' : niveau === p + 2 ? 'fondu' : 'cache';
   }
 
   function noeudsEtapeEnCours(): NoeudMentorshipPublic[] {
@@ -1607,6 +1613,18 @@ export default function ArbreCompetences({
   const anneaux = useMemo(() => noeudsRepere, [noeudsRepere]);
 
 
+  // Vue courte de l'arbre : on rogne le haut quand les niveaux qui s'y
+  // trouvent sont invisibles, et l'arbre s'efface progressivement vers le
+  // haut (masque en % de la hauteur de l'arbre complet ; niveaux à 38 %,
+  // 21 % et 5 %).
+  const palierArbre = palierVisibleBranches();
+  const rognageArbre = palierArbre === 0 ? 0.14 : 0;
+  const fonduArbre: string | null =
+    palierArbre === 0 ? 'linear-gradient(to bottom, transparent 14%, rgba(0,0,0,0.14) 21%, rgba(0,0,0,0.75) 38%, black 50%)'
+    : palierArbre === 1 ? 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.14) 5%, rgba(0,0,0,0.75) 21%, black 32%)'
+    : palierArbre === 2 ? 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.75) 5%, black 14%)'
+    : null;
+
   const noeudSelectionne = selection ? [...tronc, ...branches].find((n) => n.id === selection) ?? null : null;
   const ORDRE_VISUEL: Domaine[] = ['connexion', 'flexibilite', 'force', 'figures', 'locomotion'];
 
@@ -1644,7 +1662,7 @@ export default function ArbreCompetences({
       <SousNavigation onglet={onglet} visibles={ongletsDevoiles as Set<Onglet>} nouveaux={ongletsNouveaux} admin={!!estAdmin}
         onChange={(o) => { marquerVu(o); setVueBranche(null); setSeanceOuverte(false); if (o === 'parcours') { setArbreDeplie(true); } setOnglet(o); }} />
       <GuideMentorat ouvert={guideOuvert} onFermer={() => setGuideOuvert(false)} branchesOuvertes={troncComplet}
-        avantEtape={(cible) => { setVueBranche(null); setSeanceOuverte(false); setOnglet('arbre'); if (cible === 'arbre') { setArbreDeplie(true); setSuiteVisible(true); } }} />
+        avantEtape={(cible) => { setVueBranche(null); setSeanceOuverte(false); setOnglet('arbre'); if (cible === 'arbre') setArbreDeplie(true); }} />
 
       {estAdmin && (
         <div style={{ marginBottom: 12, padding: '10px 12px', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 8 }}>
@@ -1721,18 +1739,20 @@ export default function ArbreCompetences({
           <div className="chemin-branche" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
             {/* Rail — chemin vertical de pastilles, socle en bas / progression en haut */}
             <div className="chemin-rail" style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', maxHeight: 560, overflowY: 'auto', overflowX: 'visible', padding: '8px 28px' }}>
-              {noeudsChemin.map((noeud, i) => {
+              {noeudsChemin.filter((n) => n.domaine === 'tronc' || visibiliteBranche(n.niveau) !== 'cache').map((noeud, i) => {
                 const statut = statutAffiche(noeud);
+                const vis = noeud.domaine === 'tronc' ? 'net' : visibiliteBranche(noeud.niveau);
                 const estCourant = noeud.id === noeudCourantId;
                 const estSelectionne = noeud.id === noeudPanneauId;
                 const couleurNoeud = noeud.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[noeud.domaine as Domaine];
-                const inerte = statut === 'locked';
+                const inerte = statut === 'locked' || vis !== 'net';
                 // Seul le nœud sélectionné reste en couleur pleine -- les autres
                 // sont grisés (même débloqués/acquis), sinon impossible de
                 // repérer où on se trouve dans le chemin d'un coup d'œil.
                 const couleur = estSelectionne ? couleurNoeud : COULEURS.texteFaible;
                 return (
-                  <div key={noeud.id} ref={estCourant ? refNoeudCourant : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <div key={noeud.id} ref={estCourant ? refNoeudCourant : undefined} aria-hidden={vis !== 'net' || undefined}
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', filter: vis === 'flou' ? 'blur(2.5px)' : vis === 'fondu' ? 'blur(4px)' : undefined, opacity: vis === 'flou' ? 0.55 : vis === 'fondu' ? 0.18 : 1, pointerEvents: vis !== 'net' ? 'none' : undefined }}>
                     {i > 0 && <div className="chemin-connecteur" style={{ width: 2, height: 20, background: inerte ? COULEURS.bordure : `${couleur}66` }} />}
                     <button
                       className="chemin-pastille"
@@ -2090,11 +2110,6 @@ export default function ArbreCompetences({
               ARBRE DE <span style={GRADIENT_TEXTE}>COMPÉTENCES</span>
             </h2>
             <p style={{ fontSize: 13, color: COULEURS.texteFaible, margin: '4px 0 0' }}>La base de ta pratique et de ton évolution.</p>
-            <button type="button" onClick={basculerArbre} aria-expanded={arbreDeplie}
-              style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, padding: '8px 16px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
-              <ChevronRight size={15} style={{ transform: arbreDeplie ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform .2s' }} />
-              {arbreDeplie ? "Replier l'arbre" : "Déplier l'arbre"}
-            </button>
           </div>
 
           {arbreDeplie && (<>
@@ -2108,8 +2123,8 @@ export default function ArbreCompetences({
               return (
                 <button
                   key={d}
-                  onClick={() => entrerBranche(d)}
-                  style={{ textAlign: 'center', padding: '0 2px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', minWidth: 0, alignSelf: 'start', display: 'block' }}
+                  onClick={() => { if (visibiliteBranche(1) === 'net') entrerBranche(d); }}
+                  style={{ textAlign: 'center', padding: '0 2px', background: 'none', border: 'none', cursor: visibiliteBranche(1) === 'net' ? 'pointer' : 'default', fontFamily: 'inherit', minWidth: 0, alignSelf: 'start', display: 'block' }}
                 >
                   <div style={{ position: 'relative', width: 40, height: 40, marginInline: 'auto', marginBottom: 6 }}>
                     <svg width={40} height={40} viewBox="0 0 40 40" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
@@ -2130,7 +2145,8 @@ export default function ArbreCompetences({
           </div>
 
           {/* Arbre — en vedette, section large */}
-          <div data-guide="arbre" style={{ position: 'relative', width: '100%', maxWidth: 560, marginInline: 'auto', aspectRatio: '3 / 4' }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: 560, marginInline: 'auto', overflow: 'hidden', aspectRatio: `3 / ${4 * (1 - rognageArbre)}` }}>
+          <div data-guide="arbre" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${100 / (1 - rognageArbre)}%`, ...(fonduArbre ? { maskImage: fonduArbre, WebkitMaskImage: fonduArbre } : {}) }}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style={{ position: 'absolute', inset: 0, display: 'block' }}>
               <defs>
                 <linearGradient id="gradient-lignes" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="0">
@@ -2215,7 +2231,7 @@ export default function ArbreCompetences({
             {ORDRE_DOMAINES.map((d) =>
               ([1, 2, 3] as const).map((lvl) => {
                 const noeud = branches.find((n) => n.domaine === d && n.niveau === lvl);
-                if (!noeud) return null;
+                if (!noeud || visibiliteBranche(lvl) === 'cache') return null;
                 return (
                   <Noeud
                     key={noeud.id}
@@ -2225,7 +2241,8 @@ export default function ArbreCompetences({
                     domaine={d}
                     flamme={flammeDuNoeud(noeud)}
                     image={noeud.image}
-                    onClick={() => entrerBranche(d, noeud.id)}
+                    onClick={() => { if (visibiliteBranche(lvl) === 'net') entrerBranche(d, noeud.id); }}
+                    voile={(() => { const v = visibiliteBranche(lvl); return v === 'flou' || v === 'fondu' ? v : undefined; })()}
                   />
                 );
               })
@@ -2243,36 +2260,7 @@ export default function ArbreCompetences({
                 onClick={() => entrerBranche('tronc', noeud.id)}
               />
             ))}
-            {(() => {
-              // Limite du voile (en % de la hauteur de l'arbre) selon l'étape en cours.
-              const etape = noeudsEtapeEnCours();
-              const palier = troncComplet && etape.length > 0 ? Math.min(...etape.map((n) => n.niveau)) : null;
-              const limite = !troncComplet ? 52 : palier === 1 ? 29 : palier === 2 ? 12 : 0;
-              if (limite === 0) return null;
-              if (suiteVisible) {
-                return (
-                  <button type="button" onClick={() => setSuiteVisible(false)}
-                    style={{ position: 'absolute', top: 0, right: 0, fontSize: 11, padding: '5px 10px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'rgba(11,11,13,0.8)', color: COULEURS.texteFaible, cursor: 'pointer', fontFamily: 'inherit', zIndex: 3 }}>
-                    Voiler la suite
-                  </button>
-                );
-              }
-              return (
-                <div style={{ position: 'absolute', left: '-4%', right: '-4%', top: '-2%', height: `${limite + 2}%`, zIndex: 3,
-                  background: 'linear-gradient(to bottom, rgba(11,11,13,0.94) 0%, rgba(11,11,13,0.88) 65%, rgba(11,11,13,0) 100%)',
-                  backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)',
-                  maskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center' }}>
-                  <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, maxWidth: 280, lineHeight: 1.5 }}>
-                    {troncComplet ? 'Les niveaux suivants t’attendent.' : 'Les cinq branches t’attendent après l’Armure.'} Concentre-toi sur ton étape en cours.
-                  </p>
-                  <button type="button" onClick={() => setSuiteVisible(true)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '7px 14px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>
-                    <Eye size={14} /> Voir la suite de l'arbre
-                  </button>
-                </div>
-              );
-            })()}
+          </div>
           </div>
           <p style={{ textAlign: 'center', fontFamily: POLICE_DISPLAY, fontSize: 12, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#ff00aa', marginTop: 'calc(-0.2 * min(560px, 100vw - 40px))', position: 'relative' }}>
             Armure Organique
@@ -2582,7 +2570,7 @@ function LigneProgression({ label, pourcentage, couleur, domaine, entrees, compa
 // reprend exactement la structure du prototype validé, appliquée ici en SVG
 // local au bouton (pas dans le SVG général de l'arbre, qui est étiré et
 // déformerait un cercle).
-function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick }: { x: number; y: number; statut: StatutAffiche; couleur: string; domaine: DomaineOuTronc; flamme?: PalierFlamme; image?: string; onClick: () => void }) {
+function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick, voile }: { x: number; y: number; statut: StatutAffiche; couleur: string; domaine: DomaineOuTronc; flamme?: PalierFlamme; image?: string; onClick: () => void; voile?: 'flou' | 'fondu' }) {
   const meta = metaPour(statut, couleur);
   const pulse = statut === 'en_attente';
   const acquis = statut === 'acquis';
@@ -2597,7 +2585,8 @@ function Noeud({ x, y, statut, couleur, domaine, flamme, image, onClick }: { x: 
   // d'écran réelle (un anneau à taille fixe en pixels ne pouvait jamais
   // coïncider de façon fiable avec des traits positionnés en pourcentage).
   return (
-    <div style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)', width: 'clamp(32px, 10%, 56px)', aspectRatio: '1 / 1' }}>
+    <div aria-hidden={voile ? true : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)', width: 'clamp(32px, 10%, 56px)', aspectRatio: '1 / 1',
+      ...(voile ? { filter: voile === 'flou' ? 'blur(2px)' : 'blur(3.5px)', pointerEvents: 'none' as const } : {}) }}>
       <button
         onClick={onClick}
         aria-label={meta.label}
