@@ -1262,7 +1262,8 @@ export default function ArbreCompetences({
 
     const carte: React.CSSProperties = { background: FOND_CARTE, border: `1px solid ${BORDURE_CARTE}`, borderRadius: 12, padding: '16px 18px' };
     const titreCarte: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 15, letterSpacing: 0.3, margin: '0 0 4px', color: COULEURS.texte };
-    const titreSection: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 19, letterSpacing: 0.4, textTransform: 'uppercase', margin: '4px 0 8px', color: COULEURS.texte };
+    const titreSection: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 'clamp(22px, 5.6vw, 28px)', letterSpacing: 0.5, textTransform: 'uppercase', margin: '6px 0 10px', color: COULEURS.texte, lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: 10 };
+    const barreTitre = <span aria-hidden style={{ flexShrink: 0, width: 5, height: '1.05em', borderRadius: 3, background: 'linear-gradient(180deg, #FF00BE, #FF8A00)', transform: 'skewX(-14deg)' }} />;
     const labelNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]);
     const couleurNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[n.domaine as Domaine]);
 
@@ -1393,6 +1394,7 @@ export default function ArbreCompetences({
         {/* Séance du jour : l'action principale, en grand. */}
         {seanceDuJour.length > 0 && (
           <button
+            data-guide="seance"
             type="button" onClick={() => setSeanceOuverte(true)}
             style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 132, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
               padding: '18px 18px', borderRadius: 18, border: '1px solid #ff00aa', background: 'linear-gradient(120deg, rgba(255,0,190,0.38) 0%, rgba(229,28,186,0.16) 45%, rgba(12,32,64,0.9) 100%)',
@@ -1420,8 +1422,8 @@ export default function ArbreCompetences({
 
         {/* À faire maintenant : les messages du moment, trois au maximum à la fois. */}
         {bilanEntree && postIts.length > 0 && (
-          <div>
-            <p style={{ ...titreSection }}><span style={{ color: '#ff00aa' }}>/</span> À faire maintenant</p>
+          <div data-guide="afaire">
+            <h2 style={titreSection}>{barreTitre}<span>À faire <span style={GRADIENT_TEXTE}>maintenant</span></span></h2>
             <PostIts items={postIts} />
           </div>
         )}
@@ -1461,8 +1463,8 @@ export default function ArbreCompetences({
         )}
 
         {/* Étape en cours */}
-        <div style={carte}>
-          <p style={{ ...titreSection, margin: '0 0 6px' }}><span style={{ color: '#ff00aa' }}>/</span> {noeudsEtape.length > 0 ? 'Étape en cours' : 'Parcours terminé'}</p>
+        <div style={carte} data-guide="etape">
+          <h2 style={{ ...titreSection, margin: '0 0 8px' }}>{barreTitre}{noeudsEtape.length > 0 ? <span>Étape <span style={GRADIENT_TEXTE}>en cours</span></span> : <span>Parcours <span style={GRADIENT_TEXTE}>terminé</span></span>}</h2>
           {noeudsEtape.length > 0 ? (
             <>
               <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px' }}>{titreEtape} — {sousTitreEtape}</p>
