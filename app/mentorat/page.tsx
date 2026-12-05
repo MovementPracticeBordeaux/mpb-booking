@@ -32,7 +32,7 @@ const POURQUOI = [
 
 const QUOTIDIEN = [
   { titre: 'Choisis ta priorité du jour', texte: "La séance se compose toute seule à partir de tes objectifs en cours. Tu décides de ce qui compte aujourd'hui." },
-  { titre: "Fais l'essentiel", texte: "Une séance à durée fixe (60 minutes recommandées, réglable) : l'essentiel d'abord, le reste en bonus. 3 à 5 séances par semaine suffisent." },
+  { titre: "Fais l'essentiel", texte: "Chaque séance a ses exercices prioritaires : fais-les d'abord, le reste est en bonus. 3 à 5 séances par semaine suffisent." },
   { titre: 'Note ce que tu fais', texte: 'Séries, répétitions, temps : ton suivi montre tes progrès, et ta régularité est récompensée.' },
   { titre: 'Envoie ta vidéo', texte: "Quand tu atteins l'objectif d'un exercice, tu m'envoies une vidéo. Je te réponds : validé, ou ce qu'il faut retravailler." },
 ];

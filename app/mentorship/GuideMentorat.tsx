@@ -28,7 +28,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Règle ta durée (60 minutes conseillées).\n• Commence par « L'essentiel » : s'il est fait, ta séance est réussie, le reste est un bonus.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
       cible: 'progression',
@@ -55,7 +55,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       texte: (branchesOuvertes
         ? "1. Choisis ta priorité du jour et ouvre ta séance.\n2. Pense à réussir le QCM de chaque nouveau niveau.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo."
         : "1. Dans Messages, ouvre « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n2. Lance ta séance du jour et note ce que tu fais.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
-        + "\nPas besoin de tout faire d'un coup : reviens souvent et fais l'essentiel. Le bouton « ? Guide » relance ce guide à tout moment.",
+        + "\nPas besoin de tout faire d'un coup : reviens souvent. Le bouton « ? Guide » relance ce guide à tout moment.",
     },
   ];
 }

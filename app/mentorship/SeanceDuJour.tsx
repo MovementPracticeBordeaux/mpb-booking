@@ -5,8 +5,8 @@
 // exercice : consigne, objectif de réalisation, vidéo de référence, outils,
 // et le suivi chiffré pour noter ce qui a été fait. À la fin, un clic
 // consigne la séance dans le journal d'entraînement.
-// Méthode de Sylvain : durée fixe (60 min recommandées, réglable) ; l'essentiel (priorité n° 1)
-// d'abord : s'il est fait, la séance est réussie, le reste est du bonus.
+// Durée : 60 min proposées par défaut, simple suggestion. L'essentiel (priorité n° 1) :
+// s'il est fait, la séance est réussie.
 
 import { useEffect, useState } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check } from 'lucide-react';
@@ -59,9 +59,9 @@ export type ElementSeance = {
   essentiel?: boolean; // priorité n° 1 de la séance
 };
 
-// Durée de séance : 60 minutes recommandées, réglable par l'élève (son choix
-// est mémorisé sur l'appareil). Une fois choisie, c'est une limite : quand
-// elle est écoulée, la séance est finie.
+// Durée de séance : 60 minutes proposées par défaut, simple suggestion,
+// réglable par l'élève (son choix est mémorisé sur l'appareil). Quand elle
+// est écoulée, on le signale sans arrêter la séance.
 export const DUREE_RECOMMANDEE_MIN = 60;
 const DUREE_MIN_MIN = 20;
 const DUREE_MAX_REGLABLE_MIN = 180;
@@ -142,7 +142,7 @@ function MinuteurSeance() {
           <button type="button" onClick={demarrer} style={{ marginLeft: 'auto', background: GRADIENT, color: 'white', border: 'none', borderRadius: 999, padding: '9px 16px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Démarrer</button>
         </>
       ) : fini ? (
-        <span style={{ flexGrow: 1, fontSize: 13, color: couleur, fontWeight: 600 }}>{formaterDuree(DUREE_MAX_MIN)} : c'est fini pour aujourd'hui. Note ce que tu as fait, le reste attendra.</span>
+        <span style={{ flexGrow: 1, fontSize: 13, color: couleur, fontWeight: 600 }}>Durée prévue atteinte ({formaterDuree(DUREE_MAX_MIN)}). Continue si tu en as envie, et pense à noter ce que tu fais.</span>
       ) : (
         <>
           <span style={{ flexGrow: 1, fontSize: 13, color: COULEURS.texte }}>
@@ -238,14 +238,14 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
       <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: '6px 0', fontFamily: 'inherit' }}>← Accueil</button>
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 26, letterSpacing: 0.5, margin: '6px 0 2px', color: COULEURS.texte, textTransform: 'uppercase' }}>Séance du jour</h2>
       <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 12px' }}>
-        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''} · l'essentiel d'abord
+        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''}
       </p>
 
       <MinuteurSeance />
 
       {essentielFait && (
         <p style={{ border: '1px solid #00FF9166', background: 'rgba(0,255,145,0.07)', color: '#00FF91', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, margin: '0 0 12px' }}>
-          ✓ L'essentiel est fait : séance réussie. Le reste est du bonus.
+          ✓ L'essentiel est fait : séance réussie.
         </p>
       )}
 
