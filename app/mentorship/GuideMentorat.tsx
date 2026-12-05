@@ -45,8 +45,8 @@ function etapes(branchesOuvertes: boolean): Etape[] {
     },
     {
       cible: 'onglets',
-      titre: 'Les onglets, en haut',
-      texte: "Pour ne pas tout découvrir d'un coup, les onglets apparaissent au fil de ta progression, avec la mention « Nouveau ». Au départ : Tableau de bord (ta séance du jour et ton arbre, l'écran où tu es) et Théorie (les textes et les QCM de tes niveaux). Viendront ensuite : Validation (tes vidéos et les réponses de Sylvain), Journal (ton carnet de notes), Séances (comment se construit un entraînement) et Outils (rechercher un exercice, des minuteurs).",
+      titre: 'La barre en bas de l\'écran',
+      texte: "Quatre espaces : Accueil (ta séance du jour, ce qu'il y a à faire, ton étape en cours), Parcours (ton arbre, puis la validation de tes vidéos et les outils), Théorie (les textes et les QCM de tes niveaux) et Bilan (ta progression, puis ton journal et tes séances). Pour ne pas tout découvrir d'un coup, certains contenus apparaissent au fil de ta progression, avec la mention « Nouveau ». Un point rose sur Théorie veut dire qu'un QCM t'attend.",
     },
     {
       cible: 'xp',

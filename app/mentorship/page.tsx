@@ -329,6 +329,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         objectifIdParUrl={objectifIdParUrl}
         structureSeance={STRUCTURE_SEANCE}
         estAdmin={profil?.role === 'admin' && !vueEleve}
+        prenom={(profil?.nom as string | null)?.trim().split(/\s+/)[0] ?? null}
         palierAutorise={palierAutorise}
         serie={serie}
         badges={badges}

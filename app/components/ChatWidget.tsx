@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { trouverMeilleureReponse } from '@/lib/chat-faq';
 
@@ -30,6 +31,8 @@ function trouverReponse(question: string, aUneFormuleActive: boolean): Message {
 
 export default function ChatWidget({ aUneFormuleActive }: { aUneFormuleActive: boolean }) {
   const [ouvert, setOuvert] = useState(false);
+  // Au-dessus de la barre de navigation du Mentorat.
+  const surMentorat = usePathname()?.startsWith('/mentorship') ?? false;
   const [messages, setMessages] = useState<Message[]>([messageAccueil(aUneFormuleActive)]);
   const [saisie, setSaisie] = useState('');
 
@@ -42,7 +45,7 @@ export default function ChatWidget({ aUneFormuleActive }: { aUneFormuleActive: b
   };
 
   return (
-    <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 50 }}>
+    <div style={{ position: 'fixed', bottom: surMentorat ? 'calc(96px + env(safe-area-inset-bottom))' : 20, right: 20, zIndex: 50 }}>
       {ouvert && (
         <div
           style={{

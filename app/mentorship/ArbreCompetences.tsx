@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles } from 'lucide-react';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -479,7 +479,7 @@ function CourbeXP({ points }: { points: { jour: string; xp: number }[] }) {
 
 // --- Petit menu d'onglets — pour du contenu qui n'est PAS déjà sur le
 // dashboard (le dashboard lui-même reste tout sur un seul écran) ----------
-type Onglet = 'arbre' | 'theorie' | 'seances' | 'journal' | 'outils' | 'validation' | 'progression';
+type Onglet = 'arbre' | 'parcours' | 'theorie' | 'seances' | 'journal' | 'outils' | 'validation' | 'progression';
 const ONGLETS: { id: Onglet; label: string; icone: (c: string) => React.ReactNode }[] = [
   { id: 'arbre', label: 'Tableau de bord', icone: (c) => <path d="M12 2l3 6h-2l3 6h-2l3 6H7l3-6H8l3-6H9l3-6z" stroke={c} strokeWidth={1.6} fill="none" strokeLinejoin="round" /> },
   { id: 'theorie', label: 'Théorie', icone: (c) => <><path d="M4 5a2 2 0 012-2h9v18H6a2 2 0 01-2-2V5z" stroke={c} strokeWidth={2} fill="none" /><path d="M9 8h6M9 12h6" stroke={c} strokeWidth={1.6} strokeLinecap="round" /></> },
@@ -513,17 +513,14 @@ function BandeauXP({ xpTotal, niveau, actif, serie, onOuvrir }: { xpTotal: numbe
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
             <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, color: COULEURS.texte, whiteSpace: 'nowrap' }}>{xpTotal.toLocaleString('fr-FR')} XP</span>
-            <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 13, color: '#ff00aa', whiteSpace: 'nowrap' }}>Niveau {niveau.niveau}</span>
-            <span style={{ fontSize: 11, color: COULEURS.texteFaible, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{niveau.titre}</span>
+            {/* Pas de « Niveau N » ici : le mot est réservé aux niveaux de l'arbre. */}
+            <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 13, color: '#ff00aa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{niveau.titre}</span>
           </span>
           <span style={{ display: 'block', height: 4, borderRadius: 2, background: COULEURS.surfaceForte, overflow: 'hidden', marginTop: 5 }}>
             <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: 'linear-gradient(90deg,#FF3B30,#8B5CF6)', borderRadius: 2 }} />
           </span>
           <span style={{ display: 'block', fontSize: 10.5, color: COULEURS.texteFaible, marginTop: 3 }}>
-            {(niveau.xpProchainPalier - niveau.xpDansPalier).toLocaleString('fr-FR')} XP avant le niveau {niveau.niveau + 1}
-            {serie.semaines > 0 && (
-              <span style={{ color: serie.activeCetteSemaine ? '#FF8A00' : COULEURS.texteFaible }}> · série {serie.semaines} sem.</span>
-            )}
+            {(niveau.xpProchainPalier - niveau.xpDansPalier).toLocaleString('fr-FR')} XP avant le prochain rang
           </span>
         </span>
       </button>
@@ -578,6 +575,85 @@ function MenuOnglets({ actif, onChange, aSignaler, visibles, nouveaux, admin }: 
   );
 }
 
+// --- Navigation en sections (barre du bas) --------------------------------
+// Quatre sections, comme dans l'ébauche de Sylvain (05/12/2026). Les onglets
+// d'origine y sont rangés et restent dévoilés petit à petit :
+//  - Accueil : tableau de bord ;
+//  - Parcours : l'arbre, la validation des vidéos, les outils ;
+//  - Théorie : chapitres, QCM, bibliographie (clignote tant qu'un QCM attend) ;
+//  - Bilan : progression (XP, badges), journal, historique des séances.
+type Section = 'accueil' | 'parcours' | 'theorie' | 'bilan';
+const SECTIONS: { id: Section; label: string; onglets: Onglet[]; icone: React.ReactNode }[] = [
+  { id: 'accueil', label: 'Accueil', onglets: ['arbre'], icone: <Home size={20} /> },
+  { id: 'parcours', label: 'Parcours', onglets: ['parcours', 'validation', 'outils'], icone: <Route size={20} /> },
+  { id: 'theorie', label: 'Théorie', onglets: ['theorie'], icone: <BookOpen size={20} /> },
+  { id: 'bilan', label: 'Bilan', onglets: ['progression', 'journal', 'seances'], icone: <BarChart3 size={20} /> },
+];
+const LIBELLES_SOUS_ONGLETS: Partial<Record<Onglet, string>> = {
+  parcours: 'Arbre', validation: 'Validation', outils: 'Outils', progression: 'Ma progression', journal: 'Journal', seances: 'Séances',
+};
+const sectionDe = (o: Onglet): Section => SECTIONS.find((x) => x.onglets.includes(o))?.id ?? 'accueil';
+
+function BarreNavigation({ onglet, onSection, signalerTheorie, nouveaux }: {
+  onglet: Onglet; onSection: (s: Section) => void; signalerTheorie: boolean; nouveaux: Set<Onglet>;
+}) {
+  const active = sectionDe(onglet);
+  return (
+    <nav data-guide="onglets" aria-label="Navigation du Mentorat"
+      style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 30, background: 'rgba(8,10,18,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${BLEU_INTERFACE}`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <style>{`@keyframes mpbSignalNav { 0%, 100% { color: #ff00aa; } 50% { color: #ffffff; } }
+        .mpb-signal-nav { animation: mpbSignalNav 1.6s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .mpb-signal-nav { animation: none; color: #ff00aa !important; } }`}</style>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, maxWidth: 640, margin: '0 auto', padding: '6px 8px' }}>
+        {SECTIONS.map((sec) => {
+          const est = sec.id === active;
+          const signale = sec.id === 'theorie' && signalerTheorie && !est;
+          const nouveau = !est && sec.onglets.some((o) => nouveaux.has(o));
+          return (
+            <button key={sec.id} type="button" onClick={() => onSection(sec.id)} aria-current={est ? 'page' : undefined}
+              className={signale ? 'mpb-signal-nav' : undefined}
+              aria-label={signale ? `${sec.label} : QCM à faire` : sec.label}
+              style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '8px 4px', minHeight: 56, borderRadius: 14, border: 'none', cursor: 'pointer', fontFamily: POLICE_DISPLAY, fontSize: 13, letterSpacing: 0.3,
+                background: est ? 'linear-gradient(160deg, rgba(255,0,190,0.28), rgba(255,0,190,0.08))' : 'transparent',
+                color: est || signale ? '#ff00aa' : COULEURS.texteAtt }}>
+              {sec.icone}
+              {sec.label}
+              {(signale || nouveau) && <span aria-hidden style={{ position: 'absolute', top: 6, right: '28%', width: 8, height: 8, borderRadius: 999, background: signale ? '#ff00aa' : '#029FD6', boxShadow: `0 0 8px ${signale ? '#ff00aa' : '#029FD6'}` }} />}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+// Sous-menu d'une section qui regroupe plusieurs onglets (Parcours, Bilan).
+function SousNavigation({ onglet, visibles, nouveaux, admin, onChange }: {
+  onglet: Onglet; visibles: Set<Onglet>; nouveaux: Set<Onglet>; admin: boolean; onChange: (o: Onglet) => void;
+}) {
+  const section = SECTIONS.find((x) => x.id === sectionDe(onglet))!;
+  const liste = section.onglets.filter((o) => o === 'parcours' || o === 'progression' || admin || visibles.has(o));
+  if (section.onglets.length < 2 || liste.length < 2) return null;
+  return (
+    <div role="tablist" style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '0 0 18px', paddingBottom: 2 }}>
+      {liste.map((o) => {
+        const est = o === onglet;
+        const masque = o !== 'parcours' && o !== 'progression' && !visibles.has(o);
+        const nouveau = !est && nouveaux.has(o);
+        return (
+          <button key={o} type="button" role="tab" aria-selected={est} onClick={() => onChange(o)}
+            title={masque ? `Masqué pour l'élève, apparaît ${DEVOILEMENT.find((d) => d.onglet === o)?.quand ?? ''}` : undefined}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', fontSize: 13, fontWeight: est ? 700 : 500, padding: '8px 14px', minHeight: 36, borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', opacity: masque ? 0.45 : 1,
+              border: `1px solid ${est ? '#ff00aa' : BLEU_INTERFACE}`, background: est ? 'rgba(255,0,170,0.14)' : BLEU_NUIT, color: est ? COULEURS.texte : COULEURS.texteAtt }}>
+            {LIBELLES_SOUS_ONGLETS[o]}
+            {nouveau && <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: 0.5, padding: '1px 6px', borderRadius: 999, background: '#029FD6', color: 'white' }}>NOUVEAU</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function ArbreCompetences({
   tronc,
   branches,
@@ -591,6 +667,7 @@ export default function ArbreCompetences({
   objectifIdParUrl,
   structureSeance,
   estAdmin,
+  prenom,
   palierAutorise,
   serie,
   badges,
@@ -622,6 +699,7 @@ export default function ArbreCompetences({
   prioritesRecentes: { jour: string; priorite: string }[];
   armureAcceleree: boolean;
   bilanEntree: BilanEntree | null;
+  prenom?: string | null;
 }) {
   const [selection, setSelection] = useState<string | null>(null);
   // Vue isolée d'une branche (chemin vertical) — null = vue globale (dashboard).
@@ -680,6 +758,24 @@ export default function ArbreCompetences({
   const refNoeudCourant = useRef<HTMLDivElement | null>(null);
   const [reponsesQCM, setReponsesQCM] = useState<Record<string, number>>({});
   const [onglet, setOnglet] = useState<Onglet>('arbre');
+  // Accueil : « Pour le plaisir » (coups de cœur), séance déjà commencée.
+  const [plaisirOuvert, setPlaisirOuvert] = useState(false);
+  const [seanceCommencee, setSeanceCommencee] = useState(false);
+  useEffect(() => {
+    try {
+      const debut = Number(localStorage.getItem('mentorat-seance-debut'));
+      setSeanceCommencee(Number.isFinite(debut) && debut > 0 && Date.now() - debut < 6 * 3600 * 1000);
+    } catch { /* stockage indisponible */ }
+  }, []);
+  // XP gagnés depuis lundi (la courbe est cumulée jour par jour).
+  const xpSemaine = (() => {
+    const lundi = new Date(); lundi.setHours(0, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+    const lundiISO = lundi.toLocaleDateString('fr-CA');
+    const avant = [...courbeXP].filter((p) => p.jour < lundiISO).pop()?.xp ?? 0;
+    const fin = courbeXP[courbeXP.length - 1]?.xp ?? 0;
+    return Math.max(0, fin - avant);
+  })();
+  const phraseAccueil = "Prêt à t'entraîner aujourd'hui ?";
   // Parcours de progression (admin) : une seule échelle linéaire, dans
   // l'ordre réel où un élève avance (le tronc puis les 5 branches ensemble,
   // palier par palier) -- remplace les anciens boutons épars, difficiles à
@@ -935,7 +1031,7 @@ export default function ArbreCompetences({
   }
   const ongletsNouveaux = new Set<Onglet>(ongletsVus ? [...ongletsDevoiles].filter((o) => !ongletsVus.has(o) && o !== 'progression') : []);
   useEffect(() => {
-    if (!estAdmin && !ongletsDevoiles.has(onglet)) setOnglet('arbre');
+    if (!estAdmin && onglet !== 'parcours' && !ongletsDevoiles.has(onglet)) setOnglet('arbre');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onglet, estAdmin, ongletsDevoiles.size]);
 
@@ -1166,6 +1262,7 @@ export default function ArbreCompetences({
 
     const carte: React.CSSProperties = { background: FOND_CARTE, border: `1px solid ${BORDURE_CARTE}`, borderRadius: 12, padding: '16px 18px' };
     const titreCarte: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 15, letterSpacing: 0.3, margin: '0 0 4px', color: COULEURS.texte };
+    const titreSection: React.CSSProperties = { fontFamily: POLICE_DISPLAY, fontSize: 19, letterSpacing: 0.4, textTransform: 'uppercase', margin: '4px 0 8px', color: COULEURS.texte };
     const labelNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]);
     const couleurNoeud = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[n.domaine as Domaine]);
 
@@ -1176,12 +1273,21 @@ export default function ArbreCompetences({
     const lien: React.CSSProperties = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, textDecoration: 'underline', textUnderlineOffset: 2 };
     const apercu = !plusLoinDevoile ? ' (aperçu)' : '';
     const postIts: PostItType[] = [];
+    if (qcmsEnAttente.length > 0) {
+      const n = qcmsEnAttente[0];
+      postIts.push({ id: `qcm-${n.id}-${jourCle}`, titre: 'QCM à réussir', icone: <BookOpen size={20} />, couleur: '#ff00aa', importance: 120,
+        resume: `${labelNoeud(n)} niveau ${n.niveau} : il débloque l'envoi de tes vidéos.`,
+        contenu: <>
+          <p style={texte}>Lis la théorie de {labelNoeud(n)} niveau {n.niveau}, puis réponds au QCM : il faut 80 % de bonnes réponses, et tu peux retenter autant de fois que tu veux. Le réussir débloque l'envoi de tes vidéos de validation.</p>
+          <button type="button" onClick={() => entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie')} style={{ ...lien, fontSize: 14, color: '#ff00aa' }}>Lire la théorie et passer le QCM →</button>
+        </> });
+    }
     if (afficherMotsCoach && motsCoach.length > 0) {
-      postIts.push({ id: `coach-${jourCle}-${motsCoach.map((m) => m.id).join('+')}`, titre: 'Le mot du coach', icone: <MessageCircle size={20} />, couleur: '#00FF91', importance: 100,
+      postIts.push({ id: `coach-${jourCle}-${motsCoach.map((m) => m.id).join('+')}`, titre: 'Le mot du coach', icone: <MessageCircle size={20} />, couleur: '#00FF91', resume: motsCoach[0]?.texte, importance: 100,
         contenu: <>{motsCoach.map((m) => <p key={m.id} style={texte}>{m.texte}</p>)}</> });
     }
     if (!troncComplet && !armureAcceleree) {
-      postIts.push({ id: 'mode-accelere', titre: 'Déjà une bonne base ?', icone: <Zap size={20} />, couleur: '#029FD6', importance: profilSolide(bilanEntree) ? 90 : 15,
+      postIts.push({ id: 'mode-accelere', titre: 'Déjà une bonne base ?', icone: <Zap size={20} />, couleur: '#029FD6', resume: profilSolide(bilanEntree) ? "D'après ton bilan, ce mode est fait pour toi." : "Ouvre les trois niveaux de l'Armure d'un coup.", importance: profilSolide(bilanEntree) ? 90 : 15,
         contenu: <>
           {profilSolide(bilanEntree) && <p style={{ ...texte, color: '#029FD6', fontWeight: 600 }}>D'après ton bilan, ce mode est fait pour toi.</p>}
           <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>
@@ -1193,16 +1299,16 @@ export default function ArbreCompetences({
           </form>
         </> });
     }
-    postIts.push({ id: `phrase-${jourCle}`, titre: 'La phrase du jour', icone: <Quote size={20} />, couleur: '#C9A7FF', importance: 50,
+    postIts.push({ id: `phrase-${jourCle}`, titre: 'La phrase du jour', icone: <Quote size={20} />, couleur: '#C9A7FF', resume: `« ${phraseDuJour(0)} »`, importance: 50,
       contenu: <p style={{ ...texte, fontStyle: 'italic', fontSize: 16 }}>« {phraseDuJour(0)} »</p> });
     if (plusLoinDevoile || estAdmin) {
       if (revision.question || revision.faiteAujourdhui) {
-        postIts.push({ id: `revision-${jourCle}`, titre: `Révision${apercu}`, icone: <Brain size={20} />, couleur: '#FFC24B', importance: 60, termine: revision.faiteAujourdhui,
+        postIts.push({ id: `revision-${jourCle}`, titre: `Révision${apercu}`, icone: <Brain size={20} />, couleur: '#FFC24B', resume: revision.faiteAujourdhui ? 'Faite aujourd\'hui, bravo.' : 'Une question pour réviser la théorie.', importance: 60, termine: revision.faiteAujourdhui,
           contenu: <RevisionDuJour question={revision.question} faiteAujourdhui={revision.faiteAujourdhui} carte={{}}
             onRelire={() => { const n = tousNoeuds.find((x) => x.qcm.some((q) => q.id === revision.question?.id)); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} /> });
       }
       if (idee) {
-        postIts.push({ id: `idee-${jourCle}`, titre: `À retenir${apercu}`, icone: <Lightbulb size={20} />, couleur: couleurNoeud(idee.noeud), importance: 40,
+        postIts.push({ id: `idee-${jourCle}`, titre: `À retenir${apercu}`, icone: <Lightbulb size={20} />, couleur: couleurNoeud(idee.noeud), resume: idee.fragment.aRetenir, importance: 40,
           contenu: <>
             <p style={{ fontSize: 11, color: couleurNoeud(idee.noeud), letterSpacing: 0.8, fontWeight: 600, margin: '0 0 4px' }}>{labelNoeud(idee.noeud).toUpperCase()} · NIVEAU {idee.noeud.niveau} · {idee.fragment.titre}</p>
             <p style={{ ...texte, fontStyle: 'italic', fontSize: 15 }}>« {idee.fragment.aRetenir} »</p>
@@ -1210,7 +1316,7 @@ export default function ArbreCompetences({
           </> });
       }
       if (quete) {
-        postIts.push({ id: `quete-${quete.noeud.id}-${quete.ex.id}`, titre: `Quête secondaire${apercu}`, icone: <Flame size={20} />, couleur: COULEUR_FLAMME.normal, importance: 30,
+        postIts.push({ id: `quete-${quete.noeud.id}-${quete.ex.id}`, titre: `Quête secondaire${apercu}`, icone: <Flame size={20} />, couleur: COULEUR_FLAMME.normal, resume: quete.ex.nom, importance: 30,
           contenu: <>
             <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>Facultative : chaque quête secondaire validée fait grandir la flamme de son niveau.</p>
             <button type="button" onClick={() => entrerBranche(quete.noeud.domaine as Domaine | 'tronc', quete.noeud.id, 'pratique')} style={{ ...lien, fontSize: 14, color: COULEURS.texte }}>
@@ -1222,7 +1328,7 @@ export default function ArbreCompetences({
     // Réponses de Sylvain aux blocages signalés (30 derniers jours).
     const reponsesBlocage = blocages.filter((b) => b.reponse && b.repondu_le && Date.now() - new Date(b.repondu_le).getTime() < 30 * 86400000);
     if (reponsesBlocage.length > 0) {
-      postIts.push({ id: `blocage-${reponsesBlocage.map((b) => b.id.slice(0, 8)).join('+')}`, titre: 'Réponse de Sylvain', icone: <LifeBuoy size={20} />, couleur: '#029FD6', importance: 95,
+      postIts.push({ id: `blocage-${reponsesBlocage.map((b) => b.id.slice(0, 8)).join('+')}`, titre: 'Réponse de Sylvain', icone: <LifeBuoy size={20} />, couleur: '#029FD6', resume: reponsesBlocage[0]?.reponse ?? '', importance: 95,
         contenu: <>
           {reponsesBlocage.slice(0, 3).map((b) => {
             const [nId, eId] = b.module_id.split('::');
@@ -1238,31 +1344,25 @@ export default function ArbreCompetences({
           })}
         </> });
     }
-    if (coupsDeCoeur.length > 0) {
-      postIts.push({ id: `coeurs-${coupsDeCoeur.length}`, titre: 'Pour le plaisir', icone: <Heart size={20} />, couleur: '#FF2D78', importance: 10,
-        contenu: <>
-          <p style={{ ...texte, color: COULEURS.texteAtt, fontSize: 13 }}>Tes coups de cœur. À pratiquer quand tu veux, sans objectif : tu as le droit d'être moyen dans ce que tu aimes.</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {coupsDeCoeur.map(({ noeud, ex }) => (
-              <button key={moduleIdExercice(noeud, ex)} type="button" onClick={() => entrerBranche(noeud.domaine as Domaine | 'tronc', noeud.id, 'pratique')}
-                style={{ fontSize: 13, padding: '7px 12px', borderRadius: 999, border: `1px solid ${couleurNoeud(noeud)}66`, background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>{ex.nom}</button>
-            ))}
-          </div>
-        </> });
-    }
 
     return (
       partie === 'present' ? (
       <div data-guide="present" style={{ marginTop: 8, marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 860, marginInline: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+        {/* En-tête : bonjour, XP, accès au bilan d'entrée et au guide. */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(26px, 7vw, 36px)', letterSpacing: 0.4, margin: 0, color: COULEURS.texte, lineHeight: 1.05 }}>
+              <span style={{ color: '#ff00aa' }}>/</span> Bonjour{prenom ? ` ${prenom}` : ''}
+            </h1>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: COULEURS.texteAtt }}>{phraseAccueil}</p>
+          </div>
+          <div data-guide="xp" style={{ display: 'flex' }}><BandeauXP xpTotal={xpTotal} niveau={niveau} serie={serie} actif={false} onOuvrir={() => { setVueBranche(null); marquerVu('progression'); setOnglet('progression'); }} /></div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: -4 }}>
           {bilanEntree && <button type="button" onClick={() => setBilanOuvert((v) => !v)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>Mon bilan</button>}
           <button type="button" onClick={() => setGuideOuvert(true)} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 999, border: '1px solid #029FD6', background: 'transparent', color: '#029FD6', cursor: 'pointer', fontFamily: 'inherit' }}>? Guide</button>
         </div>
         {(!bilanEntree || bilanOuvert) && <BilanEntreeForm initial={bilanEntree} onAnnuler={bilanEntree ? () => setBilanOuvert(false) : undefined} />}
-        {bilanEntree && <PostIts items={postIts} />}
-        {!troncComplet && (
-          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: 0, textAlign: 'center' }}>Tant que l'Armure Organique n'est pas validée, ta séance suit ses exercices. Le choix d'une priorité du jour s'ouvrira avec les branches.</p>
-        )}
         {/* Question du jour : « on continue ça, ou plutôt ça ? » */}
         {cyclePlan && !cyclePlan.choisie && (
           <div style={{ ...carte, borderColor: '#029FD688' }}>
@@ -1290,26 +1390,79 @@ export default function ArbreCompetences({
           </div>
         )}
 
-        {/* Séance du jour */}
+        {/* Séance du jour : l'action principale, en grand. */}
         {seanceDuJour.length > 0 && (
           <button
             type="button" onClick={() => setSeanceOuverte(true)}
-            style={{ ...carte, display: 'flex', alignItems: 'center', gap: 14, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', borderColor: '#ff00aa88', background: 'rgba(255,0,170,0.07)' }}
+            style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 132, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
+              padding: '18px 18px', borderRadius: 18, border: '1px solid #ff00aa', background: 'linear-gradient(120deg, rgba(255,0,190,0.38) 0%, rgba(229,28,186,0.16) 45%, rgba(12,32,64,0.9) 100%)',
+              boxShadow: '0 0 28px rgba(255,0,190,0.18)' }}
           >
-            <Play size={22} color="#ff00aa" style={{ flexShrink: 0 }} />
-            <span style={{ flexGrow: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontFamily: POLICE_DISPLAY, fontSize: 18, color: COULEURS.texte }}>Ma séance du jour</span>
-              <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible, marginTop: 2 }}>
-                {formaterDureeCourte(dureeSeance)} · l'essentiel : {[...new Set(seanceDuJour.filter((e) => e.essentiel).map((e) => e.libelleNiveau.split(' · ')[0]))].join(' + ')}, le reste en bonus
-              </span>
+            {/* Silhouettes du logo en filigrane (l'évolution du mouvement). */}
+            <img src="/logo.png" alt="" aria-hidden style={{ position: 'absolute', right: -18, bottom: -10, height: '110%', opacity: 0.22, pointerEvents: 'none' }} />
+            <span style={{ position: 'relative', flexShrink: 0, width: 52, height: 52, borderRadius: '50%', border: '2px solid #ff00aa', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.25)' }}>
+              <Play size={24} color="#ff00aa" fill="#ff00aa" />
             </span>
-            <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />
+            <span style={{ position: 'relative', flexGrow: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontFamily: POLICE_DISPLAY, fontSize: 'clamp(22px, 6vw, 30px)', lineHeight: 1.05, color: 'white', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                {seanceCommencee ? 'Reprendre ma séance' : 'Ma séance du jour'}
+              </span>
+              <span style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
+                {[...new Set(seanceDuJour.filter((e) => e.essentiel).map((e) => e.libelleNiveau.split(' · ')[0]))].join(' + ')} · {formaterDureeCourte(dureeSeance)}
+              </span>
+              <span style={{ display: 'block', fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>L'essentiel d'abord, le reste en bonus</span>
+            </span>
           </button>
+        )}
+        {!troncComplet && (
+          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '-4px 0 0', textAlign: 'center' }}>Tant que l'Armure Organique n'est pas validée, ta séance suit ses exercices. Le choix d'une priorité du jour s'ouvrira avec les branches.</p>
+        )}
+
+        {/* À faire maintenant : les messages du moment, trois au maximum à la fois. */}
+        {bilanEntree && postIts.length > 0 && (
+          <div>
+            <p style={{ ...titreSection }}><span style={{ color: '#ff00aa' }}>/</span> À faire maintenant</p>
+            <PostIts items={postIts} />
+          </div>
+        )}
+
+        {/* Compteurs : la semaine, l'XP de la semaine, les coups de cœur. */}
+        <div className="mpb-afaire" style={{ display: 'flex', gap: 10, overflowX: 'auto', scrollSnapType: 'x mandatory', paddingBottom: 2 }}>
+          {[
+            { cle: 'semaine', icone: <CalendarCheck size={20} />, couleur: '#C9A7FF', titre: 'Semaine', valeur: `${donneesCoach.seancesSemaine}`, unite: 'séance' + (donneesCoach.seancesSemaine > 1 ? 's' : ''), detail: '3 à 5 conseillées', action: undefined as undefined | (() => void) },
+            { cle: 'xp', icone: <Sparkles size={20} />, couleur: '#029FD6', titre: 'XP de la semaine', valeur: `+${xpSemaine}`, unite: 'XP', detail: 'Voir ma progression', action: () => { marquerVu('progression'); setOnglet('progression'); } },
+            { cle: 'plaisir', icone: <Heart size={20} />, couleur: '#FF2D78', titre: 'Pour le plaisir', valeur: `${coupsDeCoeur.length}`, unite: 'coup' + (coupsDeCoeur.length > 1 ? 's' : '') + ' de cœur', detail: coupsDeCoeur.length > 0 ? 'Voir mes exercices aimés' : 'Le ♥ sur un exercice', action: () => setPlaisirOuvert(true) },
+          ].map((c) => (
+            <button key={c.cle} type="button" onClick={c.action} disabled={!c.action}
+              style={{ flex: '1 0 140px', scrollSnapAlign: 'start', textAlign: 'left', padding: '12px 14px', borderRadius: 14, border: `1px solid ${c.couleur}55`, background: `linear-gradient(160deg, ${c.couleur}1a, rgba(12,32,64,0.55))`, cursor: c.action ? 'pointer' : 'default', fontFamily: 'inherit', color: COULEURS.texte }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: c.couleur, fontSize: 12.5, fontWeight: 600 }}>{c.icone}{c.titre}</span>
+              <span style={{ display: 'block', marginTop: 6, fontFamily: POLICE_DISPLAY, fontSize: 26, lineHeight: 1 }}>{c.valeur} <span style={{ fontFamily: 'inherit', fontSize: 13, color: COULEURS.texteAtt }}>{c.unite}</span></span>
+              <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, color: COULEURS.texteFaible }}>{c.detail}</span>
+            </button>
+          ))}
+        </div>
+        {plaisirOuvert && (
+          <FeuilleModale onFermer={() => setPlaisirOuvert(false)}>
+            <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, margin: '0 0 6px', color: '#FF2D78' }}>Pour le plaisir</p>
+            <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 14px', lineHeight: 1.5 }}>Tes coups de cœur. À pratiquer quand tu veux, sans objectif : tu as le droit d'être moyen dans ce que tu aimes.</p>
+            {coupsDeCoeur.length === 0 ? (
+              <p style={{ fontSize: 13, color: COULEURS.texteFaible, margin: 0 }}>Pas encore de coup de cœur : touche le ♥ d'un exercice que tu aimes pour le retrouver ici.</p>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {coupsDeCoeur.map(({ noeud, ex }) => (
+                  <button key={moduleIdExercice(noeud, ex)} type="button" onClick={() => { setPlaisirOuvert(false); entrerBranche(noeud.domaine as Domaine | 'tronc', noeud.id, 'pratique'); }}
+                    style={{ fontSize: 13, padding: '8px 13px', borderRadius: 999, border: `1px solid ${couleurNoeud(noeud)}66`, background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    ♥ {ex.nom}
+                  </button>
+                ))}
+              </div>
+            )}
+          </FeuilleModale>
         )}
 
         {/* Étape en cours */}
         <div style={carte}>
-          <p style={titreCarte}>{noeudsEtape.length > 0 ? 'Ton étape en cours' : 'Parcours terminé'}</p>
+          <p style={{ ...titreSection, margin: '0 0 6px' }}><span style={{ color: '#ff00aa' }}>/</span> {noeudsEtape.length > 0 ? 'Étape en cours' : 'Parcours terminé'}</p>
           {noeudsEtape.length > 0 ? (
             <>
               <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 10px' }}>{titreEtape} — {sousTitreEtape}</p>
@@ -1458,7 +1611,7 @@ export default function ArbreCompetences({
   const ORDRE_VISUEL: Domaine[] = ['connexion', 'flexibilite', 'force', 'figures', 'locomotion'];
 
   return (
-    <div style={{ fontFamily: POLICE_CORPS }}>
+    <div style={{ fontFamily: POLICE_CORPS, paddingBottom: 96 }}>
       <style dangerouslySetInnerHTML={{ __html: `
         /* Petits écrans : les accroches des branches sous les icônes prennent trop de place. */
         @media (max-width: 480px) { .mpb-accroche { display: none; } }
@@ -1487,11 +1640,9 @@ export default function ArbreCompetences({
         }
       ` }} />
 
-      {/* Onglets et badge XP sur la même ligne ; le badge ouvre la vue Progression (plus d'onglet dédié). */}
-      <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', columnGap: 12, rowGap: 6, marginBottom: 24, borderBottom: `1px solid ${COULEURS.bordure}` }}>
-        <div data-guide="onglets" style={{ display: 'flex', flex: '1 1 auto', minWidth: 0 }}><MenuOnglets actif={onglet} onChange={(o) => { marquerVu(o); setOnglet(o); }} aSignaler={qcmsEnAttente.length > 0 ? 'theorie' : null} visibles={ongletsDevoiles} nouveaux={ongletsNouveaux} admin={!!estAdmin} /></div>
-        <div data-guide="xp" style={{ marginLeft: 'auto', display: 'flex' }}><BandeauXP xpTotal={xpTotal} niveau={niveau} serie={serie} actif={onglet === 'progression'} onOuvrir={() => { setVueBranche(null); setOnglet('progression'); }} /></div>
-      </div>
+      {/* Sous-menu de la section (Parcours, Bilan), dévoilé petit à petit. */}
+      <SousNavigation onglet={onglet} visibles={ongletsDevoiles as Set<Onglet>} nouveaux={ongletsNouveaux} admin={!!estAdmin}
+        onChange={(o) => { marquerVu(o); setVueBranche(null); setSeanceOuverte(false); if (o === 'parcours') { setArbreDeplie(true); } setOnglet(o); }} />
       <GuideMentorat ouvert={guideOuvert} onFermer={() => setGuideOuvert(false)} branchesOuvertes={troncComplet}
         avantEtape={(cible) => { setVueBranche(null); setSeanceOuverte(false); setOnglet('arbre'); if (cible === 'arbre') { setArbreDeplie(true); setSuiteVisible(true); } }} />
 
@@ -1551,7 +1702,7 @@ export default function ArbreCompetences({
         </div>
       )}
 
-      {onglet === 'arbre' && vueBranche && (
+      {(onglet === 'arbre' || onglet === 'parcours') && vueBranche && (
         <div>
           {/* Fil d'Ariane — toujours visible, jamais l'arbre entier derrière */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 18, fontSize: 12 }}>
@@ -1930,9 +2081,9 @@ export default function ArbreCompetences({
         </>
       )}
 
-      {onglet === 'arbre' && !vueBranche && !seanceOuverte && (
+      {(onglet === 'arbre' || onglet === 'parcours') && !vueBranche && !seanceOuverte && (
         <>
-          {renderAccueil('present')}
+          {onglet === 'arbre' && renderAccueil('present')}
 
           <div style={{ textAlign: 'center', maxWidth: 560, marginInline: 'auto', marginBottom: 18 }}>
             <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(22px, 5vw, 30px)', letterSpacing: 0.5, margin: 0, color: COULEURS.texte }}>
@@ -2376,6 +2527,14 @@ export default function ArbreCompetences({
           objectifIdParUrl={objectifIdParUrl}
         />
       )}
+      <BarreNavigation onglet={onglet} signalerTheorie={qcmsEnAttente.length > 0} nouveaux={ongletsNouveaux}
+        onSection={(sec) => {
+          const cible: Onglet = sec === 'accueil' ? 'arbre' : sec === 'parcours' ? 'parcours' : sec === 'theorie' ? 'theorie' : 'progression';
+          marquerVu(cible); setVueBranche(null); setSeanceOuverte(false); setNoeudPanneauId(null);
+          if (cible === 'parcours') setArbreDeplie(true);
+          setOnglet(cible);
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* idem */ }
+        }} />
     </div>
   );
 }
