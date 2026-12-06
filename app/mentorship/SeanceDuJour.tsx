@@ -8,8 +8,10 @@
 // Durée : 60 min proposées par défaut, simple suggestion. L'essentiel (priorité n° 1) :
 // s'il est fait, la séance est réussie.
 
-import { useEffect, useState } from 'react';
-import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
+import { useSeancePerso, useModeSeance } from './ajouts-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES } from '@/lib/mentorship-seance';
 import { familleFormat } from '@/lib/mentorship-formats';
 import { phraseDuJour } from '@/lib/mentorship-phrases';
 import { XP_PAR_SEANCE, SEANCES_RECOMPENSEES_PAR_SEMAINE } from '@/lib/mentorship-engagement';
@@ -57,7 +59,11 @@ export type ElementSeance = {
   recuperation?: boolean; // outil de récupération : pas de suivi chiffré
   bloc: string; // « L'essentiel · Force », « Bonus · Figures »…
   essentiel?: boolean; // priorité n° 1 de la séance
+  statut?: 'acquis' | 'en_attente' | 'refuse' | null; // validation dans l'arbre
+  ajoute?: boolean; // ajouté par l'élève (« + »)
 };
+
+export type ProgressionEtape = { titre: string; faits: number; total: number; couleur: string };
 
 // Durée de séance : 60 minutes proposées par défaut, simple suggestion,
 // réglable par l'élève (son choix est mémorisé sur l'appareil). Quand elle
@@ -170,15 +176,31 @@ function debutSemaine(): Date {
   return d;
 }
 
-export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrirVideo, onFermer, onTheorie }: {
+export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerCycle, onOuvrirVideo, onFermer, onTheorie, catalogue = [], coeurs = [], progressionEtape, renderLibre, renderEnvoi }: {
   elements: ElementSeance[];
   cycle: InfosCycle | null;
   onChangerCycle: (c: { axe?: any }) => void;
   onOuvrirVideo: (url: string, titre: string) => void;
   onFermer: () => void;
   onTheorie?: (moduleId: string) => void;
+  catalogue?: ElementSeance[]; // exercices des niveaux ouverts, pour « + »
+  coeurs?: ElementSeance[]; // coups de cœur (mode Libre)
+  progressionEtape?: ProgressionEtape | null;
+  renderLibre?: (e: ElementSeance) => ReactNode; // exercice présenté comme dans l'arbre
+  renderEnvoi?: (e: ElementSeance) => ReactNode; // envoi de la vidéo de validation
 }) {
   const { parModule } = usePerfs();
+  const { techniqueOk, zones } = useFormats();
+  const perso = useSeancePerso();
+  const [mode, setMode] = useModeSeance();
+  const [dureeChoisie] = useDureeSeance();
+  // Séance = le plan du jour, moins les retraits, plus les ajouts.
+  const ajoutes = perso.ajouts
+    .map((id) => catalogue.find((c) => c.moduleId === id))
+    .filter((c): c is ElementSeance => !!c && !elementsPlan.some((p) => p.moduleId === c.moduleId))
+    .map((c) => ({ ...c, bloc: 'Ajoutés', essentiel: false, ajoute: true }));
+  const elements = [...elementsPlan.filter((e) => !perso.retraits.includes(e.moduleId)), ...ajoutes];
+  const retires = elementsPlan.filter((e) => perso.retraits.includes(e.moduleId));
   const [ressenti, setRessenti] = useState('');
   const [etat, setEtat] = useState<'saisie' | 'envoi' | 'fait'>('saisie');
   const supabase = supabaseBrowser();
@@ -233,13 +255,231 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
   const exerciceOuvert = ouvert === undefined ? premierANoter : ouvert;
   const [prioriteOuverte, setPrioriteOuverte] = useState(false);
 
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
+  const [formatBloc, setFormatBloc] = useState<'circuit' | 'bisets' | 'unparun' | null>(null);
+  let numero = 0;
+  const ligne = (e: ElementSeance, opts: { dansFormat?: string; retirable?: boolean; isole?: boolean } = {}) => {
+    numero += 1;
+    return (
+      <ExerciceSeance key={e.moduleId}
+        element={e} numero={numero} autres={elements} dansFormat={opts.dansFormat} isole={opts.isole}
+        fait={!e.recuperation && perfDuJour(e.moduleId).length > 0}
+        ouvert={exerciceOuvert === e.moduleId}
+        onBasculer={() => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
+        onRetirer={opts.retirable || e.ajoute ? () => perso.retirer(e.moduleId) : undefined}
+        onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie} renderEnvoi={renderEnvoi}
+      />
+    );
+  };
+  const titreBloc = (titre: string, couleur: string, detail?: string) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 0 6px' }}>
+      <span style={{ fontSize: 11.5, color: couleur, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>{titre}</span>
+      {detail && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
+    </div>
+  );
+  const liste = (items: ReactNode[]) => <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{items}</div>;
+
+  // Mode Aménagé : l'objectif prioritaire isolé ; puis ce qui est à
+  // découvrir ; puis les exercices 💪 regroupables (bi-sets ou circuit).
+  function renderAmenagee() {
+    const prioritaires = elements.filter((e) => e.essentiel && !e.recuperation);
+    const recups = elements.filter((e) => e.recuperation);
+    const reste = elements.filter((e) => !e.essentiel && !e.recuperation);
+    const aDecouvrir = reste.filter((e) => !techniqueOk.has(e.moduleId));
+    const propres = reste.filter((e) => techniqueOk.has(e.moduleId));
+    const { paires, seuls } = formerBiSets(propres, (e) => zones[e.moduleId]);
+    const circuitOk = propres.length >= CIRCUIT_MIN;
+    const biOk = paires.length > 0;
+    const choix = formatBloc === 'circuit' && circuitOk ? 'circuit' : formatBloc === 'bisets' && biOk ? 'bisets' : formatBloc === 'unparun' ? 'unparun'
+      : circuitOk ? 'circuit' : biOk ? 'bisets' : 'unparun';
+    const dansCircuit = choix === 'circuit' ? propres.slice(0, CIRCUIT_MAX) : [];
+    const horsCircuit = choix === 'circuit' ? propres.slice(CIRCUIT_MAX) : [];
+    const dureeFormats = propres.length === 0 ? 0
+      : choix === 'circuit' ? dureeCircuit(dansCircuit.length, 3) + DUREES.finFormat + horsCircuit.length * DUREES.exercice
+      : choix === 'bisets' ? paires.length * DUREES.biSet + DUREES.finFormat + seuls.length * DUREES.exercice
+      : propres.length * DUREES.exercice;
+    const total = (prioritaires.length + aDecouvrir.length) * DUREES.exercice + dureeFormats + recups.length * DUREES.recuperation;
+    return (
+      <>
+        <p style={{ fontSize: 12.5, color: total > dureeChoisie ? '#FFC24B' : COULEURS.texteAtt, margin: '0 0 4px' }}>
+          ≈ {total} min prévues pour {formaterDuree(dureeChoisie)}{total > dureeChoisie ? ' : retire un exercice, ou garde le reste pour une autre séance.' : '.'}
+        </p>
+        <SeanceTestMax elements={elements} />
+
+        {prioritaires.length > 0 && (
+          <>
+            {titreBloc(prioritaires[0].bloc, '#ff00aa', `≈ ${prioritaires.length * DUREES.exercice} min`)}
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Un exercice à la fois : séries ou 40/90, jamais en circuit.</p>
+            {liste(prioritaires.map((e) => ligne(e, { isole: true })))}
+          </>
+        )}
+
+        {aDecouvrir.length > 0 && (
+          <>
+            {titreBloc('À découvrir', COULEURS.texteAtt, `≈ ${aDecouvrir.length * DUREES.exercice} min`)}
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Sans format : touche 💪 quand ta technique est propre pour l'utiliser dans un format.</p>
+            {liste(aDecouvrir.map((e) => ligne(e, { retirable: true })))}
+          </>
+        )}
+
+        {propres.length > 0 && (
+          <>
+            {titreBloc('Technique propre 💪', '#00FF91', `≈ ${dureeFormats} min`)}
+            {(circuitOk || biOk) && (
+              <div role="radiogroup" aria-label="Format du bloc" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                {([['circuit', 'Circuit', circuitOk], ['bisets', 'Bi-sets', biOk], ['unparun', 'Un par un', true]] as const).filter(([, , possible]) => possible).map(([cle, label]) => (
+                  <button key={cle} type="button" role="radio" aria-checked={choix === cle} onClick={() => setFormatBloc(cle)}
+                    style={{ minHeight: 36, padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                      border: `1px solid ${choix === cle ? '#00FF91' : COULEURS.bordure}`, background: choix === cle ? 'rgba(0,255,145,0.15)' : 'transparent',
+                      color: choix === cle ? COULEURS.texte : COULEURS.texteAtt }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!circuitOk || !biOk) && (
+              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 8px', lineHeight: 1.45 }}>
+                {[!circuitOk && `circuit dès ${CIRCUIT_MIN} exercices 💪`, !biOk && 'bi-sets avec une paire qui s\'oppose (pousser / tirer, chaîne antérieure / postérieure)'].filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase())}.
+              </p>
+            )}
+            {choix === 'circuit' && (
+              <>
+                <CircuitSeance elements={dansCircuit} />
+                {liste(dansCircuit.map((e) => ligne(e, { dansFormat: 'circuit', retirable: true })))}
+                {horsCircuit.length > 0 && (
+                  <>
+                    <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 6px' }}>Au-delà de {CIRCUIT_MAX} exercices, un par un :</p>
+                    {liste(horsCircuit.map((e) => ligne(e, { retirable: true })))}
+                  </>
+                )}
+              </>
+            )}
+            {choix === 'bisets' && (
+              <>
+                {paires.map(([a1, a2], i) => (
+                  <div key={a1.moduleId} style={{ border: '1px solid rgba(0,255,145,0.35)', borderRadius: 14, padding: 8, marginBottom: 8 }}>
+                    <p style={{ fontSize: 12, color: '#00FF91', fontWeight: 700, margin: '2px 4px 4px' }}>Bi-set {i + 1}</p>
+                    <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 4px 8px', lineHeight: 1.45 }}>
+                      Une série de « {a1.exercice.nom} », puis une série de « {a2.exercice.nom} » : l'un récupère pendant que l'autre travaille.
+                    </p>
+                    {liste([ligne(a1, { dansFormat: 'bi-set', retirable: true }), ligne(a2, { dansFormat: 'bi-set', retirable: true })])}
+                  </div>
+                ))}
+                {seuls.length > 0 && (
+                  <>
+                    <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '6px 0 6px' }}>Sans partenaire, un par un :</p>
+                    {liste(seuls.map((e) => ligne(e, { retirable: true })))}
+                  </>
+                )}
+              </>
+            )}
+            {choix === 'unparun' && liste(propres.map((e) => ligne(e, { retirable: true })))}
+          </>
+        )}
+
+        {recups.length > 0 && (
+          <>
+            {titreBloc(recups[0].bloc, '#4FC3F7')}
+            {liste(recups.map((e) => ligne(e)))}
+          </>
+        )}
+      </>
+    );
+  }
+
+  // Mode Libre : pas de structure, les exercices présentés comme dans l'arbre.
+  const [coeursOuverts, setCoeursOuverts] = useState(false);
+  function renderModeLibre() {
+    const travailLibre = elements.filter((e) => !e.recuperation);
+    return (
+      <>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {travailLibre.map((e) => (
+            <div key={e.moduleId} style={{ position: 'relative' }}>
+              {renderLibre ? renderLibre(e) : ligne(e)}
+              {e.ajoute && (
+                <button type="button" onClick={() => perso.retirer(e.moduleId)} style={{ display: 'block', margin: '-4px 0 10px auto', background: 'none', border: 'none', padding: 0, color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+                  Retirer de ma séance
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {coeurs.length > 0 && (
+          <div style={{ marginTop: 6 }}>
+            <button type="button" onClick={() => setCoeursOuverts((o) => !o)} aria-expanded={coeursOuverts}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', padding: '8px 0', color: '#FF2D78', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              ♥ Mes coups de cœur ({coeurs.length}) {coeursOuverts ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            </button>
+            {coeursOuverts && <div>{coeurs.filter((c) => !travailLibre.some((t) => t.moduleId === c.moduleId)).map((c) => <div key={c.moduleId}>{renderLibre ? renderLibre(c) : null}</div>)}</div>}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  // « + » : exercices des niveaux ouverts, les plus pertinents d'abord.
+  function renderAjout() {
+    const dansSeance = new Set(elements.map((e) => e.moduleId));
+    const zonesSeance = new Set(elements.map((e) => zones[e.moduleId]).filter(Boolean));
+    const domainesSeance = new Set(elements.map((e) => e.brancheJournal));
+    const candidats = catalogue.filter((c) => !dansSeance.has(c.moduleId) && !c.recuperation);
+    const maitrise = (c: ElementSeance) => techniqueOk.has(c.moduleId) || c.statut === 'acquis';
+    const score = (c: ElementSeance) =>
+      (cycle && c.brancheJournal === cycle.axe ? 2 : 0)
+      + (zones[c.moduleId] && [...zonesSeance].some((z) => (OPPOSEES[z as string] ?? []).includes(zones[c.moduleId])) ? 1 : 0)
+      + (!domainesSeance.has(c.brancheJournal) ? 1 : 0);
+    const recommandes = candidats.filter(maitrise).sort((a, b) => score(b) - score(a));
+    const decouverte = candidats.filter((c) => !maitrise(c));
+    const rangee = (c: ElementSeance) => (
+      <div key={c.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: `1px solid ${COULEURS.bordure}` }}>
+        <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.couleur, flexShrink: 0 }} />
+        <span style={{ flexGrow: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: COULEURS.texte }}>{c.exercice.nom}</span>
+          <span style={{ display: 'block', fontSize: 11.5, color: COULEURS.texteFaible }}>{c.libelleNiveau}{c.statut === 'acquis' ? ' · validé' : techniqueOk.has(c.moduleId) ? ' · 💪' : ''}</span>
+        </span>
+        <button type="button" disabled={!perso.peutAjouter} onClick={() => perso.ajouter(c.moduleId)}
+          style={{ flexShrink: 0, minHeight: 34, padding: '6px 12px', borderRadius: 999, border: `1px solid ${perso.peutAjouter ? c.couleur : COULEURS.bordure}`, background: 'transparent', color: perso.peutAjouter ? COULEURS.texte : COULEURS.texteFaible, fontSize: 13, fontWeight: 600, cursor: perso.peutAjouter ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+          Ajouter
+        </button>
+      </div>
+    );
+    return (
+      <div style={{ marginTop: 12, border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: COULEURS.texte }}>Ajouter un exercice</span>
+          <button type="button" onClick={() => setAjoutOuvert(false)} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: COULEURS.texteAtt, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+        </div>
+        <p style={{ fontSize: 12, color: perso.peutAjouter ? COULEURS.texteFaible : '#FFC24B', margin: '0 0 6px' }}>
+          {perso.peutAjouter ? `${MAX_AJOUTS - perso.ajouts.length} ajout${MAX_AJOUTS - perso.ajouts.length > 1 ? 's' : ''} possible${MAX_AJOUTS - perso.ajouts.length > 1 ? 's' : ''} aujourd'hui, parmi les niveaux déjà ouverts.` : `${MAX_AJOUTS} ajouts maximum par séance : retires-en un pour en ajouter un autre.`}
+        </p>
+        {recommandes.length > 0 && <p style={{ fontSize: 11.5, color: '#00FF91', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '10px 0 2px' }}>Recommandés</p>}
+        {recommandes.slice(0, 8).map(rangee)}
+        {decouverte.length > 0 && <p style={{ fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '12px 0 2px' }}>En découverte</p>}
+        {decouverte.slice(0, 8).map(rangee)}
+        {candidats.length === 0 && <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '6px 0 0' }}>Tous les exercices de tes niveaux ouverts sont déjà dans ta séance.</p>}
+      </div>
+    );
+  }
+
   return (
     <div style={{ maxWidth: 720, marginInline: 'auto' }}>
       <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: '6px 0', fontFamily: 'inherit' }}>← Accueil</button>
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 26, letterSpacing: 0.5, margin: '6px 0 2px', color: COULEURS.texte, textTransform: 'uppercase' }}>Séance du jour</h2>
-      <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 12px' }}>
-        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''}
+      <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
+        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''} aujourd'hui
       </p>
+      {progressionEtape && progressionEtape.total > 0 && (
+        <div style={{ margin: '0 0 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12.5 }}>
+            <span style={{ color: COULEURS.texte, fontWeight: 600 }}>{progressionEtape.titre}</span>
+            <span style={{ marginLeft: 'auto', color: progressionEtape.couleur, fontWeight: 700 }}>{progressionEtape.faits}/{progressionEtape.total} validés</span>
+          </div>
+          <div style={{ height: 4, borderRadius: 2, background: COULEURS.bordure, overflow: 'hidden', marginTop: 5 }}>
+            <div style={{ height: '100%', width: `${Math.max(3, (progressionEtape.faits / progressionEtape.total) * 100)}%`, background: progressionEtape.couleur }} />
+          </div>
+        </div>
+      )}
 
       <MinuteurSeance />
 
@@ -278,27 +518,35 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
         </div>
       )}
 
-      <SeanceTestMax elements={elements} />
-      <CircuitSeance elements={elements} />
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {elements.map((e, i) => {
-          const nouveauBloc = i === 0 || elements[i - 1].bloc !== e.bloc;
-          return (
-            <li key={e.moduleId} style={{ listStyle: 'none' }}>
-              {nouveauBloc && (
-                <p style={{ fontSize: 11.5, color: e.essentiel ? '#ff00aa' : COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: `${i === 0 ? 0 : 12}px 0 6px` }}>{e.bloc}</p>
-              )}
-              <ExerciceSeance
-                element={e} numero={i + 1} autres={elements}
-                fait={!e.recuperation && perfDuJour(e.moduleId).length > 0}
-                ouvert={exerciceOuvert === e.moduleId}
-                onBasculer={() => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
-                onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie}
-              />
-            </li>
-          );
-        })}
-      </ol>
+      <div role="tablist" aria-label="Mode de séance" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, marginBottom: 6 }}>
+        {(['amenagee', 'libre'] as const).map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+            style={{ flex: 1, minHeight: 40, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700,
+              background: mode === m ? GRADIENT : 'transparent', color: mode === m ? 'white' : COULEURS.texteAtt }}>
+            {m === 'amenagee' ? 'Aménagée' : 'Libre'}
+          </button>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 12px', textAlign: 'center' }}>
+        {mode === 'amenagee' ? "Organisée pour ton objectif, avec des formats." : 'Sans structure : tu pratiques comme tu veux.'}
+      </p>
+
+      {mode === 'amenagee' ? renderAmenagee() : renderModeLibre()}
+
+      {ajoutOuvert ? renderAjout() : (
+        <button type="button" onClick={() => setAjoutOuvert(true)}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', marginTop: 12, minHeight: 46, borderRadius: 12, border: `1px dashed ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <Plus size={17} /> Ajouter un exercice <span style={{ color: COULEURS.texteFaible, fontWeight: 400 }}>({perso.ajouts.length}/{MAX_AJOUTS})</span>
+        </button>
+      )}
+      {retires.length > 0 && (
+        <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
+          Retiré{retires.length > 1 ? 's' : ''} aujourd'hui :{' '}
+          {retires.map((r, i) => (
+            <span key={r.moduleId}>{i > 0 ? ', ' : ''}{r.exercice.nom} <button type="button" onClick={() => perso.remettre(r.moduleId)} style={{ background: 'none', border: 'none', padding: 0, color: COULEURS.texteAtt, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>remettre</button></span>
+          ))}
+        </p>
+      )}
 
       <div style={{ marginTop: 18, border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '14px 16px' }}>
         {etat === 'fait' ? (
@@ -328,9 +576,13 @@ export default function SeanceDuJour({ elements, cycle, onChangerCycle, onOuvrir
 // ouvert, une rangée d'actions et un seul panneau à la fois.
 type Panneau = 'noter' | 'format' | 'details';
 
-function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie }: {
+function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie, dansFormat, isole, onRetirer, renderEnvoi }: {
   element: ElementSeance; numero: number; autres: ElementSeance[]; fait: boolean; ouvert: boolean;
   onBasculer: () => void; onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: (moduleId: string) => void;
+  dansFormat?: string; // l'exercice suit le format du bloc (circuit, bi-set)
+  isole?: boolean; // objectif prioritaire : pas d'alternance
+  onRetirer?: () => void;
+  renderEnvoi?: (e: ElementSeance) => ReactNode;
 }) {
   const aFormat = familleFormat(e.moduleId, e.exercice.theme, e.recuperation) !== 'recuperation';
   const [panneau, setPanneau] = useState<Panneau>(e.recuperation ? 'details' : 'noter');
@@ -365,7 +617,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.exercice.nom}</span>
           <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.aRetravailler ? 'À retravailler · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
@@ -407,7 +659,9 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
 
           <div style={{ marginTop: 10 }}>
             {panneau === 'noter' && !e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
-            {panneau === 'format' && aFormat && <FormatExercice element={e} autres={autres} />}
+            {panneau === 'format' && aFormat && (dansFormat
+              ? <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>Cet exercice fait partie de ton {dansFormat} : suis le format du bloc. Note tes séries ici si tu veux.</p>
+              : <FormatExercice element={e} autres={autres} isole={isole} />)}
             {panneau === 'details' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 11, color: e.couleur, letterSpacing: 0.8, fontWeight: 600 }}>{e.recuperation ? 'OUTIL SANTÉ' : e.libelleNiveau.toUpperCase()}</span>
@@ -418,6 +672,12 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
                   {!e.recuperation && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: COULEURS.texteAtt }}><BoutonCoeur moduleId={e.moduleId} /> J'aime</span>}
                 </div>
                 {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
+                {!e.recuperation && renderEnvoi?.(e)}
+                {onRetirer && (
+                  <button type="button" onClick={onRetirer} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <X size={13} /> Retirer de ma séance
+                  </button>
+                )}
               </div>
             )}
           </div>

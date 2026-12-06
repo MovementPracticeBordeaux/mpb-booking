@@ -2,8 +2,9 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus } from 'lucide-react';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
+import { useSeancePerso } from './ajouts-seance';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -33,7 +34,7 @@ import { estPerfVolume } from '@/lib/mentorship-circuit';
 import { BoutonBlocage, useBlocages } from './Blocages';
 import EnvoiVideo from './EnvoiVideo';
 import { VideoDirecte } from './VideoDirecte';
-import SeanceDuJour, { useDureeSeance, type ElementSeance, type InfosCycle } from './SeanceDuJour';
+import SeanceDuJour, { type ProgressionEtape, useDureeSeance, type ElementSeance, type InfosCycle } from './SeanceDuJour';
 import { BoutonCoeur, useCoeurs } from './Coeurs';
 import GuideMentorat, { CLE_GUIDE_VU } from './GuideMentorat';
 import { ongletsVisibles, aDecouvrirPlusLoin, DEVOILEMENT, type Avancement } from '@/lib/mentorship-devoilement';
@@ -1111,18 +1112,57 @@ export default function ArbreCompetences({
     { cle: 'force' as const, base: 'force' as Domaine, cible: 'figures' as Domaine, label: 'Force → Figures' },
     { cle: 'flexibilite' as const, base: 'flexibilite' as Domaine, cible: 'locomotion' as Domaine, label: 'Mobilité → Locomotion' },
   ];
-  function planSeance(): { elements: ElementSeance[]; cycle: InfosCycle | null } {
-    const element = (n: NoeudMentorshipPublic, ex: ExerciceMentorship, bloc: string, recuperation = false): ElementSeance => ({
+  function elementSeance(n: NoeudMentorshipPublic, ex: ExerciceMentorship, bloc: string, recuperation = false): ElementSeance {
+    const st = statutExercice(n, ex);
+    return {
       moduleId: moduleIdExercice(n, ex),
       exercice: ex,
       libelleNiveau: `${n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]} · niveau ${n.niveau}`,
       couleur: recuperation ? '#4FC3F7' : n.domaine === 'tronc' ? COULEUR_TRONC : DOMAINE_COULEURS[n.domaine as Domaine],
       brancheJournal: n.domaine,
-      aRetravailler: statutExercice(n, ex) === 'refuse',
+      aRetravailler: st === 'refuse',
       recuperation,
       bloc,
       essentiel: bloc.startsWith(ESSENTIEL),
-    });
+      statut: st === 'acquis' || st === 'en_attente' || st === 'refuse' ? st : null,
+    };
+  }
+  // Exercices des niveaux ouverts (validés ou en cours, jamais floutés) :
+  // ce que l'élève peut ajouter à sa séance avec « + ».
+  function catalogueSeance(): ElementSeance[] {
+    const etape = new Set(noeudsEtapeEnCours().map((n) => n.id));
+    return [...tronc, ...branches]
+      .filter((n) => estDeverrouille(n) && (idsAcquis.has(n.id) || etape.has(n.id)) && (n.domaine === 'tronc' || visibiliteBranche(n.niveau) === 'net'))
+      .flatMap((n) => (n.exercices ?? []).filter((ex) => ex.theme !== 'recuperation').map((ex) => elementSeance(n, ex, 'Ajoutés')));
+  }
+
+  function trouverExercice(moduleId: string): { noeud: NoeudMentorshipPublic; ex: ExerciceMentorship } | null {
+    const [nid, eid] = moduleId.split('::');
+    const noeud = [...tronc, ...branches].find((n) => n.id === nid);
+    const ex = noeud && [...(noeud.exercices ?? []), ...(noeud.progressionBonus ?? [])].find((x) => x.id === eid);
+    return noeud && ex ? { noeud, ex } : null;
+  }
+  const qcmBloque = (n: NoeudMentorshipPublic) => n.qcm.length > 0 && !progression.get(n.id)?.quiz_reussi;
+  function coeursSeance(): ElementSeance[] {
+    return [...tronc, ...branches].filter((n) => estDeverrouille(n))
+      .flatMap((n) => [...(n.exercices ?? []), ...(n.progressionBonus ?? [])].filter((ex) => coeurs.has(moduleIdExercice(n, ex))).map((ex) => elementSeance(n, ex, 'Coups de cœur')));
+  }
+  // Où en est l'étape en cours dans l'arbre (affiché en haut de la séance).
+  function progressionEtape(): ProgressionEtape | null {
+    const etape = noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id));
+    if (etape.length === 0) return null;
+    const exos = etape.flatMap((n) => exercicesAValider(n).map((ex) => ({ n, ex })));
+    const tr = etape[0].domaine === 'tronc';
+    return {
+      titre: tr ? `Armure Organique · niveau ${etape[0].niveau}` : `Palier ${etape[0].niveau} · ${etape.length} branche${etape.length > 1 ? 's' : ''}`,
+      faits: exos.filter(({ n, ex }) => statutExercice(n, ex) === 'acquis').length,
+      total: exos.length,
+      couleur: tr ? COULEUR_TRONC : '#029FD6',
+    };
+  }
+
+  function planSeance(): { elements: ElementSeance[]; cycle: InfosCycle | null } {
+    const element = elementSeance;
     const choisir = (n: NoeudMentorshipPublic, combien: number, bloc: string): ElementSeance[] => {
       const candidats = exercicesAValider(n).filter((ex) => { const st = statutExercice(n, ex); return st !== 'acquis' && st !== 'en_attente'; });
       const refuses = candidats.filter((ex) => statutExercice(n, ex) === 'refuse');
@@ -1619,6 +1659,8 @@ export default function ArbreCompetences({
   // haut (masque en % de la hauteur de l'arbre complet ; niveaux à 38 %,
   // 21 % et 5 %).
   const palierArbre = palierVisibleBranches();
+  const idsSeance = new Set(planSeance().elements.map((e) => e.moduleId));
+  const idsEtapeEnCours = new Set(noeudsEtapeEnCours().map((n) => n.id));
   // Niveau(x) en cours : ils clignotent, avec « Tu es ici ».
   const idsIci = new Set(noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id)).map((n) => n.id));
   const rognageArbre = palierArbre === 0 ? 0.14 : 0;
@@ -1895,7 +1937,7 @@ export default function ArbreCompetences({
                                         }}><IconeExercice type="objectifs" taille={32} couleur={couleur} /></span>
                                         <div>
                                           <p style={{ fontSize: 18, fontWeight: 700, color: COULEURS.texte, margin: 0 }}>Objectifs</p>
-                                          <p style={{ fontSize: 11, color: COULEURS.texteFaible, margin: '2px 0 0' }}>Clique un exercice pour le détail</p>
+                                          <p style={{ fontSize: 11, color: COULEURS.texteFaible, margin: '2px 0 0' }}>Touche un exercice pour son détail</p>
                                         </div>
                                       </div>
                                       <div style={{
@@ -1909,13 +1951,23 @@ export default function ArbreCompetences({
                                       </div>
                                     </div>
 
+                                    {!estAdmin && idsEtapeEnCours.has(noeud.id) && statutAffiche(noeud) !== 'acquis' && (
+                                      <button type="button" onClick={() => { setVueBranche(null); setSeanceOuverte(true); try { window.scrollTo({ top: 0 }); } catch { /* idem */ } }}
+                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', minHeight: 48, marginBottom: 14, borderRadius: 999, border: 'none', background: GRADIENT, color: 'white', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                        <Play size={17} fill="white" /> M'entraîner sur ce niveau
+                                      </button>
+                                    )}
+                                    <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '-4px 0 12px', lineHeight: 1.45 }}>
+                                      Ici : tes objectifs et leur validation. Pour t'entraîner, c'est dans ta séance du jour.
+                                    </p>
+
                                     {parTheme('force').length > 0 && (
                                       <div style={{ marginBottom: 12 }}>
                                         <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: couleur, fontWeight: 700, letterSpacing: 0.6, margin: '0 0 8px' }}>
                                           <IconeExercice type="force" taille={16} couleur={couleur} /> FORCE
                                         </p>
                                         {parTheme('force').map((ex) => (
-                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="force" couleurIcone={couleur} envoiBloque={qcmABloquer} />
+                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="force" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                         ))}
                                       </div>
                                     )}
@@ -1925,12 +1977,12 @@ export default function ArbreCompetences({
                                           <IconeExercice type="mobilite" taille={16} couleur={couleur} /> MOBILITÉ
                                         </p>
                                         {parTheme('mobilite').map((ex) => (
-                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="mobilite" couleurIcone={couleur} envoiBloque={qcmABloquer} />
+                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="mobilite" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                         ))}
                                       </div>
                                     )}
                                     {sansTheme.map((ex) => (
-                                      <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} />
+                                      <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                     ))}
                                   </div>
 
@@ -1961,7 +2013,7 @@ export default function ArbreCompetences({
                               <div style={{ marginTop: 14 }}>
                                 <p style={{ fontSize: 12, color: COULEURS.texteFaible, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>✦ Quête secondaire (facultative)</p>
                                 {noeud.progressionBonus!.map((ex) => (
-                                  <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} envoiBloque={qcmABloquer} />
+                                  <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                 ))}
                               </div>
                             )}
@@ -2105,7 +2157,15 @@ export default function ArbreCompetences({
 
       {onglet === 'arbre' && !vueBranche && seanceOuverte && (
         <>
-          <SeanceDuJour {...planSeance()} onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
+          <SeanceDuJour {...planSeance()} catalogue={catalogueSeance()} coeurs={coeursSeance()} progressionEtape={progressionEtape()}
+            renderLibre={(e) => { const r = trouverExercice(e.moduleId); return r ? (
+              <BlocExercice noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estBonus={false} estAdmin={estAdmin} avecSuivi
+                onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={e.couleur} envoiBloque={qcmBloque(r.noeud)} />
+            ) : null; }}
+            renderEnvoi={(e) => { const r = trouverExercice(e.moduleId); return r ? (
+              <ZoneValidation noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estAdmin={estAdmin} envoiBloque={qcmBloque(r.noeud)} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} teinte={e.couleur} />
+            ) : null; }}
+            onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
           {videoOuverteChemin && (
             <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
           )}
@@ -3089,9 +3149,68 @@ function BlocQCM({
   );
 }
 
+// Fiche de niveau : on ne s'entraîne pas ici, on ajoute l'exercice à la
+// séance du jour (3 ajouts au maximum par séance).
+function BoutonAjoutSeance({ moduleId, dansSeance, couleur }: { moduleId: string; dansSeance: boolean; couleur: string }) {
+  const perso = useSeancePerso();
+  const ajoute = perso.ajouts.includes(moduleId);
+  const style: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, minHeight: 36, padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: 'transparent' };
+  if (dansSeance && !ajoute) return <p style={{ margin: '10px 0 0', fontSize: 12.5, color: COULEURS.texteAtt }}>✓ Dans ta séance du jour</p>;
+  if (ajoute) return (
+    <p style={{ margin: '10px 0 0', fontSize: 12.5, color: COULEURS.texteAtt }}>
+      ✓ Ajouté à ta séance du jour · <button type="button" onClick={() => perso.retirer(moduleId)} style={{ background: 'none', border: 'none', padding: 0, color: COULEURS.texteAtt, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>retirer</button>
+    </p>
+  );
+  return (
+    <div>
+      <button type="button" disabled={!perso.peutAjouter} onClick={() => perso.ajouter(moduleId)}
+        style={{ ...style, border: `1px solid ${perso.peutAjouter ? couleur : COULEURS.bordure}`, color: perso.peutAjouter ? COULEURS.texte : COULEURS.texteFaible, cursor: perso.peutAjouter ? 'pointer' : 'default' }}>
+        <Plus size={15} /> Ajouter à ma séance du jour
+      </button>
+      {!perso.peutAjouter && <p style={{ margin: '4px 0 0', fontSize: 11.5, color: COULEURS.texteFaible }}>3 ajouts maximum par séance.</p>}
+    </div>
+  );
+}
+
+// Validation d'un exercice : retour de Sylvain, vidéo envoyée, envoi.
+// Partagée entre la fiche de niveau et la séance du jour.
+function ZoneValidation({ noeud, exercice, prog, estAdmin, envoiBloque, onOuvrirVideo, teinte }: {
+  noeud: NoeudMentorshipPublic; exercice: ExerciceMentorship; prog?: Progression; estAdmin?: boolean; envoiBloque?: boolean;
+  onOuvrirVideo: (url: string, titre: string) => void; teinte: string;
+}) {
+  const statutEx: 'a_faire' | 'en_attente' | 'acquis' | 'refuse' =
+    prog?.statut === 'acquis' ? 'acquis' : prog?.statut === 'refuse' ? 'refuse' : prog?.statut === 'en_attente' ? 'en_attente' : 'a_faire';
+  const estOutilSante = false;
+  return (
+    <>
+          {!estOutilSante && !estAdmin && statutEx === 'refuse' && prog?.commentaire_coach && (
+            <p style={{ fontSize: 12, color: '#ff6b6b', margin: '8px 0 0' }}>Retour de Sylvain : {prog.commentaire_coach}</p>
+          )}
+          {!estOutilSante && !estAdmin && statutEx === 'en_attente' && (
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
+              Envoyée —{' '}<button type="button" onClick={(e) => { e.stopPropagation(); if (prog?.video_url) onOuvrirVideo(prog.video_url, `${exercice.nom} — ta vidéo`); }} style={{ color: '#FF00BE', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit', fontSize: 'inherit' }}>revoir ce que tu as envoyé</button>
+            </p>
+          )}
+          {!estOutilSante && !estAdmin && statutEx === 'a_faire' && envoiBloque && (
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>🔒 Réussis le QCM de ce niveau pour débloquer l'envoi de ta vidéo.</p>
+          )}
+          {!estOutilSante && !estAdmin && ((statutEx === 'a_faire' && !envoiBloque) || statutEx === 'refuse') && (
+            <EnvoiVideo noeudId={noeud.id} exerciceId={exercice.id} moduleId={moduleIdExercice(noeud, exercice)} couleur={teinte} renvoi={statutEx === 'refuse'} />
+          )}
+          {!estOutilSante && estAdmin && statutEx !== 'acquis' && (
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 0', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 8, padding: '8px 10px' }}>
+              Aperçu admin : ici, l'élève filme sa vidéo (ou en choisit une) et l'envoie pour validation. Passe en mode élève pour tester l'envoi.
+            </p>
+          )}
+    </>
+  );
+}
+
 function BlocExercice({
-  noeud, exercice, prog, estBonus, estAdmin, onOuvrirVideo, objectifIdParUrl, icone, couleurIcone, envoiBloque,
+  noeud, exercice, prog, estBonus, estAdmin, onOuvrirVideo, objectifIdParUrl, icone, couleurIcone, envoiBloque, avecSuivi, dansSeance,
 }: {
+  avecSuivi?: boolean; // séance du jour, mode Libre : on s'entraîne ici
+  dansSeance?: boolean; // fiche de niveau : déjà dans la séance du jour
   noeud: NoeudMentorshipPublic;
   exercice: ExerciceMentorship;
   prog?: Progression;
@@ -3185,9 +3304,10 @@ function BlocExercice({
             )}
           </div>
 
-          {!estOutilSante && (
+          {!estOutilSante && avecSuivi && (
             <SuiviPerf moduleId={moduleIdExercice(noeud, exercice)} couleur={teinte} critere={exercice.critereValidation} />
           )}
+          {!estOutilSante && !avecSuivi && !estAdmin && <BoutonAjoutSeance moduleId={moduleIdExercice(noeud, exercice)} dansSeance={!!dansSeance} couleur={teinte} />}
 
           {exercice.outils && exercice.outils.length > 0 && (
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${COULEURS.bordure}` }}>
@@ -3214,27 +3334,11 @@ function BlocExercice({
             <BoutonBlocage moduleId={moduleIdExercice(noeud, exercice)} exercice={exercice} couleur={teinte} onOuvrirVideo={onOuvrirVideo} />
           )}
 
-          {!estOutilSante && !estAdmin && statutEx === 'refuse' && prog?.commentaire_coach && (
-            <p style={{ fontSize: 12, color: '#ff6b6b', margin: '8px 0 0' }}>Retour de Sylvain : {prog.commentaire_coach}</p>
+          {!estOutilSante && (
+            <div ref={zoneEnvoiRef}>
+              <ZoneValidation noeud={noeud} exercice={exercice} prog={prog} estAdmin={estAdmin} envoiBloque={envoiBloque} onOuvrirVideo={onOuvrirVideo} teinte={teinte} />
+            </div>
           )}
-          {!estOutilSante && !estAdmin && statutEx === 'en_attente' && (
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
-              Envoyée —{' '}<button type="button" onClick={(e) => { e.stopPropagation(); if (prog?.video_url) onOuvrirVideo(prog.video_url, `${exercice.nom} — ta vidéo`); }} style={{ color: '#FF00BE', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit', fontSize: 'inherit' }}>revoir ce que tu as envoyé</button>
-            </p>
-          )}
-          <div ref={zoneEnvoiRef}>
-          {!estOutilSante && !estAdmin && statutEx === 'a_faire' && envoiBloque && (
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>🔒 Réussis le QCM de ce niveau pour débloquer l'envoi de ta vidéo.</p>
-          )}
-          {!estOutilSante && !estAdmin && ((statutEx === 'a_faire' && !envoiBloque) || statutEx === 'refuse') && (
-            <EnvoiVideo noeudId={noeud.id} exerciceId={exercice.id} moduleId={moduleIdExercice(noeud, exercice)} couleur={teinte} renvoi={statutEx === 'refuse'} />
-          )}
-          {!estOutilSante && estAdmin && statutEx !== 'acquis' && (
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 0', border: `1px dashed ${COULEURS.bordure}`, borderRadius: 8, padding: '8px 10px' }}>
-              Aperçu admin : ici, l'élève filme sa vidéo (ou en choisit une) et l'envoie pour validation. Passe en mode élève pour tester l'envoi.
-            </p>
-          )}
-          </div>
         </div>
       )}
     </div>

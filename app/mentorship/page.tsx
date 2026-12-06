@@ -262,14 +262,16 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     }
   }
   const regressions: Record<string, { nom: string; videoUrl: string }[]> = {};
-  // Zone travaillée (sous-groupe de la bibliothèque) des exercices de mobilité,
-  // pour proposer l'alternance de deux zones opposées.
+  // Zone travaillée (sous-groupe ou famille de la bibliothèque), pour
+  // l'alternance de deux zones opposées et les bi-sets agonistes / antagonistes.
   const zones: Record<string, string> = {};
   for (const n of TOUS_LES_NOEUDS) {
     for (const e of [...(n.exercices ?? []), ...(n.progressionBonus ?? [])]) {
       const fiche = e.videoUrl ? ficheParVideo.get(idVideo(e.videoUrl)) : undefined;
       if (!fiche) continue;
-      if (fiche.sous_groupe) zones[`${n.id}::${e.id}`] = fiche.sous_groupe;
+      // Force : la famille (Pousser / Tirer) sert aux bi-sets ; sinon la zone.
+      const zone = fiche.famille === 'Pousser' || fiche.famille === 'Tirer' ? fiche.famille : fiche.sous_groupe;
+      if (zone) zones[`${n.id}::${e.id}`] = zone;
       const avant = etapesPrecedentes(fiche, fiches).filter((f) => f.video_url && (!videosDansArbre.has(idVideo(f.video_url)) || videosOuvertes.has(idVideo(f.video_url))));
       if (avant.length > 0) regressions[`${n.id}::${e.id}`] = avant.map((f) => ({ nom: f.titre, videoUrl: f.video_url! }));
     }

@@ -28,7 +28,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n• Touche 💪 quand ta technique est propre : tu choisis alors ton format, et dès trois exercices marqués, un circuit t'est proposé.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n• Touche 💪 quand ta technique est propre : tu choisis alors ton format, et dès trois exercices marqués, un circuit t'est proposé.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
       cible: 'progression',
@@ -43,7 +43,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
     {
       cible: 'arbre',
       titre: 'Ton arbre de compétences',
-      texte: "Il dessine tout ton parcours. Chaque rond est un niveau. En bas, l'Armure Organique : 3 niveaux qui préparent ton corps. Au-dessus, 5 branches qui s'ouvrent toutes ensemble une fois l'Armure validée. La suite est voilée pour que tu restes concentré sur ton étape. Touche un niveau ouvert pour voir ses exercices.",
+      texte: "Il dessine tout ton parcours. Chaque rond est un niveau. En bas, l'Armure Organique : 3 niveaux qui préparent ton corps. Au-dessus, 5 branches qui s'ouvrent toutes ensemble une fois l'Armure validée. La suite est floutée pour que tu restes concentré sur ton étape. Touche un niveau ouvert pour voir sa fiche : ses objectifs, leur validation, sa théorie et son QCM.",
     },
     {
       cible: 'onglets',

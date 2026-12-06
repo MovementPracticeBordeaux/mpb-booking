@@ -332,7 +332,7 @@ function Depliable({ titre, couleur, children }: { titre: string; couleur: strin
 // --- Format proposé sous un exercice de la séance ---
 type Variante = 'libre' | 'series' | 'quarante';
 
-export function FormatExercice({ element, autres }: { element: ElementSeance; autres: ElementSeance[] }) {
+export function FormatExercice({ element, autres, isole }: { element: ElementSeance; autres: ElementSeance[]; isole?: boolean }) {
   const { ressentis, zones, techniqueOk, basculerTechnique, etapeDe } = useFormats();
   const { parModule, ajouter } = usePerfs();
   const { regressions } = useBlocages();
@@ -403,7 +403,7 @@ export function FormatExercice({ element, autres }: { element: ElementSeance; au
 
   // Alternance de deux zones en mobilité, une fois la technique en place.
   const paires = zones[moduleId] ? ZONES_OPPOSEES[zones[moduleId]] : undefined;
-  const partenaire = famille === 'mobilite' && etape !== 'decouverte' && paires
+  const partenaire = !isole && famille === 'mobilite' && etape !== 'decouverte' && paires
     ? autres.find((a) => a.moduleId !== moduleId && familleFormat(a.moduleId, a.exercice.theme, a.recuperation) === 'mobilite'
         && paires.includes(zones[a.moduleId])
         && etapeDe(a.moduleId) !== 'decouverte')
