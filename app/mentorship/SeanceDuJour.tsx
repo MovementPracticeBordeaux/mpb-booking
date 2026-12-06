@@ -299,7 +299,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     ];
     return liste.map((o) => ({
       moduleId: `${e.moduleId}::${o.type}::${slug(o.nom)}`,
-      exercice: { id: slug(o.nom), nom: o.nom, videoUrl: o.videoUrl, consigne: '', critereValidation: '' } as unknown as ElementSeance['exercice'],
+      exercice: { id: slug(o.nom), nom: o.nom, videoUrl: o.videoUrl, consigne: 'Les repères sont donnés dans la vidéo.', critereValidation: '' } as unknown as ElementSeance['exercice'],
       libelleNiveau: `${o.type === 'outil' ? 'Outil' : 'Régression'} · ${e.exercice.nom}`,
       couleur: e.couleur, brancheJournal: e.brancheJournal, aRetravailler: false, bloc: 'Outils', outilDe: e.moduleId,
     }));
@@ -683,7 +683,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.exercice.nom}</span>
           <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? `Objectif${e.phase ? ` · ${LIBELLES_PHASE[e.phase]}` : ''} · ` : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+            {e.outilDe ? 'Repères dans la vidéo · ' : ''}{e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? `Objectif${e.phase ? ` · ${LIBELLES_PHASE[e.phase]}` : ''} · ` : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
