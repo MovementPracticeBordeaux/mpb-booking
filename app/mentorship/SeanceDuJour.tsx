@@ -11,7 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -294,7 +294,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const { regressions } = useBlocages();
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
-      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl).map((o) => ({ ...o, type: 'outil' as const })),
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
       ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
     ];
     return liste.map((o) => ({
@@ -458,6 +458,26 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
             {liste(recups.map((e) => ligne(e)))}
           </>
         )}
+
+        {(() => {
+          const passifs = objectifs.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
+            .filter((t, i, l) => l.findIndex((x) => x.nom === t.nom) === i);
+          if (passifs.length === 0) return null;
+          return (
+            <>
+              {titreBloc('À distance de ta séance', '#C9A7FF')}
+              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Le stretch passif ne se fait pas au milieu d'une séance : plutôt à un autre moment de la journée.</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {passifs.map((t) => (
+                  <button key={t.nom} type="button" onClick={() => onOuvrirVideo(t.videoUrl, t.nom)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '6px 14px 6px 8px', borderRadius: 999, border: '1px solid #C9A7FF', background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    <Play size={14} color="#C9A7FF" fill="#C9A7FF" /> {t.nom}
+                  </button>
+                ))}
+              </div>
+            </>
+          );
+        })()}
       </>
     );
   }

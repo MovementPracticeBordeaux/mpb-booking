@@ -121,3 +121,7 @@ export function routineEchauffement(p: { armure: boolean; priorite?: string | nu
   const l = ROUTINES_ECHAUFFEMENT[zone];
   return l[Math.floor(p.jour / 2) % l.length];
 }
+
+// Étirement passif : jamais au milieu d'une séance, à faire à distance
+// (décision de Sylvain, 06/12/2026).
+export const estPassif = (nom: string) => /stretch passif|étirement passif/i.test(nom);

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus } from 'lucide-react';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
+import { estPassif } from '@/lib/mentorship-seance';
 import {
   ORDRE_DOMAINES,
   DOMAINE_LABELS,
@@ -3323,7 +3324,7 @@ function BlocExercice({
                     style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: COULEURS.texte, background: BLEU_NUIT, border: `1px solid ${teinte}`, borderRadius: 999, padding: '6px 14px 6px 6px', cursor: 'pointer' }}
                   >
                     <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconeExercice type="jouer" taille={11} couleur={COULEURS.texte} /></span>
-                    {o.nom}
+                    {o.nom}{estPassif(o.nom) ? ' · à distance des séances' : ''}
                   </button>
                 ))}
               </div>

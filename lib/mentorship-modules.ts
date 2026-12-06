@@ -244,6 +244,9 @@ export const TRONC: NoeudMentorship[] = [
           { nom: 'Mollets - stretch actif', videoUrl: 'https://youtu.be/xM9sP2J1d6E' },
           { nom: 'Floor mobility training - introduction', videoUrl: 'https://youtu.be/6ETL4STnuJM' },
           { nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' },
+          { nom: 'Papillon avec charge', videoUrl: 'https://youtu.be/baLUesFruG0' },
+          { nom: 'Jefferson curl', videoUrl: 'https://youtu.be/DpqNwfWy0dA' },
+          { nom: 'Stretch passif 1', videoUrl: 'https://youtu.be/NpBgqC_1j-4' },
         ],
       },
       {
