@@ -479,7 +479,16 @@ export function FormatExercice({ element, autres, isole }: { element: ElementSea
         </>
       );
     }
-    contenu = <>{contenu}{regressionOk}</>;
+    const tenueMax = mode !== 'reps' && etape !== 'decouverte' ? meilleureTenue(perfs) : null;
+    contenu = (
+      <>
+        {contenu}
+        {tenueMax !== null && (
+          <p style={{ ...texteDiscret, margin: '8px 0 0' }}><Trophy size={13} color={couleur} style={{ verticalAlign: -2 }} /> Ta meilleure tenue : <strong style={{ color: COULEURS.texte }}>{duree(tenueMax)}</strong></p>
+        )}
+        {regressionOk}
+      </>
+    );
   }
 
   if (famille === 'figures') {
@@ -547,13 +556,13 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
     try { setReporte(localStorage.getItem(CLE_REPORT_TEST) === jourParis(new Date().toISOString())); } catch { /* idem */ }
   }, []);
 
-  // Exercices en répétitions (force, mobilité active) que l'élève connaît déjà,
-  // dont le dernier test date de 3 semaines ou plus (ou jamais testés).
+  // Exercices connus (💪) de force, mobilité ou figures : maximum de
+  // répétitions, ou de temps de maintien pour les tenues. Proposé si le
+  // dernier test date de 3 semaines ou plus (ou jamais testé).
   const dernierTestDe = (moduleId: string) => (parModule.get(moduleId) ?? []).filter((p: Perf) => p.test_max).map((p) => p.cree_le).sort().pop() ?? null;
   const aTester = elements.filter((e) => {
     const f = familleFormat(e.moduleId, e.exercice.theme, e.recuperation);
-    if (f !== 'force' && f !== 'mobilite') return false;
-    if (modeSuivi(e.moduleId, e.exercice.critereValidation) !== 'reps') return false;
+    if (f !== 'force' && f !== 'mobilite' && f !== 'figures') return false;
     if (etapeDe(e.moduleId) === 'decouverte') return false;
     return testMaxDu(dernierTestDe(e.moduleId)) || notes[e.moduleId] !== undefined;
   });
@@ -575,26 +584,28 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
       </button>
       {ouvert && (
         <div style={{ marginTop: 12 }}>
-          <p style={texteDiscret}>Bien échauffé et reposé : une seule série par exercice, le plus de répétitions <strong style={{ color: COULEURS.texte }}>propres</strong> possible, et au moins 3 minutes de récupération entre deux exercices. Ces maximums servent à calculer ton 40/90.</p>
-          {aTester.map((e) => (
+          <p style={texteDiscret}>Bien échauffé et reposé : une seule tentative par exercice, le plus de répétitions <strong style={{ color: COULEURS.texte }}>propres</strong> possible, ou la tenue la plus longue en gardant une position <strong style={{ color: COULEURS.texte }}>propre</strong>. Au moins 3 minutes de récupération entre deux exercices. Tes maximums de répétitions servent à calculer ton 40/90.</p>
+          {aTester.map((e) => { const m = modeSuivi(e.moduleId, e.exercice.critereValidation); const unite = m === 'reps' ? 'rép.' : m === 'tenue' ? 's' : 'min'; return (
             <div key={e.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 0', borderTop: `1px solid ${CHARTE.bleuInterface}` }}>
               <span style={{ fontSize: 13.5, color: COULEURS.texte, flex: '1 1 150px', minWidth: 0 }}>{e.exercice.nom}</span>
               {notes[e.moduleId] !== undefined ? (
-                <span style={{ fontSize: 13, color: CHARTE.vert, display: 'inline-flex', alignItems: 'center', gap: 4 }}><Check size={14} /> {notes[e.moduleId]} rép.</span>
+                <span style={{ fontSize: 13, color: CHARTE.vert, display: 'inline-flex', alignItems: 'center', gap: 4 }}><Check size={14} /> {m === 'reps' ? `${notes[e.moduleId]} rép.` : duree(notes[e.moduleId])}</span>
               ) : (
                 <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-                  <input type="number" inputMode="numeric" min={1} max={500} value={valeurs[e.moduleId] ?? ''} onChange={(ev) => setValeurs((v) => ({ ...v, [e.moduleId]: ev.target.value }))}
-                    placeholder="Rép." aria-label={`Maximum en ${e.exercice.nom}`}
+                  <input type="number" inputMode="decimal" min={1} max={m === 'temps' ? 60 : 500} step={m === 'temps' ? 0.5 : 1} value={valeurs[e.moduleId] ?? ''} onChange={(ev) => setValeurs((v) => ({ ...v, [e.moduleId]: ev.target.value }))}
+                    placeholder={unite === 'rép.' ? 'Rép.' : unite === 's' ? 'Sec.' : 'Min.'} aria-label={`Maximum en ${e.exercice.nom}, en ${unite === 'rép.' ? 'répétitions' : unite === 's' ? 'secondes' : 'minutes'}`}
                     style={{ width: 76, fontSize: 15, padding: '8px 10px', borderRadius: 10, border: `1px solid ${CHARTE.bleuInterface}`, background: 'rgba(255,255,255,0.06)', color: COULEURS.texte }} />
+                  <span style={{ fontSize: 12.5, color: COULEURS.texteAtt, minWidth: 26 }}>{unite}</span>
                   <BoutonSecondaire couleur={CHARTE.cyan} onClick={async () => {
-                    const v = parseInt(valeurs[e.moduleId] ?? '', 10);
-                    if (!(v >= 1 && v <= 500)) return;
-                    if (await ajouter({ module_id: e.moduleId, series: 1, valeur: v, unite: 'reps', charge_kg: null, test_max: true })) setNotes((n) => ({ ...n, [e.moduleId]: v }));
+                    const brut = parseFloat((valeurs[e.moduleId] ?? '').replace(',', '.'));
+                    const v = m === 'temps' ? Math.round(brut * 60) : Math.round(brut);
+                    if (!(v >= 1 && v <= (m === 'reps' ? 500 : 3600))) return;
+                    if (await ajouter({ module_id: e.moduleId, series: 1, valeur: v, unite: m === 'reps' ? 'reps' : 'sec', charge_kg: null, test_max: true })) setNotes((n) => ({ ...n, [e.moduleId]: v }));
                   }}>Noter</BoutonSecondaire>
                 </span>
               )}
             </div>
-          ))}
+          ); })}
           <div style={{ marginTop: 6 }}>
             <LienDiscret onClick={() => { setReporte(true); try { localStorage.setItem(CLE_REPORT_TEST, jourParis(new Date().toISOString())); } catch { /* idem */ } }}>Pas aujourd'hui</LienDiscret>
           </div>

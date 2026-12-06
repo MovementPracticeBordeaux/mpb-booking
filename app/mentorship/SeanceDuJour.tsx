@@ -282,11 +282,17 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   // Mode Aménagé : l'objectif prioritaire isolé ; puis ce qui est à
   // découvrir ; puis les exercices 💪 regroupables (bi-sets ou circuit).
   function renderAmenagee() {
-    const prioritaires = elements.filter((e) => e.essentiel && !e.recuperation);
+    // L'objectif prioritaire reste isolé tant que la technique n'est pas
+    // propre ; avec 💪, il rejoint les formats (40/90, bi-sets, circuit),
+    // en tête de liste.
+    const prioritaires = elements.filter((e) => e.essentiel && !e.recuperation && !techniqueOk.has(e.moduleId));
     const recups = elements.filter((e) => e.recuperation);
     const reste = elements.filter((e) => !e.essentiel && !e.recuperation);
     const aDecouvrir = reste.filter((e) => !techniqueOk.has(e.moduleId));
-    const propres = reste.filter((e) => techniqueOk.has(e.moduleId));
+    const propres = [
+      ...elements.filter((e) => e.essentiel && !e.recuperation && techniqueOk.has(e.moduleId)),
+      ...reste.filter((e) => techniqueOk.has(e.moduleId)),
+    ];
     const { paires, seuls } = formerBiSets(propres, (e) => zones[e.moduleId]);
     const circuitOk = propres.length >= CIRCUIT_MIN;
     const biOk = paires.length > 0;
@@ -309,7 +315,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {prioritaires.length > 0 && (
           <>
             {titreBloc(prioritaires[0].bloc, '#ff00aa', `≈ ${prioritaires.length * DUREES.exercice} min`)}
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Un exercice à la fois : séries ou 40/90, jamais en circuit.</p>
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Isolé, en séries classiques, le temps d'avoir une technique propre. Touche 💪 quand c'est le cas : il pourra entrer dans un format.</p>
             {liste(prioritaires.map((e) => ligne(e, { isole: true })))}
           </>
         )}
@@ -327,7 +333,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
             {titreBloc('Technique propre 💪', '#00FF91', `≈ ${dureeFormats} min`)}
             {(circuitOk || biOk) && (
               <div role="radiogroup" aria-label="Format du bloc" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-                {([['circuit', 'Circuit', circuitOk], ['bisets', 'Bi-sets', biOk], ['unparun', 'Un par un', true]] as const).filter(([, , possible]) => possible).map(([cle, label]) => (
+                {([['circuit', 'Circuit', circuitOk], ['bisets', 'Bi-sets', biOk], ['unparun', 'Un par un · 40/90', true]] as const).filter(([, , possible]) => possible).map(([cle, label]) => (
                   <button key={cle} type="button" role="radio" aria-checked={choix === cle} onClick={() => setFormatBloc(cle)}
                     style={{ minHeight: 36, padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
                       border: `1px solid ${choix === cle ? '#00FF91' : COULEURS.bordure}`, background: choix === cle ? 'rgba(0,255,145,0.15)' : 'transparent',
@@ -617,7 +623,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.exercice.nom}</span>
           <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? 'Objectif · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
