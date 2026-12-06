@@ -43,6 +43,7 @@ export function formerBiSets<T>(items: T[], zone: (t: T) => string | undefined):
 // tenir sa durée. Ce sont des repères, pas des consignes.
 export const DUREES = {
   exercice: 8, // séries classiques ou découverte
+  outil: 5, // un outil travaillé isolé
   quaranteNonante: 18,
   biSet: 12, // une paire
   recuperation: 5, // outil santé
@@ -50,4 +51,48 @@ export const DUREES = {
 } as const;
 export function dureeCircuit(nbExercices: number, tours: number): number {
   return tours * (nbExercices + 3); // ~1 min par exercice + 3 min de récupération par tour
+}
+
+// Phases d'un objectif (décision de Sylvain, 06/12/2026) : tant qu'il n'est
+// pas un minimum maîtrisé, on s'axe sur ses outils et ses régressions ;
+// faisable en peu de répétitions : 40/90 + circuit d'outils ; volume correct :
+// bi-set avec un objectif opposé ou une régression. Jamais en circuit.
+export type PhaseObjectif = 'outils' | 'quarante' | 'series' | 'bisets' | 'inconnu';
+export const SEUILS = { repsQuarante: 1, repsBiSets: 5, tenueSeries: 10, tenueBiSets: 20 } as const;
+
+export function phaseObjectif(p: {
+  propre: boolean; // 💪
+  mode: 'reps' | 'tenue' | 'temps';
+  maxReps: number | null; // maximum connu en répétitions
+  maxSec: number | null; // meilleure tenue (secondes)
+  cibleSec?: number | null; // objectif en secondes (mode temps : positions cumulées)
+}): PhaseObjectif {
+  if (!p.propre) return 'outils';
+  if (p.mode === 'reps') {
+    if (p.maxReps === null) return 'inconnu';
+    return p.maxReps < SEUILS.repsQuarante ? 'outils' : p.maxReps < SEUILS.repsBiSets ? 'quarante' : 'bisets';
+  }
+  if (p.maxSec === null) return 'inconnu';
+  if (p.mode === 'temps' && p.cibleSec) {
+    const r = p.maxSec / p.cibleSec; // relatif à l'objectif (ex. 5 min cumulées)
+    return r < 1 / 3 ? 'outils' : r < 2 / 3 ? 'series' : 'bisets';
+  }
+  return p.maxSec < SEUILS.tenueSeries ? 'outils' : p.maxSec <= SEUILS.tenueBiSets ? 'series' : 'bisets';
+}
+
+export const LIBELLES_PHASE: Record<PhaseObjectif, string> = {
+  outils: 'Outils d\'abord',
+  quarante: '40/90',
+  series: 'Séries',
+  bisets: 'Bi-set',
+  inconnu: 'Séries',
+};
+
+// Échauffement compté dans la séance : au moins 15 min de routines dans les
+// branches ; un échauffement articulaire de base pour l'Armure.
+export const ECHAUFFEMENT_BRANCHES_MIN = 15;
+export const ECHAUFFEMENT_ARMURE_MIN = 10;
+
+export function slug(t: string): string {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }

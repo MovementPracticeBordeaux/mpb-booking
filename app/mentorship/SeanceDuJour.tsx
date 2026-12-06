@@ -11,7 +11,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
+import { baseCircuit } from '@/lib/mentorship-circuit';
+import { useBlocages } from './Blocages';
 import { familleFormat } from '@/lib/mentorship-formats';
 import { phraseDuJour } from '@/lib/mentorship-phrases';
 import { XP_PAR_SEANCE, SEANCES_RECOMPENSEES_PAR_SEMAINE } from '@/lib/mentorship-engagement';
@@ -46,7 +49,7 @@ function OutilsExercice({ outils, couleur, onOuvrirVideo }: { outils: { nom: str
     </>
   );
 }
-import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui } from './SuiviPerf';
+import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui, modeSuivi } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
 
 export type ElementSeance = {
@@ -61,6 +64,8 @@ export type ElementSeance = {
   essentiel?: boolean; // priorité n° 1 de la séance
   statut?: 'acquis' | 'en_attente' | 'refuse' | null; // validation dans l'arbre
   ajoute?: boolean; // ajouté par l'élève (« + »)
+  outilDe?: string; // outil ou régression au service de cet objectif (moduleId)
+  phase?: PhaseObjectif; // objectif : phase de progression
 };
 
 export type ProgressionEtape = { titre: string; faits: number; total: number; couleur: string };
@@ -258,11 +263,11 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [formatBloc, setFormatBloc] = useState<'circuit' | 'bisets' | 'unparun' | null>(null);
   let numero = 0;
-  const ligne = (e: ElementSeance, opts: { dansFormat?: string; retirable?: boolean; isole?: boolean } = {}) => {
+  const ligne = (e: ElementSeance, opts: { dansFormat?: string; retirable?: boolean; isole?: boolean; defaut?: 'quarante' | 'series' } = {}) => {
     numero += 1;
     return (
       <ExerciceSeance key={e.moduleId}
-        element={e} numero={numero} autres={elements} dansFormat={opts.dansFormat} isole={opts.isole}
+        element={e} numero={numero} autres={elements} dansFormat={opts.dansFormat} isole={opts.isole} defaut={opts.defaut}
         fait={!e.recuperation && perfDuJour(e.moduleId).length > 0}
         ouvert={exerciceOuvert === e.moduleId}
         onBasculer={() => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
@@ -279,108 +284,162 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   );
   const liste = (items: ReactNode[]) => <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{items}</div>;
 
-  // Mode Aménagé : l'objectif prioritaire isolé ; puis ce qui est à
-  // découvrir ; puis les exercices 💪 regroupables (bi-sets ou circuit).
-  function renderAmenagee() {
-    // L'objectif prioritaire reste isolé tant que la technique n'est pas
-    // propre ; avec 💪, il rejoint les formats (40/90, bi-sets, circuit),
-    // en tête de liste.
-    const prioritaires = elements.filter((e) => e.essentiel && !e.recuperation && !techniqueOk.has(e.moduleId));
-    const recups = elements.filter((e) => e.recuperation);
-    const reste = elements.filter((e) => !e.essentiel && !e.recuperation);
-    const aDecouvrir = reste.filter((e) => !techniqueOk.has(e.moduleId));
-    const propres = [
-      ...elements.filter((e) => e.essentiel && !e.recuperation && techniqueOk.has(e.moduleId)),
-      ...reste.filter((e) => techniqueOk.has(e.moduleId)),
+  // Mode Aménagé (méthode de Sylvain, 06/12/2026) :
+  //  - échauffement compté dans la séance ;
+  //  - chaque objectif selon sa phase : pas encore maîtrisé -> ses outils et
+  //    régressions d'abord ; peu de répétitions -> 40/90 ; volume correct ->
+  //    bi-set avec un objectif opposé ou une régression. Jamais en circuit ;
+  //  - outils et autres exercices : isolés en découverte, en circuit une fois 💪 ;
+  //  - s'il reste du temps : compléter avec des outils.
+  const { regressions } = useBlocages();
+  const outilsDe = (e: ElementSeance): ElementSeance[] => {
+    const liste = [
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl).map((o) => ({ ...o, type: 'outil' as const })),
+      ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
     ];
-    const { paires, seuls } = formerBiSets(propres, (e) => zones[e.moduleId]);
+    return liste.map((o) => ({
+      moduleId: `${e.moduleId}::${o.type}::${slug(o.nom)}`,
+      exercice: { id: slug(o.nom), nom: o.nom, videoUrl: o.videoUrl, consigne: '', critereValidation: '' } as unknown as ElementSeance['exercice'],
+      libelleNiveau: `${o.type === 'outil' ? 'Outil' : 'Régression'} · ${e.exercice.nom}`,
+      couleur: e.couleur, brancheJournal: e.brancheJournal, aRetravailler: false, bloc: 'Outils', outilDe: e.moduleId,
+    }));
+  };
+  function renderAmenagee() {
+    const enArmure = elements.some((e) => e.essentiel && e.brancheJournal === 'tronc');
+    const echauffement = enArmure ? ECHAUFFEMENT_ARMURE_MIN : ECHAUFFEMENT_BRANCHES_MIN;
+    const objectifs = elements.filter((e) => e.essentiel && !e.recuperation).map((e) => {
+      const perfs = parModule.get(e.moduleId) ?? [];
+      const mode = modeSuivi(e.moduleId, e.exercice.critereValidation);
+      const max = maximumConnu(perfs);
+      const phase = phaseObjectif({
+        propre: techniqueOk.has(e.moduleId), mode,
+        maxReps: max ? max.valeur : null, maxSec: meilleureTenue(perfs),
+        cibleSec: mode === 'temps' ? baseCircuit(e.moduleId, e.exercice.critereValidation, 'temps').valeur : null,
+      });
+      return { ...e, phase };
+    });
+    const recups = elements.filter((e) => e.recuperation);
+    const autres = elements.filter((e) => !e.essentiel && !e.recuperation);
+    // Bi-sets : objectifs en phase bi-set, appariés entre eux (pousser / tirer…) ;
+    // un objectif sans partenaire prend sa régression.
+    const enBiSet = objectifs.filter((o) => o.phase === 'bisets');
+    const { paires, seuls: sansPartenaire } = formerBiSets(enBiSet, (e) => zones[e.moduleId]);
+    const pairesRegression = sansPartenaire
+      .map((o) => [o, outilsDe(o).find((t) => t.moduleId.includes('::regression::'))] as const)
+      .filter((x): x is readonly [typeof x[0], ElementSeance] => !!x[1]);
+    // Sans partenaire ni régression : l'objectif reste en séries.
+    const seulsEnSeries = sansPartenaire.filter((o) => !pairesRegression.some(([a]) => a.moduleId === o.moduleId)).map((o) => ({ ...o, phase: 'series' as PhaseObjectif }));
+    // Outils au service des objectifs pas encore à l'aise (phases outils et
+    // 40/90), pris tour à tour d'un objectif à l'autre, tant qu'il reste du temps.
+    const parObjectif = objectifs.filter((o) => o.phase === 'outils' || o.phase === 'quarante').map(outilsDe);
+    const candidatsOutils: ElementSeance[] = [];
+    for (let i = 0; parObjectif.some((l) => l[i]); i += 1) for (const l of parObjectif) if (l[i] && !candidatsOutils.some((x) => x.exercice.nom === l[i].exercice.nom)) candidatsOutils.push(l[i]);
+    const dureeFixe = echauffement + recups.length * DUREES.recuperation + autres.length * DUREES.exercice
+      + objectifs.reduce((t, o) => t + (o.phase === 'quarante' ? DUREES.quaranteNonante : o.phase === 'bisets' ? DUREES.biSet / 2 : DUREES.exercice), 0);
+    const budgetOutils = Math.max(0, dureeChoisie - dureeFixe);
+    // 💪 d'abord (circuit, plus court), puis en découverte.
+    const tries = [...candidatsOutils.filter((t) => techniqueOk.has(t.moduleId)), ...candidatsOutils.filter((t) => !techniqueOk.has(t.moduleId))];
+    const outils = tries.slice(0, Math.max(objectifs.some((o) => o.phase === 'outils') ? 2 : 0, Math.floor(budgetOutils / DUREES.outil)));
+    const outilsRestants = candidatsOutils.length - outils.length;
+    const complements = [...outils, ...autres];
+    const aDecouvrir = complements.filter((e) => !techniqueOk.has(e.moduleId));
+    const propres = complements.filter((e) => techniqueOk.has(e.moduleId));
     const circuitOk = propres.length >= CIRCUIT_MIN;
-    const biOk = paires.length > 0;
-    const choix = formatBloc === 'circuit' && circuitOk ? 'circuit' : formatBloc === 'bisets' && biOk ? 'bisets' : formatBloc === 'unparun' ? 'unparun'
-      : circuitOk ? 'circuit' : biOk ? 'bisets' : 'unparun';
+    const choix = formatBloc === 'unparun' || !circuitOk ? 'unparun' : 'circuit';
     const dansCircuit = choix === 'circuit' ? propres.slice(0, CIRCUIT_MAX) : [];
-    const horsCircuit = choix === 'circuit' ? propres.slice(CIRCUIT_MAX) : [];
-    const dureeFormats = propres.length === 0 ? 0
-      : choix === 'circuit' ? dureeCircuit(dansCircuit.length, 3) + DUREES.finFormat + horsCircuit.length * DUREES.exercice
-      : choix === 'bisets' ? paires.length * DUREES.biSet + DUREES.finFormat + seuls.length * DUREES.exercice
-      : propres.length * DUREES.exercice;
-    const total = (prioritaires.length + aDecouvrir.length) * DUREES.exercice + dureeFormats + recups.length * DUREES.recuperation;
+    const horsCircuit = choix === 'circuit' ? propres.slice(CIRCUIT_MAX) : propres;
+
+    const dureeObjectifs = objectifs.reduce((t, o) => t + (o.phase === 'quarante' ? DUREES.quaranteNonante : o.phase === 'bisets' ? DUREES.biSet / 2 : DUREES.exercice), 0) + (paires.length + pairesRegression.length > 0 ? DUREES.finFormat : 0);
+    const dureeItem = (e: ElementSeance) => (e.outilDe ? DUREES.outil : DUREES.exercice);
+    const dureeComplements = aDecouvrir.reduce((t, e) => t + dureeItem(e), 0) + (dansCircuit.length > 0 ? dureeCircuit(dansCircuit.length, 3) + DUREES.finFormat : 0) + horsCircuit.reduce((t, e) => t + dureeItem(e), 0);
+    const total = echauffement + dureeObjectifs + dureeComplements + recups.length * DUREES.recuperation;
+    // Temps restant : on propose de compléter avec les outils des objectifs déjà à l'aise.
+    const reste = dureeChoisie - total;
+    const outilsEnPlus = reste >= 10 ? objectifs.filter((o) => o.phase === 'bisets' || o.phase === 'series' || o.phase === 'inconnu').flatMap(outilsDe)
+      .filter((t) => !complements.some((c) => c.exercice.nom === t.exercice.nom)) : [];
+
+    const ligneObjectif = (o: ElementSeance & { phase: PhaseObjectif }) => ligne(o, { isole: true, defaut: o.phase === 'quarante' ? 'quarante' : 'series' });
     return (
       <>
-        <p style={{ fontSize: 12.5, color: total > dureeChoisie ? '#FFC24B' : COULEURS.texteAtt, margin: '0 0 4px' }}>
-          ≈ {total} min prévues pour {formaterDuree(dureeChoisie)}{total > dureeChoisie ? ' : retire un exercice, ou garde le reste pour une autre séance.' : '.'}
+        <p style={{ fontSize: 12.5, color: total > dureeChoisie + 5 ? '#FFC24B' : COULEURS.texteAtt, margin: '0 0 4px' }}>
+          ≈ {total} min prévues pour {formaterDuree(dureeChoisie)}, échauffement compris{total > dureeChoisie + 5 ? ' : retire un exercice, ou garde le reste pour une autre séance.' : '.'}
         </p>
-        <SeanceTestMax elements={elements} />
+        <SeanceTestMax elements={[...objectifs, ...complements]} />
 
-        {prioritaires.length > 0 && (
-          <>
-            {titreBloc(prioritaires[0].bloc, '#ff00aa', `≈ ${prioritaires.length * DUREES.exercice} min`)}
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Isolé, en séries classiques, le temps d'avoir une technique propre. Touche 💪 quand c'est le cas : il pourra entrer dans un format.</p>
-            {liste(prioritaires.map((e) => ligne(e, { isole: true })))}
-          </>
-        )}
+        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
+        <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 6px', border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '10px 12px' }}>
+          {enArmure ? 'Échauffement articulaire de base avant de commencer.' : `Au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes de routines avant de commencer.`}
+        </p>
 
-        {aDecouvrir.length > 0 && (
+        {objectifs.length > 0 && (
           <>
-            {titreBloc('À découvrir', COULEURS.texteAtt, `≈ ${aDecouvrir.length * DUREES.exercice} min`)}
-            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Sans format : touche 💪 quand ta technique est propre pour l'utiliser dans un format.</p>
-            {liste(aDecouvrir.map((e) => ligne(e, { retirable: true })))}
-          </>
-        )}
-
-        {propres.length > 0 && (
-          <>
-            {titreBloc('Technique propre 💪', '#00FF91', `≈ ${dureeFormats} min`)}
-            {(circuitOk || biOk) && (
-              <div role="radiogroup" aria-label="Format du bloc" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-                {([['circuit', 'Circuit', circuitOk], ['bisets', 'Bi-sets', biOk], ['unparun', 'Un par un · 40/90', true]] as const).filter(([, , possible]) => possible).map(([cle, label]) => (
-                  <button key={cle} type="button" role="radio" aria-checked={choix === cle} onClick={() => setFormatBloc(cle)}
-                    style={{ minHeight: 36, padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                      border: `1px solid ${choix === cle ? '#00FF91' : COULEURS.bordure}`, background: choix === cle ? 'rgba(0,255,145,0.15)' : 'transparent',
-                      color: choix === cle ? COULEURS.texte : COULEURS.texteAtt }}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {(!circuitOk || !biOk) && (
-              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 8px', lineHeight: 1.45 }}>
-                {[!circuitOk && `circuit dès ${CIRCUIT_MIN} exercices 💪`, !biOk && 'bi-sets avec une paire qui s\'oppose (pousser / tirer, chaîne antérieure / postérieure)'].filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase())}.
-              </p>
-            )}
-            {choix === 'circuit' && (
-              <>
-                <CircuitSeance elements={dansCircuit} />
-                {liste(dansCircuit.map((e) => ligne(e, { dansFormat: 'circuit', retirable: true })))}
-                {horsCircuit.length > 0 && (
+            {titreBloc(objectifs[0].bloc, '#ff00aa', `≈ ${dureeObjectifs} min`)}
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Jamais en circuit. Selon où tu en es : d'abord ses outils, puis 40/90, puis bi-sets.</p>
+            {liste([...objectifs.filter((o) => o.phase !== 'bisets'), ...seulsEnSeries].map(ligneObjectif))}
+            {[...paires.map(([a1, a2]) => [a1, a2] as const), ...pairesRegression].map(([a1, a2], i) => (
+              <div key={a1.moduleId} style={{ border: '1px solid rgba(255,0,170,0.4)', borderRadius: 14, padding: 8, marginTop: 8 }}>
+                <p style={{ fontSize: 12, color: '#ff00aa', fontWeight: 700, margin: '2px 4px 4px' }}>Bi-set {i + 1}</p>
+                {a2 ? (
                   <>
-                    <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 6px' }}>Au-delà de {CIRCUIT_MAX} exercices, un par un :</p>
-                    {liste(horsCircuit.map((e) => ligne(e, { retirable: true })))}
-                  </>
-                )}
-              </>
-            )}
-            {choix === 'bisets' && (
-              <>
-                {paires.map(([a1, a2], i) => (
-                  <div key={a1.moduleId} style={{ border: '1px solid rgba(0,255,145,0.35)', borderRadius: 14, padding: 8, marginBottom: 8 }}>
-                    <p style={{ fontSize: 12, color: '#00FF91', fontWeight: 700, margin: '2px 4px 4px' }}>Bi-set {i + 1}</p>
                     <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 4px 8px', lineHeight: 1.45 }}>
                       Une série de « {a1.exercice.nom} », puis une série de « {a2.exercice.nom} » : l'un récupère pendant que l'autre travaille.
                     </p>
-                    {liste([ligne(a1, { dansFormat: 'bi-set', retirable: true }), ligne(a2, { dansFormat: 'bi-set', retirable: true })])}
-                  </div>
-                ))}
-                {seuls.length > 0 && (
+                    {liste([ligneObjectif(a1), ligne(a2, { dansFormat: 'bi-set' })])}
+                  </>
+                ) : (
                   <>
-                    <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '6px 0 6px' }}>Sans partenaire, un par un :</p>
-                    {liste(seuls.map((e) => ligne(e, { retirable: true })))}
+                    <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 4px 8px' }}>Pas de partenaire aujourd'hui : en séries.</p>
+                    {liste([ligneObjectif(a1)])}
                   </>
                 )}
+              </div>
+            ))}
+          </>
+        )}
+
+        {complements.length > 0 && (
+          <>
+            {titreBloc(outils.length > 0 ? 'Outils et compléments' : 'Compléments', '#00FF91', `≈ ${dureeComplements} min`)}
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>
+              Isolés tant qu'ils sont en découverte ; touche 💪 quand ta technique est propre : {circuitOk ? 'ils passent en circuit.' : `dès ${CIRCUIT_MIN}, ils passent en circuit.`}
+            </p>
+            {aDecouvrir.length > 0 && liste(aDecouvrir.map((e) => ligne(e, { retirable: !e.outilDe })))}
+            {propres.length > 0 && (
+              <>
+                {circuitOk && (
+                  <div role="radiogroup" aria-label="Format" style={{ display: 'flex', gap: 6, margin: '10px 0 6px' }}>
+                    {([['circuit', 'Circuit'], ['unparun', 'Un par un']] as const).map(([cle, label]) => (
+                      <button key={cle} type="button" role="radio" aria-checked={choix === cle} onClick={() => setFormatBloc(cle)}
+                        style={{ minHeight: 36, padding: '7px 14px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                          border: `1px solid ${choix === cle ? '#00FF91' : COULEURS.bordure}`, background: choix === cle ? 'rgba(0,255,145,0.15)' : 'transparent', color: choix === cle ? COULEURS.texte : COULEURS.texteAtt }}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {dansCircuit.length > 0 && (
+                  <>
+                    <CircuitSeance elements={dansCircuit} />
+                    {liste(dansCircuit.map((e) => ligne(e, { dansFormat: 'circuit', retirable: !e.outilDe })))}
+                  </>
+                )}
+                {horsCircuit.length > 0 && <div style={{ marginTop: 8 }}>{liste(horsCircuit.map((e) => ligne(e, { retirable: !e.outilDe })))}</div>}
               </>
             )}
-            {choix === 'unparun' && liste(propres.map((e) => ligne(e, { retirable: true })))}
           </>
+        )}
+
+        {outilsEnPlus.length > 0 && (
+          <>
+            {titreBloc('Pour compléter', COULEURS.texteAtt, `il te reste ≈ ${reste} min`)}
+            <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>Si tu as le temps : les outils de tes objectifs.</p>
+            {liste(outilsEnPlus.slice(0, 4).map((e) => ligne(e)))}
+          </>
+        )}
+        {outilsRestants > 0 && (
+          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
+            {outilsRestants} autre{outilsRestants > 1 ? 's' : ''} outil{outilsRestants > 1 ? 's' : ''} pour tes objectifs, pour une autre séance ou si tu allonges celle-ci.
+          </p>
         )}
 
         {recups.length > 0 && (
@@ -582,7 +641,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 // ouvert, une rangée d'actions et un seul panneau à la fois.
 type Panneau = 'noter' | 'format' | 'details';
 
-function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie, dansFormat, isole, onRetirer, renderEnvoi }: {
+function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie, dansFormat, isole, onRetirer, renderEnvoi, defaut }: {
+  defaut?: 'quarante' | 'series';
   element: ElementSeance; numero: number; autres: ElementSeance[]; fait: boolean; ouvert: boolean;
   onBasculer: () => void; onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: (moduleId: string) => void;
   dansFormat?: string; // l'exercice suit le format du bloc (circuit, bi-set)
@@ -623,7 +683,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.exercice.nom}</span>
           <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? 'Objectif · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? `Objectif${e.phase ? ` · ${LIBELLES_PHASE[e.phase]}` : ''} · ` : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
@@ -667,7 +727,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
             {panneau === 'noter' && !e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
             {panneau === 'format' && aFormat && (dansFormat
               ? <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>Cet exercice fait partie de ton {dansFormat} : suis le format du bloc. Note tes séries ici si tu veux.</p>
-              : <FormatExercice element={e} autres={autres} isole={isole} />)}
+              : <FormatExercice element={e} autres={autres} isole={isole} defaut={defaut} />)}
             {panneau === 'details' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 11, color: e.couleur, letterSpacing: 0.8, fontWeight: 600 }}>{e.recuperation ? 'OUTIL SANTÉ' : e.libelleNiveau.toUpperCase()}</span>
@@ -678,7 +738,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
                   {!e.recuperation && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: COULEURS.texteAtt }}><BoutonCoeur moduleId={e.moduleId} /> J'aime</span>}
                 </div>
                 {!e.recuperation && <BoutonBlocage moduleId={e.moduleId} exercice={e.exercice} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie ? () => onTheorie(e.moduleId) : undefined} />}
-                {!e.recuperation && renderEnvoi?.(e)}
+                {!e.recuperation && !e.outilDe && renderEnvoi?.(e)}
                 {onRetirer && (
                   <button type="button" onClick={onRetirer} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
                     <X size={13} /> Retirer de ma séance

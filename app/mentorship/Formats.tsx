@@ -332,7 +332,7 @@ function Depliable({ titre, couleur, children }: { titre: string; couleur: strin
 // --- Format proposé sous un exercice de la séance ---
 type Variante = 'libre' | 'series' | 'quarante';
 
-export function FormatExercice({ element, autres, isole }: { element: ElementSeance; autres: ElementSeance[]; isole?: boolean }) {
+export function FormatExercice({ element, autres, isole, defaut }: { element: ElementSeance; autres: ElementSeance[]; isole?: boolean; defaut?: 'quarante' | 'series' }) {
   const { ressentis, zones, techniqueOk, basculerTechnique, etapeDe } = useFormats();
   const { parModule, ajouter } = usePerfs();
   const { regressions } = useBlocages();
@@ -427,7 +427,7 @@ export function FormatExercice({ element, autres, isole }: { element: ElementSea
         && maximumConnu(parModule.get(a.moduleId) ?? []) !== null;
     });
     const quaranteDOffice = premier4090?.moduleId === moduleId;
-    const choix: Variante = variante ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
+    const choix: Variante = variante ?? (defaut === 'quarante' && repsPossible && maximum ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
 
     if (etape === 'decouverte') {
       contenu = <p style={{ ...texteCorps, margin: 0 }}>{famille === 'mobilite'

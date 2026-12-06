@@ -16,3 +16,24 @@ describe('formerBiSets', () => {
 describe('dureeCircuit', () => {
   it('3 exercices, 3 tours : 18 min', () => expect(dureeCircuit(3, 3)).toBe(18));
 });
+
+import { phaseObjectif } from './mentorship-seance';
+describe('phaseObjectif', () => {
+  it('sans 💪 : outils', () => expect(phaseObjectif({ propre: false, mode: 'reps', maxReps: 10, maxSec: null })).toBe('outils'));
+  it('répétitions : 0 / 2 / 5', () => {
+    expect(phaseObjectif({ propre: true, mode: 'reps', maxReps: 0, maxSec: null })).toBe('outils');
+    expect(phaseObjectif({ propre: true, mode: 'reps', maxReps: 2, maxSec: null })).toBe('quarante');
+    expect(phaseObjectif({ propre: true, mode: 'reps', maxReps: 5, maxSec: null })).toBe('bisets');
+  });
+  it('maximum inconnu', () => expect(phaseObjectif({ propre: true, mode: 'reps', maxReps: null, maxSec: null })).toBe('inconnu'));
+  it('tenues : 8 / 15 / 25 s', () => {
+    expect(phaseObjectif({ propre: true, mode: 'tenue', maxReps: null, maxSec: 8 })).toBe('outils');
+    expect(phaseObjectif({ propre: true, mode: 'tenue', maxReps: null, maxSec: 15 })).toBe('series');
+    expect(phaseObjectif({ propre: true, mode: 'tenue', maxReps: null, maxSec: 25 })).toBe('bisets');
+  });
+  it('temps cumulé relatif à l’objectif (5 min)', () => {
+    expect(phaseObjectif({ propre: true, mode: 'temps', maxReps: null, maxSec: 60, cibleSec: 300 })).toBe('outils');
+    expect(phaseObjectif({ propre: true, mode: 'temps', maxReps: null, maxSec: 150, cibleSec: 300 })).toBe('series');
+    expect(phaseObjectif({ propre: true, mode: 'temps', maxReps: null, maxSec: 240, cibleSec: 300 })).toBe('bisets');
+  });
+});

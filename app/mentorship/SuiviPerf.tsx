@@ -83,8 +83,15 @@ export const NOTE_4090 = '40/90';
 
 export function modeSuivi(moduleId: string, critere?: string): ModeSuivi {
   const domaine = moduleId.split('-')[0];
-  if (domaine === 'locomotion' || domaine === 'connexion') return 'temps';
   const c = (critere ?? '').toLowerCase();
+  if (domaine === 'locomotion') return 'temps';
+  // Connexion : des répétitions (dribbles, passes, touches…) ou une tenue /
+  // un temps de travail efficace (ballon sur le front, brain work…).
+  if (domaine === 'connexion') {
+    if (/répétition|dribble|passe|touche|rebond|jongl|lancer|\breps?\b/.test(c)) return 'reps';
+    if (/seconde|\d\s?s\b|tenue|maintien/.test(c)) return 'tenue';
+    return 'temps';
+  }
   if (/isométrie|temps de suspension|maintien/.test(c)) return 'tenue';
   if (/minutes cumulées|routine|séquence/.test(c)) return 'temps';
   if (/répétition|passage|transition|kick|reps/.test(c)) return 'reps';
