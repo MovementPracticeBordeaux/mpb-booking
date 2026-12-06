@@ -97,10 +97,12 @@ export function slug(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-// Routines d'échauffement validées par Sylvain (06/12/2026). Choix de la
-// routine du jour : haut du corps si la priorité est Force ou Figures, bas
-// du corps pour Flexibilité ou Locomotion ; la version 1 ou 2 alterne d'un
-// jour à l'autre. Armure : la routine matinale débutant (proposition à valider).
+// Échauffement (décisions de Sylvain, 06/12/2026) : d'abord un échauffement
+// général du corps, adaptable à toute séance (vidéo à venir de Sylvain), puis
+// une routine spécifique : haut du corps si la priorité est Force ou Figures,
+// bas du corps pour Flexibilité ou Locomotion ; Armure ou sans priorité : en
+// alternance d'un jour à l'autre. Dans chaque zone, les routines alternent.
+export const ECHAUFFEMENT_GENERAL: { nom: string; videoUrl: string | null } = { nom: 'Échauffement général du corps', videoUrl: null };
 export const ROUTINES_ECHAUFFEMENT = {
   haut: [
     { nom: 'Routine haut du corps', videoUrl: 'https://youtu.be/V6JDf7t7vPQ' },
@@ -108,15 +110,13 @@ export const ROUTINES_ECHAUFFEMENT = {
   ],
   bas: [
     { nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' },
-    { nom: 'Routine bas du corps 2', videoUrl: 'https://youtu.be/AFBbywF5TM0' },
+    { nom: 'Routine matinale débutant', videoUrl: 'https://youtu.be/rV_mP7Xs46I' }, // accès au squat, bas du corps
   ],
-  armure: [{ nom: 'Routine matinale débutant', videoUrl: 'https://youtu.be/rV_mP7Xs46I' }],
 } as const;
 
 export function routineEchauffement(p: { armure: boolean; priorite?: string | null; jour: number }): { nom: string; videoUrl: string } {
-  if (p.armure) return ROUTINES_ECHAUFFEMENT.armure[0];
-  const zone = p.priorite === 'force' || p.priorite === 'figures' ? 'haut'
-    : p.priorite === 'flexibilite' || p.priorite === 'locomotion' ? 'bas'
+  const zone = !p.armure && (p.priorite === 'force' || p.priorite === 'figures') ? 'haut'
+    : !p.armure && (p.priorite === 'flexibilite' || p.priorite === 'locomotion') ? 'bas'
     : p.jour % 2 === 0 ? 'haut' : 'bas';
   const l = ROUTINES_ECHAUFFEMENT[zone];
   return l[Math.floor(p.jour / 2) % l.length];

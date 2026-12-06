@@ -11,7 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -369,15 +369,21 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
         {(() => {
           const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
-          return (
-            <button type="button" onClick={() => onOuvrirVideo(r.videoUrl, r.nom)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 56, margin: '0 0 6px', padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,194,75,0.5)', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
-              <span style={{ flexShrink: 0, width: 32, height: 32, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Play size={15} color="#FFC24B" fill="#FFC24B" /></span>
+          const carte = (nom: string, detail: string, url: string | null) => (
+            <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
+              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 52, margin: '0 0 6px', padding: '9px 12px', borderRadius: 12, border: '1px solid rgba(255,194,75,0.5)', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+              <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ color: '#FFC24B', fontSize: 13, fontWeight: 700 }}>1</span>}</span>
               <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: COULEURS.texte }}>{r.nom}</span>
-                <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{enArmure ? 'Échauffement articulaire de base' : `Au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes avant de commencer`}</span>
+                <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{nom}</span>
+                <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{detail}</span>
               </span>
             </button>
+          );
+          return (
+            <>
+              {carte(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
+              {carte(r.nom, enArmure ? 'Puis la routine du jour' : `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
+            </>
           );
         })()}
 

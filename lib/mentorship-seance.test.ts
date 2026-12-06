@@ -40,7 +40,10 @@ describe('phaseObjectif', () => {
 
 import { routineEchauffement } from './mentorship-seance';
 describe('routineEchauffement', () => {
-  it('Armure : routine matinale', () => expect(routineEchauffement({ armure: true, jour: 3 }).nom).toBe('Routine matinale débutant'));
+  it('Armure : haut et bas du corps en alternance', () => {
+    expect(routineEchauffement({ armure: true, jour: 0 }).nom).toMatch(/haut/);
+    expect(routineEchauffement({ armure: true, jour: 1 }).nom).toMatch(/bas|matinale/);
+  });
   it('Force : haut du corps ; Flexibilité : bas du corps', () => {
     expect(routineEchauffement({ armure: false, priorite: 'force', jour: 0 }).nom).toMatch(/haut/);
     expect(routineEchauffement({ armure: false, priorite: 'flexibilite', jour: 0 }).nom).toMatch(/bas/);
