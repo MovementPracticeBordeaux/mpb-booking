@@ -37,3 +37,12 @@ describe('phaseObjectif', () => {
     expect(phaseObjectif({ propre: true, mode: 'temps', maxReps: null, maxSec: 240, cibleSec: 300 })).toBe('bisets');
   });
 });
+
+import { routineEchauffement } from './mentorship-seance';
+describe('routineEchauffement', () => {
+  it('Armure : routine matinale', () => expect(routineEchauffement({ armure: true, jour: 3 }).nom).toBe('Routine matinale débutant'));
+  it('Force : haut du corps ; Flexibilité : bas du corps', () => {
+    expect(routineEchauffement({ armure: false, priorite: 'force', jour: 0 }).nom).toMatch(/haut/);
+    expect(routineEchauffement({ armure: false, priorite: 'flexibilite', jour: 0 }).nom).toMatch(/bas/);
+  });
+});

@@ -11,7 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -367,9 +367,19 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         <SeanceTestMax elements={[...objectifs, ...complements]} />
 
         {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
-        <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 6px', border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '10px 12px' }}>
-          {enArmure ? 'Échauffement articulaire de base avant de commencer.' : `Au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes de routines avant de commencer.`}
-        </p>
+        {(() => {
+          const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
+          return (
+            <button type="button" onClick={() => onOuvrirVideo(r.videoUrl, r.nom)}
+              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 56, margin: '0 0 6px', padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,194,75,0.5)', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
+              <span style={{ flexShrink: 0, width: 32, height: 32, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Play size={15} color="#FFC24B" fill="#FFC24B" /></span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: COULEURS.texte }}>{r.nom}</span>
+                <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{enArmure ? 'Échauffement articulaire de base' : `Au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes avant de commencer`}</span>
+              </span>
+            </button>
+          );
+        })()}
 
         {objectifs.length > 0 && (
           <>

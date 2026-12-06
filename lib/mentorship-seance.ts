@@ -96,3 +96,28 @@ export const ECHAUFFEMENT_ARMURE_MIN = 10;
 export function slug(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
+
+// Routines d'échauffement validées par Sylvain (06/12/2026). Choix de la
+// routine du jour : haut du corps si la priorité est Force ou Figures, bas
+// du corps pour Flexibilité ou Locomotion ; la version 1 ou 2 alterne d'un
+// jour à l'autre. Armure : la routine matinale débutant (proposition à valider).
+export const ROUTINES_ECHAUFFEMENT = {
+  haut: [
+    { nom: 'Routine haut du corps', videoUrl: 'https://youtu.be/V6JDf7t7vPQ' },
+    { nom: 'Routine haut du corps 2', videoUrl: 'https://youtu.be/zO24IbMjuP8' },
+  ],
+  bas: [
+    { nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' },
+    { nom: 'Routine bas du corps 2', videoUrl: 'https://youtu.be/AFBbywF5TM0' },
+  ],
+  armure: [{ nom: 'Routine matinale débutant', videoUrl: 'https://youtu.be/rV_mP7Xs46I' }],
+} as const;
+
+export function routineEchauffement(p: { armure: boolean; priorite?: string | null; jour: number }): { nom: string; videoUrl: string } {
+  if (p.armure) return ROUTINES_ECHAUFFEMENT.armure[0];
+  const zone = p.priorite === 'force' || p.priorite === 'figures' ? 'haut'
+    : p.priorite === 'flexibilite' || p.priorite === 'locomotion' ? 'bas'
+    : p.jour % 2 === 0 ? 'haut' : 'bas';
+  const l = ROUTINES_ECHAUFFEMENT[zone];
+  return l[Math.floor(p.jour / 2) % l.length];
+}
