@@ -63,17 +63,36 @@ export default function EnvoiVideo({ noeudId, exerciceId, moduleId, couleur, ren
       setErreur("Ton navigateur ne permet pas de filmer ici. Choisis plutôt une vidéo déjà filmée.");
       return;
     }
-    try {
-      const flux = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: cote, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-        audio: false,
-      });
-      fluxRef.current = flux;
-      setEtat('camera');
-      setTimeout(() => { if (ecranRef.current) { ecranRef.current.srcObject = flux; ecranRef.current.play().catch(() => {}); } }, 0);
-    } catch {
-      setErreur("La caméra n'a pas pu s'ouvrir. Autorise l'accès à la caméra pour ce site, ou choisis une vidéo déjà filmée.");
+    // 1er essai : caméra choisie en 720p ; 2e essai, si l'appareil refuse ces
+    // réglages ou si la caméra est occupée : n'importe quelle caméra.
+    const essais: MediaStreamConstraints[] = [
+      { video: { facingMode: cote, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false },
+      { video: true, audio: false },
+    ];
+    let derniere: unknown = null;
+    for (const contraintes of essais) {
+      try {
+        const flux = await navigator.mediaDevices.getUserMedia(contraintes);
+        fluxRef.current = flux;
+        setEtat('camera');
+        setTimeout(() => { if (ecranRef.current) { ecranRef.current.srcObject = flux; ecranRef.current.play().catch(() => {}); } }, 0);
+        return;
+      } catch (e) {
+        derniere = e;
+        const nom = (e as { name?: string })?.name;
+        if (nom === 'NotAllowedError' || nom === 'SecurityError') break; // refus : inutile de réessayer
+      }
     }
+    const nom = (derniere as { name?: string })?.name ?? 'inconnue';
+    setErreur(
+      nom === 'NotAllowedError' || nom === 'SecurityError'
+        ? "L'accès à la caméra est refusé. Sur Android : touche le cadenas à gauche de l'adresse du site, puis Autorisations, et autorise la Caméra. Vérifie aussi dans les réglages du téléphone que ton navigateur a le droit d'utiliser la caméra. Sinon, choisis une vidéo déjà filmée."
+        : nom === 'NotFoundError'
+          ? "Aucune caméra trouvée sur cet appareil. Choisis une vidéo déjà filmée."
+          : nom === 'NotReadableError'
+            ? "La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie, ou choisis une vidéo déjà filmée."
+            : `La caméra n'a pas pu s'ouvrir (${nom}). Choisis une vidéo déjà filmée, et signale-le à Sylvain.`,
+    );
   }
 
   function commencer() {
