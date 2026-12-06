@@ -334,7 +334,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const parObjectif = objectifs.filter((o) => o.phase === 'outils' || o.phase === 'quarante').map(outilsDe);
     const candidatsOutils: ElementSeance[] = [];
     for (let i = 0; parObjectif.some((l) => l[i]); i += 1) for (const l of parObjectif) if (l[i] && !candidatsOutils.some((x) => x.exercice.nom === l[i].exercice.nom)) candidatsOutils.push(l[i]);
-    const dureeFixe = echauffement + recups.length * DUREES.recuperation + autres.length * DUREES.exercice
+    // Récupération (respiration) et stretch passif : hors du temps de séance.
+    const dureeFixe = echauffement + autres.length * DUREES.exercice
       + objectifs.reduce((t, o) => t + (o.phase === 'quarante' ? DUREES.quaranteNonante : o.phase === 'bisets' ? DUREES.biSet / 2 : DUREES.exercice), 0);
     const budgetOutils = Math.max(0, dureeChoisie - dureeFixe);
     // 💪 d'abord (circuit, plus court), puis en découverte.
@@ -352,7 +353,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const dureeObjectifs = objectifs.reduce((t, o) => t + (o.phase === 'quarante' ? DUREES.quaranteNonante : o.phase === 'bisets' ? DUREES.biSet / 2 : DUREES.exercice), 0) + (paires.length + pairesRegression.length > 0 ? DUREES.finFormat : 0);
     const dureeItem = (e: ElementSeance) => (e.outilDe ? DUREES.outil : DUREES.exercice);
     const dureeComplements = aDecouvrir.reduce((t, e) => t + dureeItem(e), 0) + (dansCircuit.length > 0 ? dureeCircuit(dansCircuit.length, 3) + DUREES.finFormat : 0) + horsCircuit.reduce((t, e) => t + dureeItem(e), 0);
-    const total = echauffement + dureeObjectifs + dureeComplements + recups.length * DUREES.recuperation;
+    const total = echauffement + dureeObjectifs + dureeComplements;
     // Temps restant : on propose de compléter avec les outils des objectifs déjà à l'aise.
     const reste = dureeChoisie - total;
     const outilsEnPlus = reste >= 10 ? objectifs.filter((o) => o.phase === 'bisets' || o.phase === 'series' || o.phase === 'inconnu').flatMap(outilsDe)
@@ -458,21 +459,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           </p>
         )}
 
-        {recups.length > 0 && (
-          <>
-            {titreBloc(recups[0].bloc, '#4FC3F7')}
-            {liste(recups.map((e) => ligne(e)))}
-          </>
-        )}
-
         {(() => {
           const passifs = objectifs.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
             .filter((t, i, l) => l.findIndex((x) => x.nom === t.nom) === i);
-          if (passifs.length === 0) return null;
+          if (passifs.length === 0 && recups.length === 0) return null;
           return (
             <>
-              {titreBloc('À distance de ta séance', '#C9A7FF')}
-              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Le stretch passif ne se fait pas au milieu d'une séance : plutôt à un autre moment de la journée.</p>
+              {titreBloc('En dehors de ta séance', '#C9A7FF', 'non compté')}
+              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Récupération et stretch passif : à un autre moment de la journée, pas au milieu de l'entraînement. Ils ne comptent pas dans la durée de ta séance.</p>
+              {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {passifs.map((t) => (
                   <button key={t.nom} type="button" onClick={() => onOuvrirVideo(t.videoUrl, t.nom)}
