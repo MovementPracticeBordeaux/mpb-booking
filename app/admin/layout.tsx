@@ -110,7 +110,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="zone-admin">
-      <style>{CSS_ADMIN}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS_ADMIN }} />
       <AdminNav badges={badges} />
       {children}
       <Suspense fallback={null}>

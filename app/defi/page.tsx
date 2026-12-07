@@ -409,12 +409,12 @@ export default async function DefiPage() {
 
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', padding: 20 }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @keyframes glow-defi-mythique {
           0%, 100% { text-shadow: 0 0 4px #FF3B30bb, 0 0 8px #FF2D78bb, 0 0 14px #8B5CF6aa; }
           50% { text-shadow: 0 0 8px #FF3B30dd, 0 0 16px #FF2D78dd, 0 0 26px #8B5CF6dd; }
         }
-      `}</style>
+      ` }} />
       <DefsEtoiles />
       <h1>🏆 Défis</h1>
       <DefiOnglets ongletDefi={ongletDefi} ongletClassement={ongletClassement} />

@@ -103,10 +103,10 @@ export default async function AdminStatistiquesPage() {
 
       {/* Sur grand écran, les blocs se répartissent sur deux colonnes au
           lieu de s'empiler dans une colonne étroite. */}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .grille-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 28px 32px; align-items: start; margin-bottom: 8px; }
         .bloc-stat { min-width: 0; }
-      `}</style>
+      ` }} />
       <div className="grille-stats">
         <div className="bloc-stat">
         <p style={{ fontSize: 13, fontWeight: 600, opacity: 0.8, marginBottom: 4 }}>Élèves actifs par formule</p>

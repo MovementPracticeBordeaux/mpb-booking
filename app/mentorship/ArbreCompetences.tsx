@@ -544,9 +544,9 @@ function MenuOnglets({ actif, onChange, aSignaler, visibles, nouveaux, admin }: 
 }) {
   return (
     <div style={{ display: 'flex', gap: 2, overflowX: 'auto', flex: '1 1 auto', minWidth: 0, alignSelf: 'stretch' }}>
-      <style>{`@keyframes mpbSignal { 0%, 100% { color: #ff00aa; text-shadow: 0 0 0 transparent; } 50% { color: #ffffff; text-shadow: 0 0 10px #ff00aa; } }
+      <style dangerouslySetInnerHTML={{ __html: `@keyframes mpbSignal { 0%, 100% { color: #ff00aa; text-shadow: 0 0 0 transparent; } 50% { color: #ffffff; text-shadow: 0 0 10px #ff00aa; } }
         .mpb-signal { animation: mpbSignal 1.6s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .mpb-signal { animation: none; color: #ff00aa !important; } }`}</style>
+        @media (prefers-reduced-motion: reduce) { .mpb-signal { animation: none; color: #ff00aa !important; } }` }} />
       {ONGLETS.filter((o) => admin || visibles.has(o.id)).map((o) => {
         const est = o.id === actif;
         const masque = !visibles.has(o.id);
@@ -605,9 +605,9 @@ function BarreNavigation({ onglet, onSection, signalerTheorie, nouveaux }: {
   return (
     <nav data-guide="onglets" aria-label="Navigation du Mentorat"
       style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 30, background: 'rgba(8,10,18,0.94)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderTop: `1px solid ${BLEU_INTERFACE}`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <style>{`@keyframes mpbSignalNav { 0%, 100% { color: #ff00aa; } 50% { color: #ffffff; } }
+      <style dangerouslySetInnerHTML={{ __html: `@keyframes mpbSignalNav { 0%, 100% { color: #ff00aa; } 50% { color: #ffffff; } }
         .mpb-signal-nav { animation: mpbSignalNav 1.6s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .mpb-signal-nav { animation: none; color: #ff00aa !important; } }`}</style>
+        @media (prefers-reduced-motion: reduce) { .mpb-signal-nav { animation: none; color: #ff00aa !important; } }` }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, maxWidth: 640, margin: '0 auto', padding: '6px 8px' }}>
         {SECTIONS.map((sec) => {
           const est = sec.id === active;

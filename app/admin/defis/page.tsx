@@ -40,12 +40,12 @@ export default async function AdminDefisPage({ searchParams }: { searchParams: {
 
   return (
     <main style={{ maxWidth: 1160, margin: '0 auto', padding: 20 }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @keyframes glow-defi-mythique {
           0%, 100% { text-shadow: 0 0 4px #FF3B30bb, 0 0 8px #FF2D78bb, 0 0 14px #8B5CF6aa; }
           50% { text-shadow: 0 0 8px #FF3B30dd, 0 0 16px #FF2D78dd, 0 0 26px #8B5CF6dd; }
         }
-      `}</style>
+      ` }} />
       <h1>Défi du mois</h1>
       <p style={{ fontSize: 13, opacity: 0.7 }}>
         Un défi partagé par tous, avec 3 niveaux de difficulté que chaque élève choisit lui-même selon sa

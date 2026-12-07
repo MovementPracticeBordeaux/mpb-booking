@@ -44,7 +44,7 @@ export default function NavBar({
         zIndex: 10,
       }}
     >
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .nav-liens { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
         .nav-burger { display: none; }
         .nav-panel-mobile { display: none; }
@@ -53,7 +53,7 @@ export default function NavBar({
           .nav-burger { display: block; }
           .nav-panel-mobile.ouvert { display: flex; }
         }
-      `}</style>
+      ` }} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '14px 20px', fontSize: 14 }}>
         <a href="/" style={{ display: 'flex', alignItems: 'center' }}>

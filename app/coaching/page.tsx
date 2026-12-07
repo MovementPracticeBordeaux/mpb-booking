@@ -54,12 +54,12 @@ const TEMOIGNAGES_COACHING: Temoignage[] = [
 export default function CoachingPage() {
   return (
     <main>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .img-coaching { width: 240px; height: 300px; display: block; }
         @media (max-width: 640px) {
           .img-coaching { width: 100% !important; max-width: 340px; height: 360px !important; margin: 0 auto; }
         }
-      `}</style>
+      ` }} />
 
       {/* HERO */}
       <section style={{ maxWidth: 720, margin: '0 auto', padding: '64px 20px 40px', textAlign: 'center' }}>

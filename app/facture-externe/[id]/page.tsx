@@ -20,7 +20,7 @@ export default async function FactureExternePage({ params }: { params: { id: str
 
   return (
     <div className="zone-facture" style={{ background: 'white', color: '#111', minHeight: '100vh' }}>
-      <style>{`@media print { body * { visibility: hidden !important; } .zone-facture, .zone-facture * { visibility: visible !important; } .zone-facture { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } @page { margin: 12mm; } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@media print { body * { visibility: hidden !important; } .zone-facture, .zone-facture * { visibility: visible !important; } .zone-facture { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } @page { margin: 12mm; } }` }} />
       <main style={{ maxWidth: 640, margin: '0 auto', padding: 32, fontFamily: 'sans-serif' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 32 }}>
           <div>
