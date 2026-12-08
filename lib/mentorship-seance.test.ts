@@ -42,7 +42,7 @@ import { routineEchauffement } from './mentorship-seance';
 describe('routineEchauffement', () => {
   it('Armure : haut et bas du corps en alternance', () => {
     expect(routineEchauffement({ armure: true, jour: 0 }).nom).toMatch(/haut/);
-    expect(routineEchauffement({ armure: true, jour: 1 }).nom).toMatch(/bas|matinale/);
+    expect(routineEchauffement({ armure: true, jour: 1 }).nom).toMatch(/bas/);
   });
   it('Force : haut du corps ; Flexibilité : bas du corps', () => {
     expect(routineEchauffement({ armure: false, priorite: 'force', jour: 0 }).nom).toMatch(/haut/);

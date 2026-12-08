@@ -110,7 +110,6 @@ export const ROUTINES_ECHAUFFEMENT = {
   ],
   bas: [
     { nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' },
-    { nom: 'Routine matinale débutant', videoUrl: 'https://youtu.be/rV_mP7Xs46I' }, // accès au squat, bas du corps
   ],
 } as const;
 
