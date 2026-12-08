@@ -26,30 +26,58 @@ import { CHARTE, Panneau, Etiquette, texteCorps, texteDiscret, BoutonPrincipal, 
 // --- Contexte : ressentis de l'élève et zones de mobilité ---
 type Ctx = {
   ressentis: Ressenti[]; ajouter: (r: Omit<Ressenti, 'cree_le'>) => Promise<boolean>; zones: Record<string, string>;
-  // Exercices dont l'élève a déclaré la technique propre (💪) : ils peuvent entrer dans le circuit.
+  // État de chaque objectif déclaré par l'élève (décision de Sylvain,
+  // 08/12/2026) : pas encore réalisable, réalisable (l'ancien 💪), atteint ;
+  // et objectif prioritaire (un pour l'Armure, puis un par branche au plus).
+  etats: Map<string, EtatObjectif>; prioritaires: Set<string>;
+  changerEtat: (moduleId: string, etat: EtatObjectif) => void;
+  basculerPrioritaire: (moduleId: string) => void;
+  // « Réalisable ou atteint » : ce qui ouvrait les formats avec le 💪.
   techniqueOk: Set<string>; basculerTechnique: (moduleId: string) => void;
   etapeDe: (moduleId: string) => Etape;
 };
-const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
+export type EtatObjectif = 'pas_encore' | 'realisable' | 'atteint';
+export type LigneEtat = { module_id: string; etat: EtatObjectif; prioritaire: boolean };
+const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, etats: new Map(), prioritaires: new Set(), changerEtat: () => {}, basculerPrioritaire: () => {}, techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
 
-export function FormatsProvider({ initiaux, zones, techniqueOkInitiale = [], children }: { initiaux: Ressenti[]; zones: Record<string, string>; techniqueOkInitiale?: string[]; children: ReactNode }) {
+// Branche d'un objectif (« armure », « force »…) : une priorité au plus par branche.
+export const brancheDe = (moduleId: string) => moduleId.split('-')[0];
+
+export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], techniqueOkInitiale = [], children }: { initiaux: Ressenti[]; zones: Record<string, string>; etatsInitiaux?: LigneEtat[]; techniqueOkInitiale?: string[]; children: ReactNode }) {
   const [ressentis, setRessentis] = useState(initiaux);
-  const [techniqueOk, setTechniqueOk] = useState(() => new Set(techniqueOkInitiale));
+  const [lignes, setLignes] = useState<Map<string, LigneEtat>>(() => {
+    const m = new Map<string, LigneEtat>();
+    for (const id of techniqueOkInitiale) m.set(id, { module_id: id, etat: 'realisable', prioritaire: false });
+    for (const l of etatsInitiaux) m.set(l.module_id, l);
+    return m;
+  });
+  const etats = new Map([...lignes].map(([k, v]) => [k, v.etat]));
+  const prioritaires = new Set([...lignes.values()].filter((l) => l.prioritaire).map((l) => l.module_id));
+  const techniqueOk = new Set([...lignes.values()].filter((l) => l.etat !== 'pas_encore').map((l) => l.module_id));
+
   // Affichage immédiat, enregistrement en arrière-plan ; en cas d'échec on revient en arrière.
-  function basculerTechnique(moduleId: string) {
-    const ok = !techniqueOk.has(moduleId);
-    const appliquer = (v: boolean) => setTechniqueOk((s) => { const n = new Set(s); if (v) n.add(moduleId); else n.delete(moduleId); return n; });
-    appliquer(ok);
+  function enregistrer(maj: LigneEtat[]) {
+    const avant = lignes;
+    setLignes((m) => { const n = new Map(m); for (const l of maj) n.set(l.module_id, l); return n; });
     void (async () => {
       const supabase = supabaseBrowser();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { error } = ok
-        ? await supabase.from('mentorship_technique_ok').upsert({ eleve_id: user.id, module_id: moduleId }, { onConflict: 'eleve_id,module_id', ignoreDuplicates: true })
-        : await supabase.from('mentorship_technique_ok').delete().eq('eleve_id', user.id).eq('module_id', moduleId);
-      if (error) appliquer(!ok);
+      const { error } = await supabase.from('mentorship_objectif_etat')
+        .upsert(maj.map((l) => ({ eleve_id: user.id, ...l, modifie_le: new Date().toISOString() })), { onConflict: 'eleve_id,module_id' });
+      if (error) setLignes(avant);
     })();
   }
+  const ligne = (moduleId: string): LigneEtat => lignes.get(moduleId) ?? { module_id: moduleId, etat: 'pas_encore', prioritaire: false };
+  function changerEtat(moduleId: string, etat: EtatObjectif) { enregistrer([{ ...ligne(moduleId), etat }]); }
+  function basculerPrioritaire(moduleId: string) {
+    const actuel = ligne(moduleId);
+    if (actuel.prioritaire) return enregistrer([{ ...actuel, prioritaire: false }]);
+    // Une seule priorité par branche : l'ancienne est retirée.
+    const anciennes = [...lignes.values()].filter((l) => l.prioritaire && brancheDe(l.module_id) === brancheDe(moduleId)).map((l) => ({ ...l, prioritaire: false }));
+    enregistrer([...anciennes, { ...actuel, prioritaire: true }]);
+  }
+  function basculerTechnique(moduleId: string) { changerEtat(moduleId, techniqueOk.has(moduleId) ? 'pas_encore' : 'realisable'); }
   async function ajouter(r: Omit<Ressenti, 'cree_le'>) {
     const supabase = supabaseBrowser();
     const { data: { user } } = await supabase.auth.getUser();
@@ -68,7 +96,7 @@ export function FormatsProvider({ initiaux, zones, techniqueOkInitiale = [], chi
     const r = ressentis.find((x) => x.module_id === moduleId);
     return etapeDepuisRessenti({ experience: !r || r.experience === 'decouvre' ? 'connais' : r.experience, sensation: r?.sensation ?? 'correct', technique: 'propre' });
   }
-  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, techniqueOk, basculerTechnique, etapeDe }}>{children}</FormatsContext.Provider>;
+  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, etats, prioritaires, changerEtat, basculerPrioritaire, techniqueOk, basculerTechnique, etapeDe }}>{children}</FormatsContext.Provider>;
 }
 export function useFormats() { return useContext(FormatsContext); }
 
@@ -371,19 +399,11 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
   const entete = (
     <Etiquette icone={<Gauge size={14} />} couleur={couleur}
       droite={dernier && !due ? <LienDiscret onClick={() => setQuestion('ouverte')}>Mon ressenti</LienDiscret> : undefined}>
-      {ok ? 'Choisis ton format' : 'Format'}
+      {defaut ? (defaut === 'quarante' && mode === 'reps' ? 'Format : 40/90' : 'Format : séries') : 'Format'}
     </Etiquette>
   );
-  // Sans 💪 : pas de format, juste la découverte et l'accès au 💪.
-  const verrou = !ok && (
-    <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 11px', borderRadius: 10, border: `1px dashed ${COULEURS.bordure}` }}>
-      <span style={{ flex: '1 1 180px', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.45 }}>Les formats se débloquent quand ta technique est propre.</span>
-      <button type="button" onClick={() => basculerTechnique(moduleId)}
-        style={{ fontSize: 13, fontWeight: 600, padding: '7px 12px', borderRadius: 999, border: '1px solid #00FF91', background: 'transparent', color: COULEURS.texte, cursor: 'pointer', fontFamily: 'inherit' }}>
-        💪 Ma technique est propre
-      </button>
-    </div>
-  );
+  // Plus de verrou : l'état de l'objectif (💪 / 🏆) oriente, sans bloquer.
+  const verrou = null;
   // Question due : une seule ligne, discrète, en haut du format.
   const rappelQuestion = due && (
     <button type="button" onClick={() => setQuestion('ouverte')}
@@ -429,7 +449,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
     const quaranteDOffice = premier4090?.moduleId === moduleId;
     const choix: Variante = variante ?? (defaut === 'quarante' && repsPossible && maximum ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
 
-    if (etape === 'decouverte') {
+    if (etape === 'decouverte' && !defaut) {
       contenu = <p style={{ ...texteCorps, margin: 0 }}>{famille === 'mobilite'
         ? "Pas de format pour l'instant : découvre le mouvement, une série à la fois, avec tout le temps qu'il faut entre chaque."
         : 'À ton rythme : des répétitions propres, et tu arrêtes la série avant que la forme se dégrade.'}</p>;
@@ -473,7 +493,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
       }
       contenu = (
         <>
-          {variantes.length > 1 && <Puces options={variantes} valeur={choix} onChange={setVariante} couleur={couleur} />}
+          {variantes.length > 1 && !defaut && <Puces options={variantes} valeur={choix} onChange={setVariante} couleur={couleur} />}
           {corps}
           {blocAlternance}
         </>
@@ -616,10 +636,8 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
 }
 
 // --- Circuit de la séance ---
-// Regroupe les exercices du jour à la technique déclarée propre (💪), dès
-// qu'il y en a au moins trois. Enchaînés dans l'ordre de la séance ; un tour =
+// Enchaîne les exercices donnés (3 à 5) dans l'ordre de la séance ; un tour =
 // tous les exercices, puis 3 min de récupération. 3 à 5 tours par défaut.
-// Ne remplace pas le format individuel des exercices.
 const COULEUR_CIRCUIT = '#029FD6';
 
 export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
@@ -648,7 +666,7 @@ export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
     }
   }, [restant, finRecup]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const exercices = elements.filter((e) => !e.recuperation && techniqueOk.has(e.moduleId)).map((e) => {
+  const exercices = elements.filter((e) => !e.recuperation).map((e) => {
     const base = baseCircuit(e.moduleId, e.exercice.critereValidation, modeSuivi(e.moduleId, e.exercice.critereValidation));
     return { e, base, valeur: ajustes[e.moduleId] ?? base.valeur };
   });
@@ -680,7 +698,7 @@ export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
         <span aria-hidden style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: `1.5px solid ${COULEUR_CIRCUIT}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COULEUR_CIRCUIT }}><Repeat size={16} /></span>
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Circuit</span>
-          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{exercices.length} exercices à la technique propre{tours > 0 ? ` · tour ${Math.min(tours + 1, 99)} en cours` : ''}</span>
+          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{exercices.length} exercices{tours > 0 ? ` · tour ${Math.min(tours + 1, 99)} en cours` : ''}</span>
         </span>
         {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} /> : <ChevronRight size={18} color={COULEURS.texteFaible} />}
       </button>
@@ -731,5 +749,46 @@ export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+// --- État d'un objectif : 💪 réalisable, 🏆 atteint (aucun allumé : pas
+// encore réalisable), ★ priorité. Un message explique chaque symbole au toucher.
+export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
+  pas_encore: 'Pas encore réalisable : ta séance te propose ses outils pour y arriver.',
+  realisable: '💪 Réalisable : tu le travailles isolé, en séries ou en 40/90, et ses outils complètent.',
+  atteint: '🏆 Atteint : consolide-le, ou envoie ta vidéo à Sylvain.',
+  priorite: '★ Ta priorité : ta séance commence par cet objectif.',
+  sans_priorite: 'Ce n\'est plus ta priorité.',
+};
+
+export function ControleEtat({ moduleId, avecPriorite = false, taille = 34, onMessage }: {
+  moduleId: string; avecPriorite?: boolean; taille?: number; onMessage?: (m: string) => void;
+}) {
+  const { etats, prioritaires, changerEtat, basculerPrioritaire } = useFormats();
+  const etat = etats.get(moduleId) ?? 'pas_encore';
+  const prio = prioritaires.has(moduleId);
+  const bouton = (allume: boolean, couleur: string, contenu: string, libelle: string, onClick: () => void) => (
+    <button type="button" aria-pressed={allume} aria-label={libelle} title={libelle} onClick={onClick}
+      style={{ flexShrink: 0, width: taille, height: taille, borderRadius: '50%', cursor: 'pointer', fontSize: taille * 0.47, lineHeight: 1, padding: 0,
+        border: `1.5px solid ${allume ? couleur : COULEURS.bordure}`, background: allume ? `${couleur}40` : 'transparent',
+        boxShadow: allume ? `0 0 10px ${couleur}70` : 'none', filter: allume ? 'none' : 'grayscale(1)', opacity: allume ? 1 : 0.5 }}>
+      {contenu}
+    </button>
+  );
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+      {avecPriorite && bouton(prio, '#FFC24B', '★', prio ? 'Ma priorité (toucher pour retirer)' : 'En faire ma priorité', () => {
+        basculerPrioritaire(moduleId); onMessage?.(MESSAGES_ETAT[prio ? 'sans_priorite' : 'priorite']);
+      })}
+      {bouton(etat !== 'pas_encore', '#00FF91', '💪', etat === 'pas_encore' ? 'Marquer réalisable' : 'Réalisable (toucher pour revenir à « pas encore »)', () => {
+        const n: EtatObjectif = etat === 'pas_encore' ? 'realisable' : 'pas_encore';
+        changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
+      })}
+      {bouton(etat === 'atteint', '#FFC24B', '🏆', etat === 'atteint' ? 'Atteint (toucher pour revenir à « réalisable »)' : 'Marquer atteint', () => {
+        const n: EtatObjectif = etat === 'atteint' ? 'realisable' : 'atteint';
+        changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
+      })}
+    </span>
   );
 }

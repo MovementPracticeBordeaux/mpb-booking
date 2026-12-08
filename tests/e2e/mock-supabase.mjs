@@ -27,7 +27,7 @@ function scenario(s) {
     objectifs_mentorship: objectifs,
     mentorship_bilan: s === 'nouveau' ? [] : [{ eleve_id: UID, experience: 'debut', points_forts: [], points_faibles: [], objectif: null, seances_semaine: '3', blessures: null }],
     mentorship_progression: [],
-    mentorship_perf: [], mentorship_technique_ok: [], mentorship_ressenti: [], mentorship_coeur: [],
+    mentorship_perf: [], mentorship_technique_ok: [], mentorship_objectif_etat: [], mentorship_ressenti: [], mentorship_coeur: [],
     mentorship_blocage: [], mentorship_priorite_jour: [], mentorship_revision: [], mentorship_options: [],
     mentorship_suivi_competence: [], mentorship_defi_valide: [], mentorship_qcm_tentative: [],
     historique_reps_sets: [], historique_figures: [], journal_entrainement: [], historique_locomotion: [],
@@ -47,7 +47,7 @@ function scenario(s) {
     const ex = ids.tronc['armure-1'].exercices;
     const id = (fin) => ex.find((m) => m.endsWith(fin));
     // scap : 3 rép. -> 40/90 ; hollow : 25 s -> bi-set (sans partenaire : séries) ; suspension : 💪 sans maximum ; deep squat sans 💪 -> outils.
-    db.mentorship_technique_ok = [id('scap-pushup-support'), id('hollow-hold'), id('suspension-active-passive-1')].map((m) => ({ eleve_id: UID, module_id: m, cree_le: now }));
+    db.mentorship_objectif_etat = [id('scap-pushup-support'), id('hollow-hold'), id('suspension-active-passive-1')].map((m) => ({ eleve_id: UID, module_id: m, etat: 'realisable', prioritaire: false }));
     const hier = new Date(Date.now() - 86400000).toISOString();
     db.mentorship_perf = [
       { id: randomUUID(), eleve_id: UID, module_id: id('scap-pushup-support'), series: 1, valeur: 3, unite: 'reps', charge_kg: null, cree_le: hier, test_max: true, note: null },

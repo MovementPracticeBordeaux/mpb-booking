@@ -14,7 +14,7 @@ import { CoeursProvider } from './Coeurs';
 import { BlocagesProvider } from './Blocages';
 import { etapesPrecedentes, type Blocage, type FicheChaine } from '@/lib/mentorship-blocage';
 import type { Ressenti } from '@/lib/mentorship-formats';
-import { FormatsProvider } from './Formats';
+import { FormatsProvider, type LigneEtat } from './Formats';
 import type { BilanEntree } from '@/lib/mentorship-bilan-entree';
 import { DOMAINE_COULEURS, DOMAINE_LABELS, COULEUR_TRONC, type Domaine } from '@/lib/mentorship-modules';
 
@@ -287,6 +287,9 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   // Exercices à la technique déclarée propre (💪) : ils peuvent entrer dans le circuit.
   const { data: techniqueOkData } = await supabase.from('mentorship_technique_ok').select('module_id').eq('eleve_id', user.id);
   const techniqueOk = (techniqueOkData ?? []).map((r) => r.module_id as string);
+  // État des objectifs (pas encore / réalisable / atteint) et priorités.
+  const { data: etatsData } = await supabase.from('mentorship_objectif_etat').select('module_id, etat, prioritaire').eq('eleve_id', user.id);
+  const etatsObjectifs = (etatsData ?? []) as LigneEtat[];
 
   const troncPublic = TRONC.map(noeudSansReponses);
   const branchesPublic = BRANCHES.map(noeudSansReponses);
@@ -316,7 +319,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
-      <FormatsProvider initiaux={ressentis} zones={zones} techniqueOkInitiale={techniqueOk}>
+      <FormatsProvider initiaux={ressentis} zones={zones} techniqueOkInitiale={techniqueOk} etatsInitiaux={etatsObjectifs}>
       <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}

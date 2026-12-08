@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks } from 'lucide-react';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
+import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
 import {
   ORDRE_DOMAINES,
@@ -736,6 +737,7 @@ export default function ArbreCompetences({
   // choix, une suggestion suit la méthode : Force ou Mobilité d'abord, en
   // alternance, puis la branche qu'elles servent une fois validées.
   const { parModule: perfsParModule } = usePerfs();
+  const { etats: etatsObjectifs, prioritaires: prioritairesObjectifs } = useFormats();
   const jourLocal = new Date().toDateString();
   const jourParisAuj = jourParisAujourdhui();
   // Séance terminée sur cet appareil depuis le chargement de la page.
@@ -1473,12 +1475,15 @@ export default function ArbreCompetences({
             const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
             const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
             const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
+            // « Envoyer ma vidéo » : quand l'élève a marqué un objectif atteint (🏆).
+            const atteints = etape.flatMap((n) => exercicesAValider(n).filter((ex) => etatsObjectifs.get(moduleIdExercice(n, ex)) === 'atteint' && statutExercice(n, ex) !== 'acquis').map((ex) => ({ n, ex })));
+            const aEnvoyer = atteints.find(({ n, ex }) => statutExercice(n, ex) !== 'en_attente');
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
               ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
                 action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
               { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
               { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
-              ...(qcmFait || avecQcm.length === 0 ? [{ texte: 'Envoyer ma vidéo quand un objectif est atteint', fait: videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
+              ...((qcmFait || avecQcm.length === 0) && atteints.length > 0 ? [{ texte: aEnvoyer ? `Envoyer ma vidéo : ${aEnvoyer.ex.nom}` : 'Vidéo envoyée à Sylvain', fait: !aEnvoyer && videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
             ];
             return (
               <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route"
@@ -1542,6 +1547,15 @@ export default function ArbreCompetences({
               </span>
             </button>
           )}
+          {(() => {
+            const etapeIds = new Set(noeudsEtapeEnCours().map((n) => n.id));
+            const prios = [...tronc, ...branches].filter((n) => etapeIds.has(n.id)).flatMap((n) => exercicesAValider(n).filter((ex) => prioritairesObjectifs.has(moduleIdExercice(n, ex))).map((ex) => ex.nom));
+            return (
+              <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '10px 0 0', lineHeight: 1.45 }}>
+                <span style={{ color: '#FFC24B' }}>★</span> {prios.length > 0 ? <>Ta priorité : <strong style={{ color: COULEURS.texte }}>{prios.join(', ')}</strong></> : 'Choisis ta priorité : touche ★ sur un objectif de ta séance.'}
+              </p>
+            );
+          })()}
           <button type="button" onClick={() => setPlaisirOuvert(true)} style={{ ...lienEspace, color: '#FF2D78' }}>
             <Heart size={16} /> Pour le plaisir · <span style={{ color: COULEURS.texteAtt, fontWeight: 400 }}>{coupsDeCoeur.length > 0 ? `${coupsDeCoeur.length} exercice${coupsDeCoeur.length > 1 ? 's' : ''} aimé${coupsDeCoeur.length > 1 ? 's' : ''}` : 'touche le ♥ d\'un exercice'}</span>
             <ChevronRight size={16} color={COULEURS.texteFaible} />
@@ -3186,6 +3200,20 @@ function BlocQCM({
   );
 }
 
+// Où j'en suis sur cet objectif (💪 réalisable, 🏆 atteint, ★ priorité).
+function EtatObjectifFiche({ moduleId }: { moduleId: string }) {
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 12.5, color: COULEURS.texteAtt }}>Où j'en suis :</span>
+        <ControleEtat moduleId={moduleId} avecPriorite taille={32} onMessage={setMessage} />
+      </div>
+      {message && <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: COULEURS.texte, lineHeight: 1.45 }}>{message}</p>}
+    </div>
+  );
+}
+
 // Fiche de niveau : on ne s'entraîne pas ici, on ajoute l'exercice à la
 // séance du jour (3 ajouts au maximum par séance).
 function BoutonAjoutSeance({ moduleId, dansSeance, couleur }: { moduleId: string; dansSeance: boolean; couleur: string }) {
@@ -3344,6 +3372,7 @@ function BlocExercice({
           {!estOutilSante && avecSuivi && (
             <SuiviPerf moduleId={moduleIdExercice(noeud, exercice)} couleur={teinte} critere={exercice.critereValidation} />
           )}
+          {!estOutilSante && !estAdmin && !estBonus && <EtatObjectifFiche moduleId={moduleIdExercice(noeud, exercice)} />}
           {!estOutilSante && !avecSuivi && !estAdmin && <BoutonAjoutSeance moduleId={moduleIdExercice(noeud, exercice)} dansSeance={!!dansSeance} couleur={teinte} />}
 
           {exercice.outils && exercice.outils.length > 0 && (

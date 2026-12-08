@@ -116,7 +116,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('armure');
   await etape('Séance du jour : s’ouvre en mode Aménagée avec échauffement et objectif', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir('Aménagée'); await voir('Échauffement'); await voir(/L'ESSENTIEL|L'essentiel/i);
+    await voir('Aménagée'); await voir('Échauffement'); await voir(/Format de ma séance/i);
     await voir(/≈ \d+ min prévues/);
   });
   await etape('Exercice : noter une série enregistre la perf', async () => {
@@ -127,14 +127,23 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await page.getByRole('button', { name: /^Noter/ }).last().click();
     await attendreEcriture('mentorship_perf');
   });
-  await etape('💪 : technique propre enregistrée, message affiché', async () => {
-    await page.locator('button[aria-pressed]').first().click();
-    await voir(/Technique propre/);
-    await attendreEcriture('mentorship_technique_ok');
+  await etape('État de l’objectif : 💪 réalisable, 🏆 atteint, ★ priorité enregistrés', async () => {
+    await page.getByRole('button', { name: 'Marquer réalisable' }).first().click();
+    await voir(/💪 Réalisable/);
+    await page.getByRole('button', { name: 'Marquer atteint' }).first().click();
+    await voir(/🏆 Atteint/);
+    await page.getByRole('button', { name: 'En faire ma priorité' }).first().click();
+    await voir(/★ Ta priorité/);
+    await attendreEcriture('mentorship_objectif_etat');
   });
-  await etape('Onglet Format : choix du format avec 💪', async () => {
-    await cliquer('Format');
-    await voir(/Choisis ton format|40\/90|Séries/);
+  await etape('Format de la séance : Circuit, Séries, 40/90, Bi-sets, Recommandé', async () => {
+    for (const f of ['Circuit', 'Séries', '40/90', 'Bi-sets', 'Recommandé']) { await page.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
+  });
+  await etape('Onglet Format : réglages de l’exercice, sans choix à l’intérieur', async () => {
+    const tab = page.getByRole('tab', { name: 'Format' }).first();
+    if (!(await tab.isVisible().catch(() => false))) { await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500); }
+    await page.getByRole('tab', { name: 'Format' }).first().click(); await page.waitForTimeout(400);
+    await voir(/Format : (40\/90|séries)/);
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
     await cliquer('Détails');
@@ -205,16 +214,14 @@ async function ouvrir(s, { guideVu = true } = {}) {
 
   // ---------- 3. Armure avec 💪 et maximums : phases ----------
   await ouvrir('armure-propre');
-  await etape('Phases de l’objectif : 40/90, séries, outils d’abord', async () => {
+  await etape('Recommandé : objectifs isolés et outils en circuit selon leur état', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir(/Objectif · 40\/90/); await voir(/Objectif · (Séries|Bi-set)/); await voir(/Outils d'abord/);
-    await voir(/OUTILS ET COMPLÉMENTS|Outils et compléments/i);
+    await voir(/OBJECTIFS|Objectifs/); await voir(/Pas encore réalisable/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
   });
   await etape('40/90 : le chrono démarre', async () => {
-    await page.getByText(/Objectif · 40\/90/).first().click(); await page.waitForTimeout(500);
-    await page.getByRole('tab', { name: 'Format' }).first().click().catch(() => {});
-    await cliquer('Format');
-    await voir(/40\/90/);
+    await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
+    await page.getByRole('tab', { name: 'Format' }).first().click();
+    await voir(/Format : 40\/90/);
     const go = page.getByRole('button', { name: /Démarrer le 40\/90|Démarrer/ });
     if (await go.count()) { await go.last().click(); await page.waitForTimeout(1200); }
   });

@@ -33,7 +33,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Commence par « L'essentiel » : ce sont tes exercices prioritaires.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n• Touche 💪 quand ta technique est propre : tu choisis alors ton format, et dès trois exercices marqués, un circuit t'est proposé.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• Touche un exercice pour l'ouvrir : Vidéo, Noter, Format, Détails.\n• Note ce que tu fais : séries, répétitions, temps.\n• Sur chaque objectif, dis où tu en es : 💪 réalisable, 🏆 atteint (rien d'allumé : pas encore réalisable). ★ en fait ta priorité.\n• Choisis le format de ta séance : Recommandé (selon tes objectifs), Séries, 40/90, Bi-sets ou Circuit.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
       cible: 'progression',
