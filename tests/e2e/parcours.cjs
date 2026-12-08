@@ -117,7 +117,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Séance du jour : s’ouvre en mode Aménagée avec échauffement et objectif', async () => {
     await cliquer('Séance du jour', { exact: true });
     await voir('Aménagée'); await voir('Échauffement'); await voir(/Format de ma séance/i);
-    await voir(/≈ \d+ min prévues/);
+    await voir(/≈ \d+ min/);
   });
   await etape('Exercice : noter une série enregistre la perf', async () => {
     await cliquer('Noter');
@@ -139,11 +139,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Format de la séance : Circuit, Séries, 40/90, Bi-sets, Recommandé', async () => {
     for (const f of ['Circuit', 'Séries', '40/90', 'Bi-sets', 'Recommandé']) { await page.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
   });
-  await etape('Onglet Format : réglages de l’exercice, sans choix à l’intérieur', async () => {
-    // Un objectif pas encore réalisable renvoie à ses outils ; un objectif sans outils est isolé.
+  await etape('Consigne du jour sur la ligne, détail à l’ouverture, sans onglet Format', async () => {
+    await voir(/Aujourd'hui : (40\/90|séries)/);
     await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
-    await page.getByRole('tab', { name: 'Format' }).first().click(); await page.waitForTimeout(400);
-    await voir(/Format : (40\/90|séries)/);
+    if (await page.getByRole('tab', { name: 'Format' }).count()) throw new Error('onglet Format encore présent');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
     await cliquer('Détails');
@@ -216,18 +215,17 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('armure-propre');
   await etape('Recommandé : objectifs isolés et outils en circuit selon leur état', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir(/OBJECTIFS|Objectifs/); await voir(/Pas encore réalisable/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
+    await voir(/OBJECTIFS|Objectifs/); await voir(/Ses outils, en circuit/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
   });
   await etape('40/90 : le chrono démarre', async () => {
     await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
     await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
-    await page.getByRole('tab', { name: 'Format' }).first().click();
-    await voir(/Format : 40\/90/);
+    await voir(/Aujourd'hui : 40\/90/);
     const go = page.getByRole('button', { name: /Démarrer le 40\/90|Démarrer/ });
     if (await go.count()) { await go.last().click(); await page.waitForTimeout(1200); }
   });
   await etape('Séance test des maximums : tenues proposées en secondes ou minutes', async () => {
-    await page.getByText(/Mesure tes maximums/).first().click().catch(() => {});
+    await page.getByText(/Séance test des maximums/).first().click().catch(() => {});
     await page.waitForTimeout(500);
   });
 

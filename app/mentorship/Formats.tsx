@@ -388,11 +388,10 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
   // Question ouverte : elle prend toute la place du format.
   if (question === 'ouverte') {
     return (
-      <Panneau accent={couleur}>
-        <Etiquette icone={<Gauge size={14} />} couleur={couleur}>Ton ressenti</Etiquette>
+      <div>
         <QuestionRessenti moduleId={moduleId} couleur={couleur} deja={!!dernier}
           onFini={() => { setQuestion('fermee'); setVariante(null); setRepsChoisies(null); }} onAnnuler={() => setQuestion('reportee')} />
-      </Panneau>
+      </div>
     );
   }
 
@@ -559,7 +558,14 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
       : "Un temps de travail concentré, puis récupère avant l'exercice suivant. Rien ne te presse : ton focus et ton adresse comptent."}</p>;
   }
 
-  return <Panneau>{entete}{rappelQuestion}{contenu}{verrou}</Panneau>;
+  // Sans cadre ni titre : la consigne du jour est déjà sur la ligne de l'exercice.
+  void entete;
+  return (
+    <div>
+      {rappelQuestion}{contenu}{verrou}
+      {dernier && !due && <div style={{ marginTop: 8 }}><LienDiscret onClick={() => setQuestion('ouverte')}>Mon ressenti</LienDiscret></div>}
+    </div>
+  );
 }
 
 // --- Séance test des maximums (toutes les 3 semaines, par exercice) ---
@@ -590,17 +596,14 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
   const dejaTeste = aTester.some((e) => dernierTestDe(e.moduleId) && notes[e.moduleId] === undefined);
 
   return (
-    <div style={{ marginBottom: 16, background: CHARTE.bleuNuit, border: `1px solid ${CHARTE.cyan}`, borderRadius: 14, padding: '12px 14px' }}>
+    <div style={{ margin: '4px 0 10px' }}>
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}
         style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
         <Trophy size={18} color={CHARTE.cyan} style={{ flexShrink: 0 }} />
-        <span style={{ minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 11, color: CHARTE.cyan, letterSpacing: 0.9, fontWeight: 700, textTransform: 'uppercase' }}>Séance test des maximums</span>
-          <span style={{ display: 'block', fontSize: 13, color: COULEURS.texte, marginTop: 2 }}>
-            {dejaTeste ? `Plus de ${JOURS_ENTRE_TESTS / 7} semaines depuis ton dernier test` : 'Mesure tes maximums'} : c'est le moment de voir ta progression.
-          </span>
+        <span style={{ fontSize: 13.5, color: CHARTE.cyan, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          {dejaTeste ? `Refaire ma séance test des maximums (plus de ${JOURS_ENTRE_TESTS / 7} semaines)` : 'Séance test des maximums'}
         </span>
-        <ChevronDown size={16} color={COULEURS.texteAtt} style={{ marginLeft: 'auto', flexShrink: 0, transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+        <ChevronDown size={16} color={CHARTE.cyan} style={{ marginLeft: 6, flexShrink: 0, transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
       {ouvert && (
         <div style={{ marginTop: 12 }}>

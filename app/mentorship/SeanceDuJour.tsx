@@ -13,7 +13,7 @@ import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
-import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
+import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
 import { familleFormat } from '@/lib/mentorship-formats';
@@ -296,7 +296,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const { regressions } = useBlocages();
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
-      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !/^routine/i.test(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
       ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
     ];
     return liste.map((o) => ({
@@ -339,13 +339,14 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       // Le circuit d'outils d'un objectif pas encore réalisable passe avant.
       let reste = dureeChoisie - echauffement - isoles.length * DUREES.exercice - autres.length * DUREES.exercice
         - (parOutils.length > 0 ? dureeCircuit(CIRCUIT_MIN, 3) + DUREES.finFormat : 0);
-      for (const o of isoles) if (etatDe(o) === 'realisable' && repsPossible(o) && reste >= DUREES.quaranteNonante - DUREES.exercice) { quarante.add(o.moduleId); reste -= DUREES.quaranteNonante - DUREES.exercice; }
+      for (const o of isoles) if (etatDe(o) === 'realisable' && repsPossible(o) && maximumConnu(parModule.get(o.moduleId) ?? []) !== null && reste >= DUREES.quaranteNonante - DUREES.exercice) { quarante.add(o.moduleId); reste -= DUREES.quaranteNonante - DUREES.exercice; }
     }
     const dureeIsole = (o: ElementSeance) => (formatSeance === 'recommande' && quarante.has(o.moduleId)) ? DUREES.quaranteNonante : DUREES.exercice;
     const dureeFixe = echauffement + isoles.reduce((t, o) => t + dureeIsole(o), 0) + autres.length * DUREES.exercice;
     const budget = Math.max(0, dureeChoisie - dureeFixe);
     const nbOutils = Math.max(parOutils.length > 0 ? CIRCUIT_MIN : 0, Math.floor(budget / DUREES.outil));
-    const outils = candidatsOutils.slice(0, nbOutils);
+    // Un circuit tient en 5 exercices au plus : pas d'outil en trop hors circuit.
+    const outils = candidatsOutils.slice(0, formatSeance === 'recommande' ? Math.min(nbOutils, Math.max(0, CIRCUIT_MAX - autres.length)) : nbOutils);
     const outilsRestants = candidatsOutils.length - outils.length;
 
     // Tout ce qui est travaillé, dans l'ordre : objectifs isolés, outils, autres.
@@ -355,21 +356,20 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     // Blocs selon le format.
     let blocs: ReactNode;
     let dureeTravail = 0;
-    const circuitDe = (l: ElementSeance[], titre: string, texte: string) => {
+    const circuitDe = (l: ElementSeance[], titre: string) => {
       const dans = l.slice(0, CIRCUIT_MAX);
       const hors = l.slice(CIRCUIT_MAX);
       dureeTravail += (dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.outil) + hors.length * DUREES.exercice;
       return (
         <>
-          {titreBloc(titre, '#00FF91')}
-          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>{texte}</p>
+          {titreBloc(dans.length >= CIRCUIT_MIN ? titre : titre.replace(/ en circuit$/, ''), '#00FF91')}
           {dans.length >= CIRCUIT_MIN ? (
             <>
               <CircuitSeance elements={dans} />
               {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit', retirable: !e.outilDe && !e.essentiel })))}
             </>
-          ) : liste(dans.map((e) => ligne(e, { retirable: !e.outilDe && !e.essentiel })))}
-          {hors.length > 0 && <div style={{ marginTop: 8 }}>{liste(hors.map((e) => ligne(e, { retirable: !e.outilDe && !e.essentiel })))}</div>}
+          ) : liste(dans.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.outilDe && !e.essentiel })))}
+          {hors.length > 0 && <div style={{ marginTop: 8 }}>{liste(hors.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.outilDe && !e.essentiel })))}</div>}
         </>
       );
     };
@@ -380,16 +380,14 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {objectifs.length > 0 && (
             <>
               {titreBloc('Objectifs', '#ff00aa')}
-              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Isolés : 40/90 ou séries quand il est réalisable. Pas encore réalisable : ses outils, en circuit plus bas. Atteint : consolide, ou envoie ta vidéo.</p>
               {liste(objectifs.map((o) => parOutils.includes(o) ? ligne(o, { dansFormat: 'outils' }) : ligne(o, { isole: true, defaut: defautIsole(o) })))}
             </>
           )}
-          {[...outils, ...autres].length > 0 && circuitDe([...outils, ...autres], outils.length > 0 ? 'Outils en circuit' : 'Compléments en circuit',
-            [...outils, ...autres].length >= CIRCUIT_MIN ? 'Enchaînés en circuit, au service de tes objectifs.' : `Un par un (le circuit commence à ${CIRCUIT_MIN} exercices).`)}
+          {[...outils, ...autres].length > 0 && circuitDe([...outils, ...autres], outils.length > 0 ? 'Outils en circuit' : 'Compléments en circuit')}
         </>
       );
     } else if (formatSeance === 'circuit') {
-      blocs = circuitDe(tous, 'Circuit', 'Toute ta séance en circuit.');
+      blocs = circuitDe(tous, 'Circuit');
     } else if (formatSeance === 'bisets') {
       const { paires, seuls } = formerBiSets(tous, (e) => zones[e.moduleId]);
       dureeTravail = paires.length * DUREES.biSet + (paires.length ? DUREES.finFormat : 0) + seuls.length * DUREES.exercice;
@@ -397,9 +395,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         <>
           {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '10px 0 0' }}>Aucune paire qui s'oppose (pousser / tirer, chaîne antérieure / postérieure) dans ta séance : ajoute un exercice avec « + », ou choisis un autre format.</p>}
           {paires.map(([a1, a2], i) => (
-            <div key={a1.moduleId} style={{ border: '1px solid rgba(0,255,145,0.35)', borderRadius: 14, padding: 8, marginTop: 8 }}>
-              <p style={{ fontSize: 12, color: '#00FF91', fontWeight: 700, margin: '2px 4px 4px' }}>Bi-set {i + 1}</p>
-              <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 4px 8px', lineHeight: 1.45 }}>Une série de « {a1.exercice.nom} », puis une série de « {a2.exercice.nom} » : l'un récupère pendant que l'autre travaille.</p>
+            <div key={a1.moduleId}>
+              {titreBloc(`Bi-set ${i + 1}`, '#00FF91', 'une série de chaque, en alternance')}
               {liste([ligne(a1, { dansFormat: 'bi-set' }), ligne(a2, { dansFormat: 'bi-set' })])}
             </div>
           ))}
@@ -424,7 +421,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       blocs = (
         <>
           {titreBloc(formatSeance === 'quarante' ? '40/90' : 'Séries', '#ff00aa')}
-          {formatSeance === 'quarante' && <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Pour les exercices en répétitions, tant que ta durée le permet ; les autres en séries.</p>}
           {liste(avecChoix.map(({ e, d }) => ligne(e, { isole: true, defaut: d, retirable: !e.outilDe && !e.essentiel })))}
         </>
       );
@@ -434,7 +430,10 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     return (
       <>
         <div role="radiogroup" aria-label="Format de ma séance" style={{ margin: '0 0 8px' }}>
-          <p style={{ fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '0 0 6px' }}>Format de ma séance</p>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '0 0 6px' }}>
+            <span style={{ fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>Format de ma séance</span>
+            <span style={{ marginLeft: 'auto', fontSize: 12, color: total > dureeChoisie + 5 ? '#FFC24B' : COULEURS.texteFaible, whiteSpace: 'nowrap' }}>≈ {total} min{total > dureeChoisie + 5 ? ' : trop long' : ''}</span>
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {([['recommande', 'Recommandé'], ['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-sets'], ['circuit', 'Circuit']] as const).map(([cle, label]) => (
               <button key={cle} type="button" role="radio" aria-checked={formatSeance === cle} onClick={() => setFormatSeance(cle)}
@@ -444,11 +443,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
               </button>
             ))}
           </div>
-          {formatSeance === 'recommande' && <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '6px 0 0', lineHeight: 1.45 }}>Selon l'état de tes objectifs : touche 💪 quand un objectif est réalisable, 🏆 quand il est atteint, ★ pour ta priorité.</p>}
         </div>
-        <p style={{ fontSize: 12.5, color: total > dureeChoisie + 5 ? '#FFC24B' : COULEURS.texteAtt, margin: '0 0 4px' }}>
-          ≈ {total} min prévues pour {formaterDuree(dureeChoisie)}, échauffement compris{total > dureeChoisie + 5 ? ' : retire un exercice, ou garde le reste pour une autre séance.' : '.'}
-        </p>
         <SeanceTestMax elements={[...objectifs, ...autres]} />
 
         {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
@@ -456,7 +451,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
           const carte = (nom: string, detail: string, url: string | null) => (
             <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 52, margin: '0 0 6px', padding: '9px 12px', borderRadius: 12, border: '1px solid rgba(255,194,75,0.5)', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 48, margin: 0, padding: '6px 0', borderRadius: 0, border: 'none', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ color: '#FFC24B', fontSize: 13, fontWeight: 700 }}>1</span>}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{nom}</span>
@@ -487,8 +482,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           if (passifs.length === 0 && recups.length === 0) return null;
           return (
             <>
-              {titreBloc('En dehors de ta séance', '#C9A7FF', 'non compté')}
-              <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px', lineHeight: 1.45 }}>Récupération et stretch passif : à un autre moment de la journée, pas au milieu de l'entraînement. Ils ne comptent pas dans la durée de ta séance.</p>
+              {titreBloc('En dehors de ta séance', '#C9A7FF', 'un autre moment · non compté')}
               {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {passifs.map((t) => (
@@ -692,7 +686,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
 // Un exercice de la séance : une ligne compacte (numéro, nom, objectif) ;
 // ouvert, une rangée d'actions et un seul panneau à la fois.
-type Panneau = 'noter' | 'format' | 'details';
+type Panneau = 'noter' | 'details';
 
 function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie, dansFormat, isole, onRetirer, renderEnvoi, defaut }: {
   defaut?: 'quarante' | 'series';
@@ -704,7 +698,21 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
   renderEnvoi?: (e: ElementSeance) => ReactNode;
 }) {
   const aFormat = familleFormat(e.moduleId, e.exercice.theme, e.recuperation) !== 'recuperation';
-  const [panneau, setPanneau] = useState<Panneau>(e.recuperation ? 'details' : 'noter');
+  const consigneVisible = aFormat && !dansFormat;
+  // Une consigne visible à l'ouverture : pas de panneau en plus par défaut.
+  const [panneau, setPanneau] = useState<Panneau | null>(e.recuperation ? 'details' : consigneVisible ? null : 'noter');
+  const { parModule } = usePerfs();
+  const max = maximumConnu(parModule.get(e.moduleId) ?? []);
+  // Une seule consigne du jour, sur la ligne : elle suit le format de la séance.
+  const pour = e.libelleNiveau.replace(/^Outil · /, 'outil pour ').replace(/^Régression · /, 'régression de ');
+  const consigneDuJour = e.recuperation ? 'Outil santé'
+    : dansFormat === 'outils' ? 'Ses outils, en circuit'
+    : dansFormat === 'circuit' ? (e.outilDe ? `Dans le circuit · ${pour}` : 'Dans le circuit')
+    : dansFormat === 'bi-set' ? 'Dans le bi-set'
+    : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
+      ? (max ? `Aujourd'hui : 40/90 · ${repsQuaranteNonante(max.valeur)} rép. toutes les 90 s` : "Aujourd'hui : 40/90")
+    : defaut ? (e.outilDe ? `Séries · ${pour}` : "Aujourd'hui : séries")
+    : e.libelleNiveau;
   const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
   const { prioritaires } = useFormats();
   const prio = prioritaires.has(e.moduleId);
@@ -717,7 +725,6 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
   const onglets: { id: Panneau | 'video'; label: string; icone: React.ReactNode }[] = [
     ...(e.exercice.videoUrl ? [{ id: 'video' as const, label: 'Vidéo', icone: <Play size={17} /> }] : []),
     ...(!e.recuperation ? [{ id: 'noter' as const, label: 'Noter', icone: <PencilLine size={17} /> }] : []),
-    ...(aFormat ? [{ id: 'format' as const, label: 'Format', icone: <Repeat size={17} /> }] : []),
     { id: 'details', label: 'Détails', icone: <Info size={17} /> },
   ];
 
@@ -732,7 +739,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{prio && <span style={{ color: '#FFC24B' }} aria-label="Ma priorité">★ </span>}{e.exercice.nom}</span>
           <span style={{ display: 'block', fontSize: 12, color: e.aRetravailler ? '#ff6b6b' : COULEURS.texteFaible, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {e.outilDe ? 'Repères dans la vidéo · ' : ''}{e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{e.essentiel && !e.recuperation ? 'Objectif · ' : ''}{e.recuperation ? 'Outil santé' : (e.exercice.critereValidation || e.libelleNiveau)}
+            {e.statut === 'acquis' ? '✓ Validé · ' : e.statut === 'en_attente' ? 'Vidéo envoyée · ' : e.aRetravailler ? 'À retravailler · ' : ''}{e.ajoute ? 'Ajouté · ' : ''}{consigneDuJour}
           </span>
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
@@ -752,12 +759,13 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
 
       {ouvert && (
         <div style={{ padding: '0 12px 12px' }}>
+          {consigneVisible && <div style={{ marginBottom: 10 }}><FormatExercice element={e} autres={autres} isole={isole} defaut={defaut} /></div>}
           <div role="tablist" style={{ display: 'flex', gap: 6 }}>
             {onglets.map((o) => {
               const actif = o.id === panneau;
               return (
                 <button key={o.id} type="button" role={o.id === 'video' ? undefined : 'tab'} aria-selected={o.id === 'video' ? undefined : actif}
-                  onClick={() => (o.id === 'video' ? onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom) : setPanneau(o.id))}
+                  onClick={() => (o.id === 'video' ? onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom) : setPanneau(panneau === o.id ? null : o.id))}
                   style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minHeight: 52, padding: '7px 4px', borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                     border: `1px solid ${actif ? e.couleur : COULEURS.bordure}`, background: actif ? `${e.couleur}26` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt }}>
                   <span style={{ lineHeight: 0, color: e.couleur }}>{o.icone}</span><span>{o.label}</span>
@@ -766,17 +774,12 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
             })}
           </div>
 
-          <div style={{ marginTop: 10 }}>
+          {panneau && <div style={{ marginTop: 10 }}>
             {panneau === 'noter' && !e.recuperation && <SuiviPerf moduleId={e.moduleId} couleur={e.couleur} critere={e.exercice.critereValidation} />}
-            {panneau === 'format' && aFormat && (dansFormat
-              ? <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{dansFormat === 'outils'
-                ? 'Pas encore réalisable : travaille ses outils, en circuit plus bas. Essaie-le de temps en temps, et touche 💪 quand tu y arrives en partie.'
-                : `Cet exercice fait partie de ton ${dansFormat} : suis le format du bloc. Note tes séries ici si tu veux.`}</p>
-              : <FormatExercice element={e} autres={autres} isole={isole} defaut={defaut} />)}
             {panneau === 'details' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 11, color: e.couleur, letterSpacing: 0.8, fontWeight: 600 }}>{e.recuperation ? 'OUTIL SANTÉ' : e.libelleNiveau.toUpperCase()}</span>
-                {e.exercice.critereValidation && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5 }}><strong style={{ color: e.couleur }}>Objectif :</strong> {e.exercice.critereValidation}</p>}
+                {e.exercice.critereValidation && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5 }}><strong style={{ color: e.couleur }}>Objectif à valider :</strong> {e.exercice.critereValidation}</p>}
                 {e.exercice.consigne && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55 }}>{e.exercice.consigne}</p>}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                   <OutilsExercice outils={outils} couleur={e.couleur} onOuvrirVideo={onOuvrirVideo} />
@@ -791,7 +794,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
                 )}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </div>
