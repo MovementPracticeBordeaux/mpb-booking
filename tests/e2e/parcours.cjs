@@ -140,8 +140,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     for (const f of ['Circuit', 'Séries', '40/90', 'Bi-sets', 'Recommandé']) { await page.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
   });
   await etape('Onglet Format : réglages de l’exercice, sans choix à l’intérieur', async () => {
-    const tab = page.getByRole('tab', { name: 'Format' }).first();
-    if (!(await tab.isVisible().catch(() => false))) { await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500); }
+    // Un objectif pas encore réalisable renvoie à ses outils ; un objectif sans outils est isolé.
+    await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
     await page.getByRole('tab', { name: 'Format' }).first().click(); await page.waitForTimeout(400);
     await voir(/Format : (40\/90|séries)/);
   });
@@ -219,6 +219,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/OBJECTIFS|Objectifs/); await voir(/Pas encore réalisable/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
   });
   await etape('40/90 : le chrono démarre', async () => {
+    await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
     await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
     await page.getByRole('tab', { name: 'Format' }).first().click();
     await voir(/Format : 40\/90/);
