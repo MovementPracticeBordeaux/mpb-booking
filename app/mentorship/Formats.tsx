@@ -447,7 +447,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
         && maximumConnu(parModule.get(a.moduleId) ?? []) !== null;
     });
     const quaranteDOffice = premier4090?.moduleId === moduleId;
-    const choix: Variante = variante ?? (defaut === 'quarante' && repsPossible && maximum ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
+    const choix: Variante = variante ?? (defaut === 'quarante' && repsPossible ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
 
     if (etape === 'decouverte' && !defaut) {
       contenu = <p style={{ ...texteCorps, margin: 0 }}>{famille === 'mobilite'
