@@ -24,7 +24,8 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
-import { FormatExercice, CircuitSeance, useFormats, ControleEtat } from './Formats';
+import { FormatExercice, CircuitSeance, useFormats, ControleEtat, type EtatObjectif } from './Formats';
+import { BoutonPrincipal } from './ui';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -196,7 +197,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   renderEnvoi?: (e: ElementSeance) => ReactNode; // envoi de la vidéo de validation
 }) {
   const { parModule } = usePerfs();
-  const { techniqueOk, zones, etats, prioritaires } = useFormats();
+  const { techniqueOk, zones, etats, prioritaires, secondaires, renseignes, changerEtat, basculerPrioritaire, basculerSecondaire } = useFormats();
   const perso = useSeancePerso();
   const [mode, setMode] = useModeSeance();
   const [dureeChoisie] = useDureeSeance();
@@ -306,151 +307,258 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       couleur: e.couleur, brancheJournal: e.brancheJournal, aRetravailler: false, bloc: 'Outils', outilDe: e.moduleId,
     }));
   };
-  // Format de la séance (choix de l'élève) : Recommandé suit l'état de chaque
-  // objectif ; les autres s'appliquent à toute la séance.
-  type FormatSeance = 'recommande' | 'series' | 'quarante' | 'bisets' | 'circuit';
-  const [formatSeance, setFormatSeanceEtat] = useState<FormatSeance>('recommande');
-  useEffect(() => { try { const f = localStorage.getItem('mentorat-format-seance'); if (f) setFormatSeanceEtat(f as FormatSeance); } catch { /* idem */ } }, []);
-  const setFormatSeance = (f: FormatSeance) => { setFormatSeanceEtat(f); try { localStorage.setItem('mentorat-format-seance', f); } catch { /* idem */ } };
+  // Formats choisis par bloc, gardés sur l'appareil.
+  type FormatPrincipal = 'quarante' | 'series';
+  type FormatSecondaires = 'series' | 'quarante' | 'bisets' | 'libre';
+  const [fmtPrincipal, setFmtPrincipalEtat] = useState<FormatPrincipal | null>(null);
+  const [fmtSecondaires, setFmtSecondairesEtat] = useState<FormatSecondaires>('series');
+  useEffect(() => {
+    try {
+      const a = localStorage.getItem('mentorat-format-principal'); if (a === 'quarante' || a === 'series') setFmtPrincipalEtat(a);
+      const b = localStorage.getItem('mentorat-format-secondaires'); if (b === 'series' || b === 'quarante' || b === 'bisets' || b === 'libre') setFmtSecondairesEtat(b);
+    } catch { /* idem */ }
+  }, []);
+  const setFmtPrincipal = (f: FormatPrincipal) => { setFmtPrincipalEtat(f); try { localStorage.setItem('mentorat-format-principal', f); } catch { /* idem */ } };
+  const setFmtSecondaires = (f: FormatSecondaires) => { setFmtSecondairesEtat(f); try { localStorage.setItem('mentorat-format-secondaires', f); } catch { /* idem */ } };
+  const [cibleOuverte, setCibleOuverte] = useState(false);
 
+  const choix = <T extends string>(label: string, options: [T, string][], valeur: T, onChange: (v: T) => void) => (
+    <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '0 0 8px' }}>
+      {options.map(([cle, lib]) => (
+        <button key={cle} type="button" role="radio" aria-checked={valeur === cle} onClick={() => onChange(cle)}
+          style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+            border: `1px solid ${valeur === cle ? '#ff00aa' : COULEURS.bordure}`, background: valeur === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: valeur === cle ? COULEURS.texte : COULEURS.texteAtt }}>
+          {lib}
+        </button>
+      ))}
+    </div>
+  );
+
+  // Circuit proposé (3 à 5 exercices) et modifiable dans sa carte : remplacer,
+  // retirer, ajouter, revenir à la proposition recommandée.
+  function circuit(base: ElementSeance[], pool: ElementSeance[], place: number) {
+    const sansDoublon = (l: ElementSeance[]) => l.filter((e, i) => l.findIndex((x) => x.moduleId === e.moduleId) === i);
+    const candidats = sansDoublon([...base, ...pool]);
+    const dispoBase = base.filter((e) => !perso.retraits.includes(e.moduleId));
+    const dispoPool = sansDoublon(pool).filter((e) => !perso.retraits.includes(e.moduleId) && !dispoBase.some((b) => b.moduleId === e.moduleId));
+    const forces = dispoPool.filter((e) => perso.outilsChoisis.includes(e.moduleId));
+    const reste = dispoPool.filter((e) => !perso.outilsChoisis.includes(e.moduleId));
+    const cible = Math.min(CIRCUIT_MAX, Math.max(CIRCUIT_MIN, place));
+    const dans = [...dispoBase, ...forces, ...reste].slice(0, Math.min(CIRCUIT_MAX, Math.max(cible, dispoBase.length + forces.length)));
+    const hors = candidats.filter((e) => !dans.some((d) => d.moduleId === e.moduleId));
+    const personnalise = candidats.some((e) => perso.retraits.includes(e.moduleId) || perso.outilsChoisis.includes(e.moduleId));
+    const plein = dans.length >= CIRCUIT_MAX;
+    const bouton: React.CSSProperties = { flexShrink: 0, minWidth: 36, minHeight: 36, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' };
+    const edition = (
+      <div style={{ borderTop: `1px dashed ${COULEURS.bordure}`, padding: '10px 0 0', margin: '0 0 12px' }}>
+        <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 6px', fontWeight: 600 }}>Modifier le circuit</p>
+        {dans.map((e) => {
+          const suivant = hors.find((h) => !perso.retraits.includes(h.moduleId)) ?? hors[0];
+          return (
+            <div key={e.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0' }}>
+              <span style={{ flexGrow: 1, minWidth: 0, fontSize: 13, color: COULEURS.texte }}>{e.exercice.nom}</span>
+              {suivant && (
+                <button type="button" aria-label={`Remplacer ${e.exercice.nom} par ${suivant.exercice.nom}`} title={`Remplacer par ${suivant.exercice.nom}`} style={bouton}
+                  onClick={() => { perso.retirer(e.moduleId); perso.choisirOutil(suivant.moduleId); }}><Repeat size={15} /></button>
+              )}
+              <button type="button" aria-label={`Retirer ${e.exercice.nom} du circuit`} style={bouton} onClick={() => perso.retirer(e.moduleId)}><X size={15} /></button>
+            </div>
+          );
+        })}
+        {hors.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {hors.map((o) => (
+              <button key={o.moduleId} type="button" disabled={plein} onClick={() => perso.choisirOutil(o.moduleId)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 34, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: plein ? COULEURS.texteFaible : COULEURS.texte, fontSize: 12.5, fontWeight: 600, cursor: plein ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                <Plus size={13} /> {o.exercice.nom}
+              </button>
+            ))}
+          </div>
+        )}
+        {plein && hors.length > 0 && <p style={{ fontSize: 11.5, color: COULEURS.texteFaible, margin: '6px 0 0' }}>{CIRCUIT_MAX} exercices au plus : retires-en un pour en ajouter un autre.</p>}
+        {personnalise && (
+          <button type="button" onClick={() => perso.reinitialiser(candidats.map((c) => c.moduleId))}
+            style={{ display: 'block', marginTop: 8, background: 'none', border: 'none', padding: 0, color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+            Revenir au circuit recommandé
+          </button>
+        )}
+      </div>
+    );
+    const duree = dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.exercice;
+    const rendu = dans.length >= CIRCUIT_MIN ? (
+      <>
+        <CircuitSeance elements={dans} edition={edition} ouvertParDefaut />
+        {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit' })))}
+      </>
+    ) : (
+      <>
+        {dans.length > 0 && liste(dans.map((e) => ligne(e, { isole: true, defaut: 'series' })))}
+        <div style={{ marginTop: 8 }}>{edition}</div>
+      </>
+    );
+    return { rendu, duree };
+  }
+
+  // Mode Aménagé (méthode de Sylvain, 08/12/2026) : l'élève donne l'état de
+  // chaque objectif du niveau, puis sa cible (1 principal, 2 secondaires au
+  // plus ; elle reste en place tant qu'il ne la change pas). La séance se
+  // construit autour du principal :
+  //  - pas encore réalisable : ses outils en circuit ; les secondaires dans un
+  //    format au choix (séries, 40/90, bi-set) ou en libre ;
+  //  - réalisable ou atteint : isolé (40/90 ou séries) ; les secondaires en
+  //    circuit, complétés par ses outils.
   function renderAmenagee() {
     const enArmure = elements.some((e) => e.essentiel && e.brancheJournal === 'tronc');
     const echauffement = enArmure ? ECHAUFFEMENT_ARMURE_MIN : ECHAUFFEMENT_BRANCHES_MIN;
     const recups = elements.filter((e) => e.recuperation);
-    // Objectifs : la priorité d'abord. Autres exercices (bonus, ajouts) ensuite.
-    const objectifs = elements.filter((e) => e.essentiel && !e.recuperation)
-      .sort((x, y) => Number(prioritaires.has(y.moduleId)) - Number(prioritaires.has(x.moduleId)));
+    const objectifsPlan = elementsPlan.filter((e) => e.essentiel && !e.recuperation);
     const autres = elements.filter((e) => !e.essentiel && !e.recuperation);
     const etatDe = (e: ElementSeance) => etats.get(e.moduleId) ?? 'pas_encore';
     const repsPossible = (e: ElementSeance) => modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps';
-    // Pas encore réalisable : ses outils (s'il en a), sinon l'objectif lui-même.
-    const parOutils = objectifs.filter((o) => etatDe(o) === 'pas_encore' && outilsDe(o).length > 0);
-    const isoles = objectifs.filter((o) => !parOutils.includes(o));
-    // Outils : ceux des objectifs pas encore réalisables d'abord, puis ceux des
-    // réalisables en complément ; tour à tour d'un objectif à l'autre.
-    const listes = [...parOutils, ...isoles.filter((o) => etatDe(o) === 'realisable')].map(outilsDe);
-    const candidatsOutils: ElementSeance[] = [];
-    for (let i = 0; listes.some((l) => l[i]); i += 1) for (const l of listes) if (l[i] && !candidatsOutils.some((x) => x.exercice.nom === l[i].exercice.nom)) candidatsOutils.push(l[i]);
+    const principal = objectifsPlan.find((o) => prioritaires.has(o.moduleId)) ?? null;
+    const secs = objectifsPlan.filter((o) => secondaires.has(o.moduleId) && o.moduleId !== principal?.moduleId).slice(0, 2);
+    const sansEtat = objectifsPlan.filter((o) => !renseignes.has(o.moduleId));
+    const pret = !!principal && sansEtat.length === 0;
 
-    // Recommandé : le 40/90 va aux objectifs réalisables en répétitions, la
-    // priorité d'abord, tant que la durée le permet ; les autres en séries.
-    const quarante = new Set<string>();
-    {
-      // Le circuit d'outils d'un objectif pas encore réalisable passe avant.
-      let reste = dureeChoisie - echauffement - isoles.length * DUREES.exercice - autres.length * DUREES.exercice
-        - (parOutils.length > 0 ? dureeCircuit(CIRCUIT_MIN, 3) + DUREES.finFormat : 0);
-      for (const o of isoles) if (etatDe(o) === 'realisable' && repsPossible(o) && reste >= DUREES.quaranteNonante - DUREES.exercice) { quarante.add(o.moduleId); reste -= DUREES.quaranteNonante - DUREES.exercice; }
-    }
-    const dureeIsole = (o: ElementSeance) => (formatSeance === 'recommande' && quarante.has(o.moduleId)) ? DUREES.quaranteNonante : DUREES.exercice;
-    const dureeFixe = echauffement + isoles.reduce((t, o) => t + dureeIsole(o), 0) + autres.length * DUREES.exercice;
-    const budget = Math.max(0, dureeChoisie - dureeFixe);
-    const nbOutils = Math.max(parOutils.length > 0 ? CIRCUIT_MIN : 0, Math.floor(budget / DUREES.outil));
-    // Proposition de base : les outils de l'objectif, 3 à 5 dans le circuit.
-    // L'élève peut en retirer (le suivant prend la place), en choisir d'autres.
-    const place = formatSeance === 'recommande' ? Math.min(nbOutils, Math.max(0, CIRCUIT_MAX - autres.length)) : nbOutils;
-    const dispo = candidatsOutils.filter((o) => !perso.retraits.includes(o.moduleId));
-    const choisis = dispo.filter((o) => perso.outilsChoisis.includes(o.moduleId));
-    const garde = new Set([...choisis, ...dispo.filter((o) => !perso.outilsChoisis.includes(o.moduleId))].slice(0, Math.max(place, choisis.length)).map((o) => o.moduleId));
-    const outils = candidatsOutils.filter((o) => garde.has(o.moduleId));
-    const horsCircuit = candidatsOutils.filter((o) => !garde.has(o.moduleId));
-    const personnalise = perso.outilsChoisis.length > 0 || candidatsOutils.some((o) => perso.retraits.includes(o.moduleId));
+    // --- Cible de la séance ---
+    const LIB_ETAT: [EtatObjectif, string][] = [['pas_encore', 'Pas encore'], ['realisable', '💪 Réalisable'], ['atteint', '🏆 Atteint']];
+    const pastille = (actif: boolean, couleur: string): React.CSSProperties => ({ minHeight: 34, padding: '6px 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+      border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}2e` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt });
+    const reglageCible = (
+      <div>
+        <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 10px', lineHeight: 1.5 }}>
+          {sansEtat.length > 0 ? 'Dis où tu en es sur chaque objectif, puis choisis ta cible : 1 objectif principal et jusqu\'à 2 secondaires.' : 'Choisis 1 objectif principal et jusqu\'à 2 secondaires.'} Ton choix reste en place jusqu'à ce que tu le changes.
+        </p>
+        {objectifsPlan.map((o) => {
+          const renseigne = renseignes.has(o.moduleId);
+          return (
+            <div key={o.moduleId} style={{ padding: '8px 0', borderTop: `1px solid ${COULEURS.bordure}` }}>
+              <p style={{ fontSize: 14, fontWeight: 600, color: COULEURS.texte, margin: '0 0 6px' }}>{o.exercice.nom}</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {LIB_ETAT.map(([cle, lib]) => (
+                  <button key={cle} type="button" aria-pressed={renseigne && etatDe(o) === cle} onClick={() => { setCibleOuverte(true); changerEtat(o.moduleId, cle); }}
+                    style={pastille(renseigne && etatDe(o) === cle, cle === 'atteint' ? '#FFC24B' : cle === 'realisable' ? '#00FF91' : '#9AA4B2')}>{lib}</button>
+                ))}
+                <span style={{ width: 1, background: COULEURS.bordure, margin: '0 2px' }} />
+                <button type="button" aria-pressed={principal?.moduleId === o.moduleId} onClick={() => { setCibleOuverte(true); if (principal?.moduleId !== o.moduleId) basculerPrioritaire(o.moduleId); }}
+                  style={pastille(principal?.moduleId === o.moduleId, '#ff00aa')}>★ Principal</button>
+                <button type="button" aria-pressed={secs.some((x) => x.moduleId === o.moduleId)} onClick={() => { setCibleOuverte(true); if (principal?.moduleId === o.moduleId) basculerPrioritaire(o.moduleId); basculerSecondaire(o.moduleId); }}
+                  style={pastille(secs.some((x) => x.moduleId === o.moduleId), '#029FD6')}>Secondaire</button>
+              </div>
+            </div>
+          );
+        })}
+        {pret && cibleOuverte && (
+          <div style={{ marginTop: 10 }}><BoutonPrincipal onClick={() => setCibleOuverte(false)}>Voir ma séance</BoutonPrincipal></div>
+        )}
+      </div>
+    );
+    const resumeCible = principal && (
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <div style={{ flexGrow: 1, minWidth: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.6 }}>
+          <span style={{ color: '#FFC24B' }}>★</span> <strong style={{ color: COULEURS.texte }}>{principal.exercice.nom}</strong>
+          {secs.length > 0 && <><br />Secondaires : <span style={{ color: COULEURS.texte }}>{secs.map((x) => x.exercice.nom).join(', ')}</span></>}
+        </div>
+        <button type="button" onClick={() => setCibleOuverte(true)} style={{ flexShrink: 0, background: 'none', border: 'none', padding: '2px 0', color: '#ff00aa', fontSize: 12.5, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>Modifier</button>
+      </div>
+    );
 
-    // Tout ce qui est travaillé, dans l'ordre : objectifs isolés, outils, autres.
-    // Format choisi pour toute la séance : tous les objectifs y entrent.
-    const tous = [...objectifs, ...outils, ...autres];
-    const defautIsole = (o: ElementSeance): 'quarante' | 'series' => (formatSeance === 'recommande' && quarante.has(o.moduleId)) ? 'quarante' : 'series';
-
-    // Blocs selon le format.
-    let blocs: ReactNode;
-    let dureeTravail = 0;
-    const circuitDe = (l: ElementSeance[], titre: string) => {
-      const dans = l.slice(0, CIRCUIT_MAX);
-      const hors = l.slice(CIRCUIT_MAX);
-      dureeTravail += (dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.outil) + hors.length * DUREES.exercice;
+    if (!pret || cibleOuverte) {
       return (
         <>
-          {titreBloc(dans.length >= CIRCUIT_MIN ? titre : titre.replace(/ en circuit$/, ''), '#00FF91')}
-          {dans.length >= CIRCUIT_MIN ? (
-            <>
-              <CircuitSeance elements={dans} />
-              {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit', retirable: !e.essentiel })))}
-            </>
-          ) : liste(dans.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.essentiel })))}
-          {hors.length > 0 && <div style={{ marginTop: 8 }}>{liste(hors.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.outilDe && !e.essentiel })))}</div>}
-        </>
-      );
-    };
-    if (formatSeance === 'recommande') {
-      dureeTravail = isoles.reduce((t, o) => t + dureeIsole(o), 0);
-      blocs = (
-        <>
-          {objectifs.length > 0 && (
-            <>
-              {titreBloc('Objectifs', '#ff00aa')}
-              {liste(objectifs.map((o) => parOutils.includes(o) ? ligne(o, { dansFormat: 'outils' }) : ligne(o, { isole: true, defaut: defautIsole(o) })))}
-            </>
-          )}
-          {[...outils, ...autres].length > 0 && circuitDe([...outils, ...autres], outils.length > 0 ? 'Outils en circuit' : 'Compléments en circuit')}
-        </>
-      );
-    } else if (formatSeance === 'circuit') {
-      blocs = circuitDe(tous, 'Circuit');
-    } else if (formatSeance === 'bisets') {
-      const { paires, seuls } = formerBiSets(tous, (e) => zones[e.moduleId]);
-      dureeTravail = paires.length * DUREES.biSet + (paires.length ? DUREES.finFormat : 0) + seuls.length * DUREES.exercice;
-      blocs = (
-        <>
-          {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '10px 0 0' }}>Aucune paire qui s'oppose (pousser / tirer, chaîne antérieure / postérieure) dans ta séance : ajoute un exercice avec « + », ou choisis un autre format.</p>}
-          {paires.map(([a1, a2], i) => (
-            <div key={a1.moduleId}>
-              {titreBloc(`Bi-set ${i + 1}`, '#00FF91', 'une série de chaque, en alternance')}
-              {liste([ligne(a1, { dansFormat: 'bi-set' }), ligne(a2, { dansFormat: 'bi-set' })])}
-            </div>
-          ))}
-          {seuls.length > 0 && (
-            <>
-              {titreBloc('Sans partenaire, en séries', COULEURS.texteAtt)}
-              {liste(seuls.map((e) => ligne(e, { isole: true, defaut: 'series' })))}
-            </>
-          )}
-        </>
-      );
-    } else {
-      // Séries ou 40/90 pour tout (40/90 : exercices en répétitions, tant que le temps le permet).
-      let reste = dureeChoisie - echauffement;
-      const choixDe = (e: ElementSeance): 'quarante' | 'series' => {
-        const q = formatSeance === 'quarante' && repsPossible(e) && reste >= DUREES.quaranteNonante;
-        reste -= q ? DUREES.quaranteNonante : DUREES.exercice;
-        dureeTravail += q ? DUREES.quaranteNonante : DUREES.exercice;
-        return q ? 'quarante' : 'series';
-      };
-      const avecChoix = tous.map((e) => ({ e, d: choixDe(e) }));
-      blocs = (
-        <>
-          {titreBloc(formatSeance === 'quarante' ? '40/90' : 'Séries', '#ff00aa')}
-          {liste(avecChoix.map(({ e, d }) => ligne(e, { isole: true, defaut: d, retirable: !e.outilDe && !e.essentiel })))}
+          {titreBloc('Ta cible', '#ff00aa')}
+          {reglageCible}
+          {!pret && <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '10px 0 0' }}>Ta séance s'affiche dès que ta cible est choisie. Ou passe en séance libre.</p>}
         </>
       );
     }
-    const total = echauffement + dureeTravail;
+
+    // --- Bloc principal ---
+    const p = principal!;
+    const ep = etatDe(p);
+    let duree = echauffement;
+    let blocPrincipal: ReactNode;
+    const tempsSecondaires = secs.length * DUREES.exercice + autres.length * DUREES.exercice;
+    const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
+    if (ep === 'pas_encore') {
+      const outilsP = outilsDe(p);
+      if (outilsP.length === 0) {
+        blocPrincipal = liste([ligne(p, { dansFormat: 'essai' })]);
+        duree += DUREES.exercice;
+      } else {
+        const ligneP = liste([ligne(p, { dansFormat: 'outils' })]); // numérotée avant ses outils
+        const c = circuit([], outilsP, placeCircuit(dureeChoisie - echauffement - tempsSecondaires));
+        duree += c.duree;
+        blocPrincipal = (
+          <>
+            {ligneP}
+            <div style={{ marginTop: 8 }}>{c.rendu}</div>
+          </>
+        );
+      }
+    } else {
+      const fmt: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? (ep === 'realisable' ? 'quarante' : 'series')) : 'series';
+      duree += fmt === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
+      blocPrincipal = (
+        <>
+          {repsPossible(p) && choix('Format de mon objectif principal', [['quarante', '40/90'], ['series', 'Séries']], fmt, setFmtPrincipal)}
+          {liste([ligne(p, { isole: true, defaut: fmt })])}
+        </>
+      );
+    }
+
+    // --- Bloc secondaires ---
+    let blocSecondaires: ReactNode = null;
+    if (secs.length > 0 || ep !== 'pas_encore') {
+      if (ep !== 'pas_encore') {
+        // Principal maîtrisé : les secondaires en circuit, complétés par ses outils.
+        const base = secs.filter((s) => etatDe(s) !== 'pas_encore' || outilsDe(s).length === 0);
+        const pool = [...outilsDe(p), ...secs.filter((s) => !base.includes(s)).flatMap(outilsDe)];
+        const c = circuit(base, pool, placeCircuit(dureeChoisie - duree - autres.length * DUREES.exercice));
+        duree += c.duree;
+        if (base.length + pool.length > 0) blocSecondaires = (
+          <>
+            {titreBloc(secs.length > 0 ? 'Secondaires en circuit' : 'Outils en circuit', '#00FF91')}
+            {c.rendu}
+          </>
+        );
+      } else {
+        // Principal pas encore maîtrisé : les secondaires dans un format au choix.
+        const ligneSec = (s: ElementSeance, f: 'quarante' | 'series') => etatDe(s) === 'pas_encore' ? ligne(s, { dansFormat: 'essai' })
+          : ligne(s, { isole: true, defaut: f === 'quarante' && repsPossible(s) ? 'quarante' : 'series' });
+        let corps: ReactNode;
+        if (fmtSecondaires === 'bisets') {
+          const { paires, seuls } = formerBiSets(secs, (e) => zones[e.moduleId]);
+          corps = (
+            <>
+              {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>Tes secondaires ne s'opposent pas (pousser / tirer, chaîne avant / arrière) : pas de bi-set possible, ils restent en séries.</p>}
+              {paires.map(([a1, a2]) => <div key={a1.moduleId} style={{ marginBottom: 8 }}>{liste([ligne(a1, { dansFormat: 'bi-set' }), ligne(a2, { dansFormat: 'bi-set' })])}</div>)}
+              {seuls.length > 0 && liste(seuls.map((s) => ligneSec(s, 'series')))}
+            </>
+          );
+          duree += paires.length * DUREES.biSet + seuls.length * DUREES.exercice;
+        } else if (fmtSecondaires === 'libre') {
+          corps = liste(secs.map((s) => ligne(s, { dansFormat: 'libre' })));
+          duree += secs.length * DUREES.exercice;
+        } else {
+          corps = liste(secs.map((s) => ligneSec(s, fmtSecondaires)));
+          duree += secs.reduce((t, s) => t + (fmtSecondaires === 'quarante' && repsPossible(s) && etatDe(s) !== 'pas_encore' ? DUREES.quaranteNonante : DUREES.exercice), 0);
+        }
+        blocSecondaires = (
+          <>
+            {titreBloc('Secondaires', '#029FD6')}
+            {choix('Format de mes objectifs secondaires', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
+            {corps}
+          </>
+        );
+      }
+    }
+    duree += autres.length * DUREES.exercice;
 
     return (
       <>
-        <div role="radiogroup" aria-label="Format de ma séance" style={{ margin: '0 0 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '0 0 6px' }}>
-            <span style={{ fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>Format de ma séance</span>
-            <span style={{ marginLeft: 'auto', fontSize: 12, color: total > dureeChoisie + 5 ? '#FFC24B' : COULEURS.texteFaible, whiteSpace: 'nowrap' }}>≈ {total} min{total > dureeChoisie + 5 ? ' : trop long' : ''}</span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {([['recommande', 'Recommandé'], ['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-sets'], ['circuit', 'Circuit']] as const).map(([cle, label]) => (
-              <button key={cle} type="button" role="radio" aria-checked={formatSeance === cle} onClick={() => setFormatSeance(cle)}
-                style={{ minHeight: 36, padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                  border: `1px solid ${formatSeance === cle ? '#ff00aa' : COULEURS.bordure}`, background: formatSeance === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: formatSeance === cle ? COULEURS.texte : COULEURS.texteAtt }}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {titreBloc('Ta cible', '#ff00aa', `≈ ${duree} min`)}
+        {resumeCible}
 
         {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
         {(() => {
@@ -474,36 +582,19 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           );
         })()}
 
-        {blocs}
+        {titreBloc('Objectif principal', '#ff00aa')}
+        {blocPrincipal}
+        {blocSecondaires}
 
-        {(formatSeance === 'recommande' || formatSeance === 'circuit') && (horsCircuit.length > 0 || personnalise) && (() => { const plein = (formatSeance === 'circuit' ? tous.length : outils.length + autres.length) >= CIRCUIT_MAX; return (
-          <div style={{ margin: '10px 0 0' }}>
-            {horsCircuit.length > 0 && (
-              <>
-                <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>
-                  {plein ? `Circuit complet (${CIRCUIT_MAX}) : retire un exercice (dans Détails) pour en mettre un autre.` : 'Autres outils à mettre dans ton circuit :'}
-                </p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {horsCircuit.map((o) => (
-                    <button key={o.moduleId} type="button" disabled={plein} onClick={() => perso.choisirOutil(o.moduleId)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 34, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: plein ? COULEURS.texteFaible : COULEURS.texte, fontSize: 12.5, fontWeight: 600, cursor: plein ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-                      <Plus size={13} /> {o.exercice.nom}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {personnalise && (
-              <button type="button" onClick={() => perso.reinitialiserOutils()}
-                style={{ display: 'block', marginTop: 8, background: 'none', border: 'none', padding: 0, color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
-                Revenir au circuit recommandé
-              </button>
-            )}
-          </div>
-        ); })()}
+        {autres.length > 0 && (
+          <>
+            {titreBloc('Ajoutés', COULEURS.texteAtt)}
+            {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
+          </>
+        )}
 
         {(() => {
-          const passifs = objectifs.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
+          const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
             .filter((t, i, l) => l.findIndex((x) => x.nom === t.nom) === i);
           if (passifs.length === 0 && recups.length === 0) return null;
           return (
@@ -732,9 +823,11 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
   // Une seule consigne du jour, sur la ligne : elle suit le format de la séance.
   const pour = e.libelleNiveau.replace(/^Outil · /, 'outil pour ').replace(/^Régression · /, 'régression de ');
   const consigneDuJour = e.recuperation ? 'Outil santé'
-    : dansFormat === 'outils' ? 'Ses outils, en circuit'
+    : dansFormat === 'outils' ? 'Pas encore : ses outils en circuit'
     : dansFormat === 'circuit' ? (e.outilDe ? `Dans le circuit · ${pour}` : 'Dans le circuit')
     : dansFormat === 'bi-set' ? 'Dans le bi-set'
+    : dansFormat === 'libre' ? 'À ton rythme'
+    : dansFormat === 'essai' ? 'Pas encore : à ton rythme'
     : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
       ? (max ? `Aujourd'hui : 40/90 · ${repsQuaranteNonante(max.valeur)} rép. toutes les 90 s` : "Aujourd'hui : 40/90")
     : defaut ? (e.outilDe ? `Séries · ${pour}` : "Aujourd'hui : séries")

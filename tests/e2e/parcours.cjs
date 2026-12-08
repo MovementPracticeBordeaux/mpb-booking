@@ -35,6 +35,13 @@ async function etape(nom, fn) {
 }
 const voir = async (texte, opts = {}) => page.getByText(texte, opts).first().waitFor({ state: 'visible', timeout: 15000 });
 const cliquer = async (texte, opts = {}) => { await page.getByText(texte, opts).first().click(); await page.waitForTimeout(600); };
+// Cible de séance : un état pour chaque objectif, le premier en principal.
+const fixerCible = async (etat = 'Pas encore') => {
+  const n = await page.getByRole('button', { name: etat, exact: true }).count();
+  for (let i = 0; i < n; i++) { await page.getByRole('button', { name: etat, exact: true }).nth(i).click(); await page.waitForTimeout(150); }
+  await page.getByRole('button', { name: '★ Principal' }).first().click(); await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
+};
 const role = async (r, nom) => { await page.getByRole(r, { name: nom }).first().click(); await page.waitForTimeout(600); };
 const attendreEcriture = async (table, op = 'insert') => {
   for (let i = 0; i < 20; i++) { if ((await journal()).some((j) => j.table === table && j.op === op)) return; await page.waitForTimeout(300); }
@@ -114,46 +121,43 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
 
   await ouvrir('armure');
-  await etape('Séance du jour : s’ouvre en mode Aménagée avec échauffement et objectif', async () => {
+  await etape('Séance du jour : Aménagée demande d’abord l’état des objectifs et la cible', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir('Aménagée'); await voir('Échauffement'); await voir(/Format de ma séance/i);
-    await voir(/≈ \d+ min/);
+    await voir('Aménagée'); await voir(/Ta cible/i); await voir(/Dis où tu en es/);
   });
-  await etape('Exercice : noter une série enregistre la perf', async () => {
-    await cliquer('Noter');
-    const champs = page.locator('input[inputmode]:visible');
-    if (await champs.count() < 1) throw new Error('pas de champ de saisie');
-    await champs.nth(0).fill('3'); if (await champs.count() > 1) await champs.nth(1).fill('8');
-    await page.getByRole('button', { name: /^Noter/ }).last().click();
-    await attendreEcriture('mentorship_perf');
-  });
-  await etape('État de l’objectif : 💪 réalisable, 🏆 atteint, ★ priorité enregistrés', async () => {
-    await page.getByRole('button', { name: 'Marquer réalisable' }).first().click();
-    await voir(/💪 Réalisable/);
-    await page.getByRole('button', { name: 'Marquer atteint' }).first().click();
-    await voir(/🏆 Atteint/);
-    await page.getByRole('button', { name: 'En faire ma priorité' }).first().click();
-    await voir(/★ Ta priorité/);
+  await etape('Cible : états, 1 principal réalisable, 2 secondaires', async () => {
+    const bloc = (nom) => page.locator('p', { hasText: nom }).filter({ hasNotText: 'Secondaires' }).first().locator('xpath=..');
+    for (const nom of ['Suspension active', 'Deep squat', 'Hollow hold']) { await bloc(nom).getByRole('button', { name: '💪 Réalisable' }).click(); await page.waitForTimeout(150); }
+    await bloc('Scap push up').getByRole('button', { name: '💪 Réalisable' }).click();
+    await bloc('Scap push up').getByRole('button', { name: '★ Principal' }).click();
+    await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
+    await bloc('Suspension active').getByRole('button', { name: 'Secondaire' }).click();
+    await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
+    await voir(/Objectif principal/i); await voir(/Secondaires en circuit/i); await voir('Modifier le circuit');
     await attendreEcriture('mentorship_objectif_etat');
   });
-  await etape('Format de la séance : Circuit, Séries, 40/90, Bi-sets, Recommandé', async () => {
-    for (const f of ['Circuit', 'Séries', '40/90', 'Bi-sets', 'Recommandé']) { await page.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
-  });
-  await etape('Consigne du jour sur la ligne, détail à l’ouverture, sans onglet Format', async () => {
-    await voir(/Aujourd'hui : (40\/90|séries)/);
-    await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
-    if (await page.getByRole('tab', { name: 'Format' }).count()) throw new Error('onglet Format encore présent');
-  });
-  await etape('40/90 sans maximum : on le trouve dans le format', async () => {
-    await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
-    await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
+  await etape('Principal réalisable en 40/90 : on trouve son maximum dans le format', async () => {
+    await page.getByRole('button', { name: /Scap push up.*Aujourd'hui : 40\/90/ }).first().click(); await page.waitForTimeout(500);
     await voir(/trouve ton maximum/);
+    if (await page.getByRole('tab', { name: 'Format' }).count()) throw new Error('onglet Format encore présent');
     await page.getByLabel('Mon maximum, en répétitions').first().fill('10');
     await page.getByRole('button', { name: 'Noter mon maximum' }).first().click();
     await attendreEcriture('mentorship_perf');
     await voir(/toutes les 90 s/);
-    await page.getByRole('radio', { name: 'Recommandé' }).first().click(); await page.waitForTimeout(500);
-    await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
+  });
+  await etape('Noter série par série : chaque série s’ajoute', async () => {
+    await page.getByRole('button', { name: /Hollow hold.*Dans le circuit/ }).first().click(); await page.waitForTimeout(500);
+    const champs = page.locator('input[inputmode]:visible');
+    await champs.nth(0).fill('1'); await champs.nth(1).fill('30');
+    await page.getByRole('button', { name: /^Noter$/ }).last().click(); await page.waitForTimeout(600);
+    await page.locator('input[inputmode]:visible').nth(1).fill('25');
+    await page.getByRole('button', { name: '+ Ajouter' }).last().click(); await page.waitForTimeout(600);
+    await voir(/Aujourd'hui · 2 séries/);
+  });
+  await etape('État de l’objectif sur la ligne : 💪 et 🏆 enregistrés', async () => {
+    await page.getByRole('button', { name: 'Marquer atteint' }).first().click();
+    await voir(/🏆 Atteint/);
+    await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
     await cliquer('Détails');
@@ -161,8 +165,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/vidéo|QCM/i);
   });
   await etape('Je bloque : envoyer un signalement', async () => {
-    await cliquer(/Je bloque/);
-    await cliquer(/Manque de force|force/i);
+    await page.getByRole('button', { name: /Je bloque/ }).first().click(); await page.waitForTimeout(600);
+    await page.getByRole('button', { name: /manque de force/i }).first().click(); await page.waitForTimeout(500);
     await page.getByRole('button', { name: /Envoyer|Signaler/i }).first().click();
     await attendreEcriture('mentorship_blocage');
   });
@@ -212,6 +216,9 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('qcm-ok');
   await etape('Vidéo de validation : choisir une vidéo l’envoie à Sylvain', async () => {
     await cliquer('Séance du jour', { exact: true });
+    await fixerCible('🏆 Atteint');
+    const ligneP = page.getByRole('button', { name: /Aujourd'hui : séries/ }).first();
+    if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
     await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(500);
     await voir('Choisir une vidéo');
     const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByText('Choisir une vidéo').first().click()]);
@@ -224,22 +231,25 @@ async function ouvrir(s, { guideVu = true } = {}) {
 
   // ---------- 3. Armure avec 💪 et maximums : phases ----------
   await ouvrir('armure-propre');
-  await etape('Recommandé : objectifs isolés et outils en circuit selon leur état', async () => {
+  await etape('Principal pas encore réalisable : ses outils en circuit', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir(/OBJECTIFS|Objectifs/); await voir(/Ses outils, en circuit/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
+    const bloc = (nom) => page.locator('p', { hasText: nom }).filter({ hasNotText: 'Secondaires' }).first().locator('xpath=..');
+    await bloc('Deep squat').getByRole('button', { name: 'Pas encore' }).click();
+    await bloc('Deep squat').getByRole('button', { name: '★ Principal' }).click();
+    await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
+    await bloc('Scap push up').getByRole('button', { name: 'Secondaire' }).click();
+    await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
+    await voir(/Pas encore : ses outils en circuit/); await voir('Modifier le circuit');
   });
-  await etape('Circuit : retirer un outil, puis revenir au circuit recommandé', async () => {
-    await page.getByText(/Dans le circuit · outil pour/).first().click(); await page.waitForTimeout(500);
-    await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(300);
-    await cliquer('Retirer du circuit');
+  await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
+    await page.getByRole('button', { name: /^Retirer .* du circuit$/ }).first().click(); await page.waitForTimeout(500);
+    await cliquer('Revenir au circuit recommandé');
+    await page.getByRole('button', { name: /^Remplacer / }).first().click(); await page.waitForTimeout(500);
     await cliquer('Revenir au circuit recommandé');
   });
-  await etape('40/90 : le chrono démarre', async () => {
-    await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
-    await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
-    await voir(/Aujourd'hui : 40\/90/);
-    const go = page.getByRole('button', { name: /Démarrer le 40\/90|Démarrer/ });
-    if (await go.count()) { await go.last().click(); await page.waitForTimeout(1200); }
+  await etape('Secondaires : format au choix (séries, 40/90, bi-set, libre)', async () => {
+    for (const f of ['40/90', 'Bi-set', 'Libre', 'Séries']) { await page.getByRole('radio', { name: f }).first().click(); await page.waitForTimeout(400); }
+    await voir(/Aujourd'hui : séries/);
   });
   await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
     if (await page.getByText(/Séance test des maximums/).count()) throw new Error('séance test encore affichée');
@@ -253,6 +263,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
   await etape('Séance branches : échauffement routine et blocs', async () => {
     await cliquer('Séance du jour', { exact: true });
+    await fixerCible();
     await voir(/Routine (haut|bas) du corps|Routine matinale/);
   });
   await etape('Arbre : niveau suivant flouté, non cliquable', async () => {

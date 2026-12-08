@@ -143,6 +143,9 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
   const [chrono, setChrono] = useState(false);
   const objectif = useMemo(() => lireObjectif(critere), [critere]);
   const lib = LIBELLES_MODE[mode];
+  // Ce qui a été noté aujourd'hui, dans l'ordre : chaque ligne s'ajoute à la
+  // précédente (une série à la fois, ou plusieurs d'un coup en raccourci).
+  const duJour = perfs.filter((p) => estAujourdhui(p.cree_le)).slice().reverse();
 
   const s = parseInt(series, 10);
   const v = parseFloat(valeur.replace(',', '.'));
@@ -159,6 +162,7 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
       unite: mode === 'reps' ? 'reps' : 'sec',
       charge_kg: c,
     });
+    setSeries('1'); // la suite se note série par série
     setEnvoi(false);
   }
 
@@ -228,7 +232,7 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
           </label>
         )}
         <button type="button" onClick={noter} disabled={!valide || envoi} style={{ fontSize: 12, fontWeight: 600, padding: '8px 16px', borderRadius: 999, border: `1px solid ${valide ? couleur : COULEURS.bordure}`, background: valide ? `${couleur}1a` : 'transparent', color: valide ? couleur : COULEURS.texteFaible, cursor: valide ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
-          Noter
+          {duJour.length > 0 ? '+ Ajouter' : 'Noter'}
         </button>
         {!chrono && (
           <button type="button" onClick={() => setChrono(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '8px 14px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -236,6 +240,24 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
           </button>
         )}
       </div>
+
+      {duJour.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <p style={{ fontSize: 10, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.6, margin: '0 0 4px', fontWeight: 700 }}>
+            Aujourd'hui · {duJour.reduce((t, p) => t + p.series, 0)} série{duJour.reduce((t, p) => t + p.series, 0) > 1 ? 's' : ''}
+          </p>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {duJour.map((p, i) => (
+              <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: COULEURS.texte }}>
+                <span style={{ color: couleur, fontWeight: 700, minWidth: 18 }}>{i + 1}.</span>
+                <span>{formaterPerf(p)}</span>
+                <button type="button" onClick={() => supprimer(p.id)} aria-label="Supprimer cette ligne" style={{ marginLeft: 'auto', background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 15, padding: '0 6px' }}>×</button>
+              </li>
+            ))}
+          </ol>
+          <p style={{ fontSize: 11, color: COULEURS.texteFaible, margin: '4px 0 0' }}>Une série de plus ? Change les chiffres si besoin, puis « + Ajouter ».</p>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 8 }}>
         {mode === 'reps' && (

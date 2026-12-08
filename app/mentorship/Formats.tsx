@@ -32,13 +32,16 @@ type Ctx = {
   etats: Map<string, EtatObjectif>; prioritaires: Set<string>;
   changerEtat: (moduleId: string, etat: EtatObjectif) => void;
   basculerPrioritaire: (moduleId: string) => void;
+  secondaires: Set<string>;
+  basculerSecondaire: (moduleId: string) => void;
+  renseignes: Set<string>;
   // « Réalisable ou atteint » : ce qui ouvrait les formats avec le 💪.
   techniqueOk: Set<string>; basculerTechnique: (moduleId: string) => void;
   etapeDe: (moduleId: string) => Etape;
 };
 export type EtatObjectif = 'pas_encore' | 'realisable' | 'atteint';
-export type LigneEtat = { module_id: string; etat: EtatObjectif; prioritaire: boolean };
-const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, etats: new Map(), prioritaires: new Set(), changerEtat: () => {}, basculerPrioritaire: () => {}, techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
+export type LigneEtat = { module_id: string; etat: EtatObjectif; prioritaire: boolean; secondaire?: boolean };
+const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, etats: new Map(), prioritaires: new Set(), changerEtat: () => {}, basculerPrioritaire: () => {}, secondaires: new Set(), basculerSecondaire: () => {}, renseignes: new Set(), techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
 
 // Branche d'un objectif (« armure », « force »…) : une priorité au plus par branche.
 export const brancheDe = (moduleId: string) => moduleId.split('-')[0];
@@ -54,6 +57,9 @@ export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], technique
   const etats = new Map([...lignes].map(([k, v]) => [k, v.etat]));
   const prioritaires = new Set([...lignes.values()].filter((l) => l.prioritaire).map((l) => l.module_id));
   const techniqueOk = new Set([...lignes.values()].filter((l) => l.etat !== 'pas_encore').map((l) => l.module_id));
+  const secondaires = new Set([...lignes.values()].filter((l) => l.secondaire).map((l) => l.module_id));
+  // Objectifs dont l'élève a donné l'état (une ligne existe).
+  const renseignes = new Set(lignes.keys());
 
   // Affichage immédiat, enregistrement en arrière-plan ; en cas d'échec on revient en arrière.
   function enregistrer(maj: LigneEtat[]) {
@@ -68,14 +74,22 @@ export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], technique
       if (error) setLignes(avant);
     })();
   }
-  const ligne = (moduleId: string): LigneEtat => lignes.get(moduleId) ?? { module_id: moduleId, etat: 'pas_encore', prioritaire: false };
+  const ligne = (moduleId: string): LigneEtat => ({ secondaire: false, ...(lignes.get(moduleId) ?? { module_id: moduleId, etat: 'pas_encore', prioritaire: false }) });
   function changerEtat(moduleId: string, etat: EtatObjectif) { enregistrer([{ ...ligne(moduleId), etat }]); }
   function basculerPrioritaire(moduleId: string) {
     const actuel = ligne(moduleId);
     if (actuel.prioritaire) return enregistrer([{ ...actuel, prioritaire: false }]);
     // Une seule priorité par branche : l'ancienne est retirée.
     const anciennes = [...lignes.values()].filter((l) => l.prioritaire && brancheDe(l.module_id) === brancheDe(moduleId)).map((l) => ({ ...l, prioritaire: false }));
-    enregistrer([...anciennes, { ...actuel, prioritaire: true }]);
+    enregistrer([...anciennes, { ...actuel, prioritaire: true, secondaire: false }]);
+  }
+  // Objectifs secondaires : 2 au plus par branche ; le plus ancien laisse sa place.
+  function basculerSecondaire(moduleId: string) {
+    const actuel = ligne(moduleId);
+    if (actuel.secondaire) return enregistrer([{ ...actuel, secondaire: false }]);
+    const autres = [...lignes.values()].filter((l) => l.secondaire && brancheDe(l.module_id) === brancheDe(moduleId));
+    const retires = autres.length >= 2 ? [{ ...autres[0], secondaire: false }] : [];
+    enregistrer([...retires, { ...actuel, secondaire: true, prioritaire: false }]);
   }
   function basculerTechnique(moduleId: string) { changerEtat(moduleId, techniqueOk.has(moduleId) ? 'pas_encore' : 'realisable'); }
   async function ajouter(r: Omit<Ressenti, 'cree_le'>) {
@@ -96,7 +110,7 @@ export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], technique
     const r = ressentis.find((x) => x.module_id === moduleId);
     return etapeDepuisRessenti({ experience: !r || r.experience === 'decouvre' ? 'connais' : r.experience, sensation: r?.sensation ?? 'correct', technique: 'propre' });
   }
-  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, etats, prioritaires, changerEtat, basculerPrioritaire, techniqueOk, basculerTechnique, etapeDe }}>{children}</FormatsContext.Provider>;
+  return <FormatsContext.Provider value={{ ressentis, ajouter, zones, etats, prioritaires, changerEtat, basculerPrioritaire, secondaires, basculerSecondaire, renseignes, techniqueOk, basculerTechnique, etapeDe }}>{children}</FormatsContext.Provider>;
 }
 export function useFormats() { return useContext(FormatsContext); }
 
@@ -663,11 +677,11 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
 // tous les exercices, puis 3 min de récupération. 3 à 5 tours par défaut.
 const COULEUR_CIRCUIT = '#029FD6';
 
-export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
+export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements: ElementSeance[]; edition?: ReactNode; ouvertParDefaut?: boolean }) {
   const { techniqueOk } = useFormats();
   const { ajouter } = usePerfs();
   const bip = useBip();
-  const [ouvert, setOuvert] = useState(false);
+  const [ouvert, setOuvert] = useState(!!ouvertParDefaut);
   const [objectif, setObjectif] = useState<'3' | '4' | '5'>(String(TOURS_MIN) as '3');
   const [ajustes, setAjustes] = useState<Record<string, number>>({});
   const [tours, setTours] = useState(0);
@@ -746,6 +760,7 @@ export function CircuitSeance({ elements }: { elements: ElementSeance[] }) {
               </li>
             ))}
           </ol>
+          {edition}
 
           {finRecup !== null ? (
             <div>

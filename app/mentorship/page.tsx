@@ -288,7 +288,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
   const { data: techniqueOkData } = await supabase.from('mentorship_technique_ok').select('module_id').eq('eleve_id', user.id);
   const techniqueOk = (techniqueOkData ?? []).map((r) => r.module_id as string);
   // État des objectifs (pas encore / réalisable / atteint) et priorités.
-  const { data: etatsData } = await supabase.from('mentorship_objectif_etat').select('module_id, etat, prioritaire').eq('eleve_id', user.id);
+  const { data: etatsData } = await supabase.from('mentorship_objectif_etat').select('module_id, etat, prioritaire, secondaire').eq('eleve_id', user.id);
   const etatsObjectifs = (etatsData ?? []) as LigneEtat[];
 
   const troncPublic = TRONC.map(noeudSansReponses);

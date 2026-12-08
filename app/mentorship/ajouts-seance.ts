@@ -42,6 +42,11 @@ export function useSeancePerso() {
       const e = lire();
       ecrire({ ...e, outils: e.outils.includes(id) ? e.outils : [...e.outils, id], retraits: e.retraits.filter((x) => x !== id) });
     },
+    // Retour à la proposition recommandée pour ces exercices.
+    reinitialiser(ids: string[]) {
+      const e = lire();
+      ecrire({ ...e, outils: e.outils.filter((x) => !ids.includes(x)), retraits: e.retraits.filter((x) => !ids.includes(x)) });
+    },
     // Retour à la proposition recommandée du circuit.
     reinitialiserOutils() {
       const e = lire();
