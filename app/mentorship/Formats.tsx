@@ -795,7 +795,7 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
 export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
   pas_encore: 'Pas encore réalisable : ta séance te propose ses outils pour y arriver.',
   realisable: '💪 Réalisable : tu le travailles isolé, en séries ou en 40/90, et ses outils complètent.',
-  atteint: '🏆 Atteint : consolide-le, ou envoie ta vidéo à Sylvain.',
+  atteint: '🏆 Maîtrisé : consolide-le, ou envoie ta vidéo à Sylvain.',
   priorite: '★ Ta priorité : ta séance commence par cet objectif.',
   sans_priorite: 'Ce n\'est plus ta priorité.',
 };
@@ -823,7 +823,7 @@ export function ControleEtat({ moduleId, avecPriorite = false, taille = 34, onMe
         const n: EtatObjectif = etat === 'pas_encore' ? 'realisable' : 'pas_encore';
         changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
       })}
-      {bouton(etat === 'atteint', '#FFC24B', '🏆', etat === 'atteint' ? 'Atteint (toucher pour revenir à « réalisable »)' : 'Marquer atteint', () => {
+      {bouton(etat === 'atteint', '#FFC24B', '🏆', etat === 'atteint' ? 'Maîtrisé (toucher pour revenir à « réalisable »)' : 'Marquer maîtrisé', () => {
         const n: EtatObjectif = etat === 'atteint' ? 'realisable' : 'atteint';
         changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
       })}

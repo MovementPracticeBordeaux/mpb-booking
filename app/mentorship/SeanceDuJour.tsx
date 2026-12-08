@@ -421,7 +421,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const pret = !!principal && sansEtat.length === 0;
 
     // --- Cible de la séance ---
-    const LIB_ETAT: [EtatObjectif, string][] = [['pas_encore', 'Pas encore'], ['realisable', '💪 Réalisable'], ['atteint', '🏆 Atteint']];
+    const LIB_ETAT: [EtatObjectif, string][] = [['pas_encore', 'Pas encore'], ['realisable', '💪 Réalisable'], ['atteint', '🏆 Maîtrisé']];
     const pastille = (actif: boolean, couleur: string): React.CSSProperties => ({ minHeight: 34, padding: '6px 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
       border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}2e` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt });
     const reglageCible = (

@@ -155,8 +155,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/Aujourd'hui · 2 séries/);
   });
   await etape('État de l’objectif sur la ligne : 💪 et 🏆 enregistrés', async () => {
-    await page.getByRole('button', { name: 'Marquer atteint' }).first().click();
-    await voir(/🏆 Atteint/);
+    await page.getByRole('button', { name: 'Marquer maîtrisé' }).first().click();
+    await voir(/🏆 Maîtrisé/);
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
@@ -216,7 +216,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('qcm-ok');
   await etape('Vidéo de validation : choisir une vidéo l’envoie à Sylvain', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await fixerCible('🏆 Atteint');
+    await fixerCible('🏆 Maîtrisé');
     const ligneP = page.getByRole('button', { name: /Aujourd'hui : séries/ }).first();
     if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
     await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(500);
