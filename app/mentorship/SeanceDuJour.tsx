@@ -312,6 +312,11 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   type FormatSecondaires = 'series' | 'quarante' | 'bisets' | 'libre';
   const [fmtPrincipal, setFmtPrincipalEtat] = useState<FormatPrincipal | null>(null);
   const [fmtSecondaires, setFmtSecondairesEtat] = useState<FormatSecondaires>('series');
+  // Principal réalisable : secondaires en circuit (volume sans trop de fatigue) ou en 40/90, ou en séries.
+  type FormatSecondairesVolume = 'circuit' | 'quarante' | 'series';
+  const [fmtVolume, setFmtVolumeEtat] = useState<FormatSecondairesVolume>('circuit');
+  useEffect(() => { try { const v = localStorage.getItem('mentorat-format-secondaires-volume'); if (v === 'circuit' || v === 'quarante' || v === 'series') setFmtVolumeEtat(v); } catch { /* idem */ } }, []);
+  const setFmtVolume = (f: FormatSecondairesVolume) => { setFmtVolumeEtat(f); try { localStorage.setItem('mentorat-format-secondaires-volume', f); } catch { /* idem */ } };
   useEffect(() => {
     try {
       const a = localStorage.getItem('mentorat-format-principal'); if (a === 'quarante' || a === 'series') setFmtPrincipalEtat(a);
@@ -508,50 +513,64 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     }
 
     // --- Bloc secondaires ---
+    // Règle de Sylvain (08/12/2026) : en circuit, seulement des exercices
+    // réalisables (💪 ou 🏆). Un secondaire pas encore réalisable n'y entre
+    // pas : ses outils, s'il en a ; sinon à ton rythme, à part.
+    const ligneSec = (s2: ElementSeance, f: 'quarante' | 'series') => etatDe(s2) === 'pas_encore' ? ligne(s2, { dansFormat: 'essai' })
+      : ligne(s2, { isole: true, defaut: f === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' });
+    const dureeSec = (l: ElementSeance[], f: 'quarante' | 'series') => l.reduce((t, s2) => t + (f === 'quarante' && repsPossible(s2) && etatDe(s2) !== 'pas_encore' ? DUREES.quaranteNonante : DUREES.exercice), 0);
     let blocSecondaires: ReactNode = null;
-    if (secs.length > 0 || ep !== 'pas_encore') {
-      if (ep !== 'pas_encore') {
-        // Principal maîtrisé : les secondaires en circuit, complétés par ses outils.
-        const base = secs.filter((s) => etatDe(s) !== 'pas_encore' || outilsDe(s).length === 0);
-        const pool = [...outilsDe(p), ...secs.filter((s) => !base.includes(s)).flatMap(outilsDe)];
-        const c = circuit(base, pool, placeCircuit(dureeChoisie - duree - autres.length * DUREES.exercice));
-        duree += c.duree;
-        if (base.length + pool.length > 0) blocSecondaires = (
-          <>
-            {titreBloc(secs.length > 0 ? 'Secondaires en circuit' : 'Outils en circuit', '#00FF91')}
-            {c.rendu}
-          </>
-        );
+    if (ep !== 'pas_encore') {
+      const realisables = secs.filter((s2) => etatDe(s2) !== 'pas_encore');
+      const pasEncore = secs.filter((s2) => etatDe(s2) === 'pas_encore');
+      const aPart = pasEncore.filter((s2) => outilsDe(s2).length === 0);
+      let corps: ReactNode = null;
+      if (fmtVolume === 'circuit') {
+        const lignesAPart = aPart.length > 0 ? liste(aPart.map((s2) => ligne(s2, { dansFormat: 'essai' }))) : null;
+        const pool = [...outilsDe(p), ...pasEncore.flatMap(outilsDe)];
+        const c = circuit(realisables, pool, placeCircuit(dureeChoisie - duree - (autres.length + aPart.length) * DUREES.exercice));
+        if (realisables.length + pool.length > 0) { duree += c.duree; corps = c.rendu; }
+        duree += aPart.length * DUREES.exercice;
+        corps = <>{corps}{lignesAPart && <div style={{ marginTop: 8 }}>{lignesAPart}</div>}</>;
       } else {
-        // Principal pas encore maîtrisé : les secondaires dans un format au choix.
-        const ligneSec = (s: ElementSeance, f: 'quarante' | 'series') => etatDe(s) === 'pas_encore' ? ligne(s, { dansFormat: 'essai' })
-          : ligne(s, { isole: true, defaut: f === 'quarante' && repsPossible(s) ? 'quarante' : 'series' });
-        let corps: ReactNode;
-        if (fmtSecondaires === 'bisets') {
-          const { paires, seuls } = formerBiSets(secs, (e) => zones[e.moduleId]);
-          corps = (
-            <>
-              {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>Tes secondaires ne s'opposent pas (pousser / tirer, chaîne avant / arrière) : pas de bi-set possible, ils restent en séries.</p>}
-              {paires.map(([a1, a2]) => <div key={a1.moduleId} style={{ marginBottom: 8 }}>{liste([ligne(a1, { dansFormat: 'bi-set' }), ligne(a2, { dansFormat: 'bi-set' })])}</div>)}
-              {seuls.length > 0 && liste(seuls.map((s) => ligneSec(s, 'series')))}
-            </>
-          );
-          duree += paires.length * DUREES.biSet + seuls.length * DUREES.exercice;
-        } else if (fmtSecondaires === 'libre') {
-          corps = liste(secs.map((s) => ligne(s, { dansFormat: 'libre' })));
-          duree += secs.length * DUREES.exercice;
-        } else {
-          corps = liste(secs.map((s) => ligneSec(s, fmtSecondaires)));
-          duree += secs.reduce((t, s) => t + (fmtSecondaires === 'quarante' && repsPossible(s) && etatDe(s) !== 'pas_encore' ? DUREES.quaranteNonante : DUREES.exercice), 0);
-        }
-        blocSecondaires = (
+        corps = liste(secs.map((s2) => ligneSec(s2, fmtVolume)));
+        duree += dureeSec(secs, fmtVolume);
+      }
+      if (secs.length > 0 || outilsDe(p).length > 0) blocSecondaires = (
+        <>
+          {titreBloc(secs.length > 0 ? 'Secondaires' : 'Ses outils', '#029FD6')}
+          {secs.length > 0 && choix('Format de mes objectifs secondaires', [['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']], fmtVolume, setFmtVolume)}
+          {corps}
+        </>
+      );
+    } else if (secs.length > 0) {
+      // Principal pas encore maîtrisé : les secondaires dans un format au choix.
+      let corps: ReactNode;
+      if (fmtSecondaires === 'bisets') {
+        const { paires, seuls } = formerBiSets(secs.filter((s2) => etatDe(s2) !== 'pas_encore'), (e) => zones[e.moduleId]);
+        const restants = [...seuls, ...secs.filter((s2) => etatDe(s2) === 'pas_encore')];
+        corps = (
           <>
-            {titreBloc('Secondaires', '#029FD6')}
-            {choix('Format de mes objectifs secondaires', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
-            {corps}
+            {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>Pas de bi-set possible : il faut deux secondaires réalisables qui s'opposent (pousser / tirer, chaîne avant / arrière).</p>}
+            {paires.map(([a1, a2]) => <div key={a1.moduleId} style={{ marginBottom: 8 }}>{liste([ligne(a1, { dansFormat: 'bi-set' }), ligne(a2, { dansFormat: 'bi-set' })])}</div>)}
+            {restants.length > 0 && liste(restants.map((s2) => ligneSec(s2, 'series')))}
           </>
         );
+        duree += paires.length * DUREES.biSet + restants.length * DUREES.exercice;
+      } else if (fmtSecondaires === 'libre') {
+        corps = liste(secs.map((s2) => ligne(s2, { dansFormat: 'libre' })));
+        duree += secs.length * DUREES.exercice;
+      } else {
+        corps = liste(secs.map((s2) => ligneSec(s2, fmtSecondaires)));
+        duree += dureeSec(secs, fmtSecondaires);
       }
+      blocSecondaires = (
+        <>
+          {titreBloc('Secondaires', '#029FD6')}
+          {choix('Format de mes objectifs secondaires', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
+          {corps}
+        </>
+      );
     }
     duree += autres.length * DUREES.exercice;
 

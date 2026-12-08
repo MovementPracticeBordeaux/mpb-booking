@@ -133,7 +133,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
     await bloc('Suspension active').getByRole('button', { name: 'Secondaire' }).click();
     await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
-    await voir(/Objectif principal/i); await voir(/Secondaires en circuit/i); await voir('Modifier le circuit');
+    await voir(/Objectif principal/i); await voir('Modifier le circuit');
+    const groupe = page.getByRole('radiogroup', { name: 'Format de mes objectifs secondaires' });
+    for (const f of ['40/90', 'Séries', 'Circuit']) { await groupe.getByRole('radio', { name: f }).click(); await page.waitForTimeout(300); }
+    await voir('Modifier le circuit');
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Principal réalisable en 40/90 : on trouve son maximum dans le format', async () => {
@@ -248,7 +251,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Revenir au circuit recommandé');
   });
   await etape('Secondaires : format au choix (séries, 40/90, bi-set, libre)', async () => {
-    for (const f of ['40/90', 'Bi-set', 'Libre', 'Séries']) { await page.getByRole('radio', { name: f }).first().click(); await page.waitForTimeout(400); }
+    const groupe = page.getByRole('radiogroup', { name: 'Format de mes objectifs secondaires' });
+    for (const f of ['40/90', 'Bi-set', 'Libre', 'Séries']) { await groupe.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
     await voir(/Aujourd'hui : séries/);
   });
   await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
