@@ -469,7 +469,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
       }
       if (choix === 'quarante') {
         if (!maximum) {
-          corps = <p style={{ ...texteCorps, margin: 0 }}>Pour le 40/90, il faut connaître ton maximum : fais la séance test (en haut de ta séance) ou note une série au maximum dans ton suivi. En attendant : {seriesFixes.toLowerCase()}.</p>;
+          corps = <TrouverMax moduleId={moduleId} couleur={couleur} onNoter={ajouter} />;
         } else {
           const calcul = repsQuaranteNonante(maximum.valeur);
           const reps = repsChoisies ?? calcul;
@@ -570,6 +570,26 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
 
 // --- Séance test des maximums (toutes les 3 semaines, par exercice) ---
 const CLE_REPORT_TEST = 'mentorat-test-max-reporte';
+
+// 40/90 sans maximum connu : on le trouve ici, avant de lancer le format.
+function TrouverMax({ moduleId, couleur, onNoter }: { moduleId: string; couleur: string; onNoter: ReturnType<typeof usePerfs>['ajouter'] }) {
+  const [valeur, setValeur] = useState('');
+  return (
+    <div>
+      <p style={{ ...texteCorps, margin: '0 0 8px' }}><strong>D'abord, trouve ton maximum.</strong> Bien échauffé, une seule série : le plus de répétitions propres possible. Ton 40/90 se calcule ensuite tout seul (40 % de ce maximum).</p>
+      <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+        <input type="number" inputMode="numeric" min={1} max={500} value={valeur} onChange={(ev) => setValeur(ev.target.value)} placeholder="Rép." aria-label="Mon maximum, en répétitions"
+          style={{ width: 76, fontSize: 15, padding: '8px 10px', borderRadius: 10, border: `1px solid ${COULEURS.bordure}`, background: 'rgba(255,255,255,0.06)', color: COULEURS.texte }} />
+        <span style={{ fontSize: 12.5, color: COULEURS.texteAtt }}>rép.</span>
+        <BoutonSecondaire couleur={couleur} onClick={async () => {
+          const v = Math.round(parseFloat(valeur.replace(',', '.')));
+          if (!(v >= 1 && v <= 500)) return;
+          await onNoter({ module_id: moduleId, series: 1, valeur: v, unite: 'reps', charge_kg: null, test_max: true });
+        }}>Noter mon maximum</BoutonSecondaire>
+      </span>
+    </div>
+  );
+}
 
 export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
   const { etapeDe } = useFormats();

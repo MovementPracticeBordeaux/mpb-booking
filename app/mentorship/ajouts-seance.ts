@@ -9,15 +9,15 @@ import { MAX_AJOUTS } from '@/lib/mentorship-seance';
 
 const CLE = 'mentorat-seance-perso';
 const EVT = 'mentorat-seance-perso';
-type Etat = { jour: string; ajouts: string[]; retraits: string[] };
+type Etat = { jour: string; ajouts: string[]; retraits: string[]; outils: string[] };
 
 const jour = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
 function lire(): Etat {
   try {
     const e = JSON.parse(localStorage.getItem(CLE) ?? 'null') as Etat | null;
-    if (e && e.jour === jour()) return { jour: e.jour, ajouts: e.ajouts ?? [], retraits: e.retraits ?? [] };
+    if (e && e.jour === jour()) return { jour: e.jour, ajouts: e.ajouts ?? [], retraits: e.retraits ?? [], outils: e.outils ?? [] };
   } catch { /* stockage indisponible */ }
-  return { jour: jour(), ajouts: [], retraits: [] };
+  return { jour: jour(), ajouts: [], retraits: [], outils: [] };
 }
 function ecrire(e: Etat) {
   try { localStorage.setItem(CLE, JSON.stringify(e)); } catch { /* idem */ }
@@ -25,7 +25,7 @@ function ecrire(e: Etat) {
 }
 
 export function useSeancePerso() {
-  const [etat, setEtat] = useState<Etat>({ jour: '', ajouts: [], retraits: [] });
+  const [etat, setEtat] = useState<Etat>({ jour: '', ajouts: [], retraits: [], outils: [] });
   useEffect(() => {
     const maj = () => setEtat(lire());
     maj();
@@ -36,6 +36,17 @@ export function useSeancePerso() {
   return {
     ajouts: etat.ajouts,
     retraits: etat.retraits,
+    outilsChoisis: etat.outils,
+    // Circuit : un outil mis à la main (il passe avant la proposition de base).
+    choisirOutil(id: string) {
+      const e = lire();
+      ecrire({ ...e, outils: e.outils.includes(id) ? e.outils : [...e.outils, id], retraits: e.retraits.filter((x) => x !== id) });
+    },
+    // Retour à la proposition recommandée du circuit.
+    reinitialiserOutils() {
+      const e = lire();
+      ecrire({ ...e, outils: [], retraits: e.retraits.filter((x) => !x.includes('::outil::') && !x.includes('::regression::')) });
+    },
     peutAjouter: etat.ajouts.length < MAX_AJOUTS,
     ajouter(moduleId: string) {
       const e = lire();
@@ -46,7 +57,8 @@ export function useSeancePerso() {
     },
     retirer(moduleId: string) {
       const e = lire();
-      if (e.ajouts.includes(moduleId)) ecrire({ ...e, ajouts: e.ajouts.filter((x) => x !== moduleId) });
+      if (e.outils.includes(moduleId)) ecrire({ ...e, outils: e.outils.filter((x) => x !== moduleId), retraits: [...e.retraits.filter((x) => x !== moduleId), moduleId] });
+      else if (e.ajouts.includes(moduleId)) ecrire({ ...e, ajouts: e.ajouts.filter((x) => x !== moduleId) });
       else if (!e.retraits.includes(moduleId)) ecrire({ ...e, retraits: [...e.retraits, moduleId] });
     },
     remettre(moduleId: string) {

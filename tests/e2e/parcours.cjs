@@ -144,6 +144,17 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
     if (await page.getByRole('tab', { name: 'Format' }).count()) throw new Error('onglet Format encore présent');
   });
+  await etape('40/90 sans maximum : on le trouve dans le format', async () => {
+    await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
+    await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
+    await voir(/trouve ton maximum/);
+    await page.getByLabel('Mon maximum, en répétitions').first().fill('10');
+    await page.getByRole('button', { name: 'Noter mon maximum' }).first().click();
+    await attendreEcriture('mentorship_perf');
+    await voir(/toutes les 90 s/);
+    await page.getByRole('radio', { name: 'Recommandé' }).first().click(); await page.waitForTimeout(500);
+    await page.getByText('Hollow hold').first().click(); await page.waitForTimeout(500);
+  });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
     await cliquer('Détails');
     await voir(/Je bloque/);
@@ -217,6 +228,12 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await voir(/OBJECTIFS|Objectifs/); await voir(/Ses outils, en circuit/); await voir(/Outils en circuit|OUTILS EN CIRCUIT/i);
   });
+  await etape('Circuit : retirer un outil, puis revenir au circuit recommandé', async () => {
+    await page.getByText(/Dans le circuit · outil pour/).first().click(); await page.waitForTimeout(500);
+    await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(300);
+    await cliquer('Retirer du circuit');
+    await cliquer('Revenir au circuit recommandé');
+  });
   await etape('40/90 : le chrono démarre', async () => {
     await page.getByRole('radio', { name: '40/90' }).first().click(); await page.waitForTimeout(500);
     await page.getByText('Scap push up', { exact: false }).first().click(); await page.waitForTimeout(500);
@@ -224,9 +241,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     const go = page.getByRole('button', { name: /Démarrer le 40\/90|Démarrer/ });
     if (await go.count()) { await go.last().click(); await page.waitForTimeout(1200); }
   });
-  await etape('Séance test des maximums : tenues proposées en secondes ou minutes', async () => {
-    await page.getByText(/Séance test des maximums/).first().click().catch(() => {});
-    await page.waitForTimeout(500);
+  await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
+    if (await page.getByText(/Séance test des maximums/).count()) throw new Error('séance test encore affichée');
   });
 
   // ---------- 4. Armure validée : branches ----------

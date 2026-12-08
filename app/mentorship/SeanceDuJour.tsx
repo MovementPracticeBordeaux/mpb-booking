@@ -24,7 +24,7 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
-import { FormatExercice, SeanceTestMax, CircuitSeance, useFormats, ControleEtat } from './Formats';
+import { FormatExercice, CircuitSeance, useFormats, ControleEtat } from './Formats';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -296,7 +296,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const { regressions } = useBlocages();
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
-      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !/^routine/i.test(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
       ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
     ];
     return liste.map((o) => ({
@@ -339,18 +339,25 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       // Le circuit d'outils d'un objectif pas encore réalisable passe avant.
       let reste = dureeChoisie - echauffement - isoles.length * DUREES.exercice - autres.length * DUREES.exercice
         - (parOutils.length > 0 ? dureeCircuit(CIRCUIT_MIN, 3) + DUREES.finFormat : 0);
-      for (const o of isoles) if (etatDe(o) === 'realisable' && repsPossible(o) && maximumConnu(parModule.get(o.moduleId) ?? []) !== null && reste >= DUREES.quaranteNonante - DUREES.exercice) { quarante.add(o.moduleId); reste -= DUREES.quaranteNonante - DUREES.exercice; }
+      for (const o of isoles) if (etatDe(o) === 'realisable' && repsPossible(o) && reste >= DUREES.quaranteNonante - DUREES.exercice) { quarante.add(o.moduleId); reste -= DUREES.quaranteNonante - DUREES.exercice; }
     }
     const dureeIsole = (o: ElementSeance) => (formatSeance === 'recommande' && quarante.has(o.moduleId)) ? DUREES.quaranteNonante : DUREES.exercice;
     const dureeFixe = echauffement + isoles.reduce((t, o) => t + dureeIsole(o), 0) + autres.length * DUREES.exercice;
     const budget = Math.max(0, dureeChoisie - dureeFixe);
     const nbOutils = Math.max(parOutils.length > 0 ? CIRCUIT_MIN : 0, Math.floor(budget / DUREES.outil));
-    // Un circuit tient en 5 exercices au plus : pas d'outil en trop hors circuit.
-    const outils = candidatsOutils.slice(0, formatSeance === 'recommande' ? Math.min(nbOutils, Math.max(0, CIRCUIT_MAX - autres.length)) : nbOutils);
-    const outilsRestants = candidatsOutils.length - outils.length;
+    // Proposition de base : les outils de l'objectif, 3 à 5 dans le circuit.
+    // L'élève peut en retirer (le suivant prend la place), en choisir d'autres.
+    const place = formatSeance === 'recommande' ? Math.min(nbOutils, Math.max(0, CIRCUIT_MAX - autres.length)) : nbOutils;
+    const dispo = candidatsOutils.filter((o) => !perso.retraits.includes(o.moduleId));
+    const choisis = dispo.filter((o) => perso.outilsChoisis.includes(o.moduleId));
+    const garde = new Set([...choisis, ...dispo.filter((o) => !perso.outilsChoisis.includes(o.moduleId))].slice(0, Math.max(place, choisis.length)).map((o) => o.moduleId));
+    const outils = candidatsOutils.filter((o) => garde.has(o.moduleId));
+    const horsCircuit = candidatsOutils.filter((o) => !garde.has(o.moduleId));
+    const personnalise = perso.outilsChoisis.length > 0 || candidatsOutils.some((o) => perso.retraits.includes(o.moduleId));
 
     // Tout ce qui est travaillé, dans l'ordre : objectifs isolés, outils, autres.
-    const tous = [...isoles, ...outils, ...autres];
+    // Format choisi pour toute la séance : tous les objectifs y entrent.
+    const tous = [...objectifs, ...outils, ...autres];
     const defautIsole = (o: ElementSeance): 'quarante' | 'series' => (formatSeance === 'recommande' && quarante.has(o.moduleId)) ? 'quarante' : 'series';
 
     // Blocs selon le format.
@@ -366,9 +373,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {dans.length >= CIRCUIT_MIN ? (
             <>
               <CircuitSeance elements={dans} />
-              {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit', retirable: !e.outilDe && !e.essentiel })))}
+              {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit', retirable: !e.essentiel })))}
             </>
-          ) : liste(dans.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.outilDe && !e.essentiel })))}
+          ) : liste(dans.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.essentiel })))}
           {hors.length > 0 && <div style={{ marginTop: 8 }}>{liste(hors.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: !e.outilDe && !e.essentiel })))}</div>}
         </>
       );
@@ -444,7 +451,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
             ))}
           </div>
         </div>
-        <SeanceTestMax elements={[...objectifs, ...autres]} />
 
         {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
         {(() => {
@@ -470,11 +476,31 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
         {blocs}
 
-        {outilsRestants > 0 && (
-          <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
-            {outilsRestants} autre{outilsRestants > 1 ? 's' : ''} outil{outilsRestants > 1 ? 's' : ''} pour tes objectifs, pour une autre séance ou si tu allonges celle-ci.
-          </p>
-        )}
+        {(formatSeance === 'recommande' || formatSeance === 'circuit') && (horsCircuit.length > 0 || personnalise) && (() => { const plein = (formatSeance === 'circuit' ? tous.length : outils.length + autres.length) >= CIRCUIT_MAX; return (
+          <div style={{ margin: '10px 0 0' }}>
+            {horsCircuit.length > 0 && (
+              <>
+                <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '0 0 6px' }}>
+                  {plein ? `Circuit complet (${CIRCUIT_MAX}) : retire un exercice (dans Détails) pour en mettre un autre.` : 'Autres outils à mettre dans ton circuit :'}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {horsCircuit.map((o) => (
+                    <button key={o.moduleId} type="button" disabled={plein} onClick={() => perso.choisirOutil(o.moduleId)}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 34, padding: '6px 12px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: plein ? COULEURS.texteFaible : COULEURS.texte, fontSize: 12.5, fontWeight: 600, cursor: plein ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                      <Plus size={13} /> {o.exercice.nom}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {personnalise && (
+              <button type="button" onClick={() => perso.reinitialiserOutils()}
+                style={{ display: 'block', marginTop: 8, background: 'none', border: 'none', padding: 0, color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+                Revenir au circuit recommandé
+              </button>
+            )}
+          </div>
+        ); })()}
 
         {(() => {
           const passifs = objectifs.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
@@ -789,7 +815,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
                 {!e.recuperation && !e.outilDe && renderEnvoi?.(e)}
                 {onRetirer && (
                   <button type="button" onClick={onRetirer} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteFaible, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
-                    <X size={13} /> Retirer de ma séance
+                    <X size={13} /> {e.outilDe ? 'Retirer du circuit' : 'Retirer de ma séance'}
                   </button>
                 )}
               </div>
