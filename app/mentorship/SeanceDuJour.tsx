@@ -467,7 +467,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           return (
             <>
               {carte(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
-              {carte(r.nom, enArmure ? 'Puis la routine du jour' : `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
+              {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
+              {!enArmure && carte(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
             </>
           );
         })()}
