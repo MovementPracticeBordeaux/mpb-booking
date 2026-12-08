@@ -11,6 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
+import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
@@ -233,6 +234,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       });
     }
     setEtat('fait');
+    try { localStorage.setItem('mentorat-seance-terminee', jourParisAujourdhui()); } catch { /* indisponible */ }
   }
 
   const peutTerminer = faits > 0 || !!ressenti.trim();

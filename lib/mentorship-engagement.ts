@@ -99,7 +99,7 @@ export function calculerBadges(d: DonneesBadges): Badge[] {
 export const XP_PAR_SEANCE = 10;
 export const SEANCES_RECOMPENSEES_PAR_SEMAINE = 5;
 
-function jourParis(iso: string): string {
+export function jourParis(iso: string): string {
   return new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 }
 

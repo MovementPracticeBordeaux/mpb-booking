@@ -43,7 +43,7 @@ import BilanEntreeForm from './BilanEntreeForm';
 import PostIts, { type PostIt as PostItType } from './PostIts';
 import { motsDuCoach, brancheDelaissee, MOTS_DU_COACH_VALIDES, type DonneesCoach } from '@/lib/mentorship-coach';
 import { profilSolide, type BilanEntree, type Qualite } from '@/lib/mentorship-bilan-entree';
-import { jourParisAujourdhui, XP_PRIORITE_TENUE } from '@/lib/mentorship-engagement';
+import { jourParisAujourdhui, jourParis, XP_PRIORITE_TENUE } from '@/lib/mentorship-engagement';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { phraseDuJour } from '@/lib/mentorship-phrases';
 import { BIBLIOGRAPHIE, INTRO_BIBLIOGRAPHIE } from '@/lib/mentorship-bibliographie';
@@ -672,6 +672,7 @@ export default function ArbreCompetences({
   structureSeance,
   estAdmin,
   prenom,
+  seanceTermineeAujourdhui = false,
   palierAutorise,
   serie,
   badges,
@@ -704,6 +705,7 @@ export default function ArbreCompetences({
   armureAcceleree: boolean;
   bilanEntree: BilanEntree | null;
   prenom?: string | null;
+  seanceTermineeAujourdhui?: boolean;
 }) {
   const [selection, setSelection] = useState<string | null>(null);
   // Vue isolée d'une branche (chemin vertical) — null = vue globale (dashboard).
@@ -736,6 +738,14 @@ export default function ArbreCompetences({
   const { parModule: perfsParModule } = usePerfs();
   const jourLocal = new Date().toDateString();
   const jourParisAuj = jourParisAujourdhui();
+  // Séance terminée sur cet appareil depuis le chargement de la page.
+  const [seanceTermineeLocale, setSeanceTermineeLocale] = useState<string | null>(null);
+  useEffect(() => {
+    const lire = () => { try { setSeanceTermineeLocale(localStorage.getItem('mentorat-seance-terminee')); } catch { /* idem */ } };
+    lire();
+    window.addEventListener('focus', lire);
+    return () => window.removeEventListener('focus', lire);
+  }, [seanceOuverte]);
   const [priorites, setPriorites] = useState(prioritesRecentes);
   const prioriteDuJour = priorites.find((p) => p.jour === jourParisAuj)?.priorite as Domaine | undefined;
   const dernierePriorite = [...priorites].filter((p) => p.jour < jourParisAuj).sort((x, y) => y.jour.localeCompare(x.jour))[0];
@@ -1321,15 +1331,7 @@ export default function ArbreCompetences({
     const lien: React.CSSProperties = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, textDecoration: 'underline', textUnderlineOffset: 2 };
     const apercu = !plusLoinDevoile ? ' (aperçu)' : '';
     const postIts: PostItType[] = [];
-    if (qcmsEnAttente.length > 0) {
-      const n = qcmsEnAttente[0];
-      postIts.push({ id: `qcm-${n.id}-${jourCle}`, titre: 'QCM à réussir', icone: <BookOpen size={20} />, couleur: '#ff00aa', importance: 120,
-        resume: `${labelNoeud(n)} niveau ${n.niveau} : il débloque l'envoi de tes vidéos.`,
-        contenu: <>
-          <p style={texte}>Lis la théorie de {labelNoeud(n)} niveau {n.niveau}, puis réponds au QCM : il faut 80 % de bonnes réponses, et tu peux retenter autant de fois que tu veux. Le réussir débloque l'envoi de tes vidéos de validation.</p>
-          <button type="button" onClick={() => entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie')} style={{ ...lien, fontSize: 14, color: '#ff00aa' }}>Lire la théorie et passer le QCM →</button>
-        </> });
-    }
+    // Le QCM à réussir est dans la feuille de route (espace Entraînement).
     if (afficherMotsCoach && motsCoach.length > 0) {
       postIts.push({ id: `coach-${jourCle}-${motsCoach.map((m) => m.id).join('+')}`, titre: 'Le mot du coach', icone: <MessageCircle size={20} />, couleur: '#00FF91', resume: motsCoach[0]?.texte, importance: 100,
         contenu: <>{motsCoach.map((m) => <p key={m.id} style={texte}>{m.texte}</p>)}</> });
@@ -1402,12 +1404,12 @@ export default function ArbreCompetences({
       const qcmOk = n.qcm.length === 0 || !!progression.get(n.id)?.quiz_reussi;
       const aRefaire = exos.find((ex) => statutExercice(n, ex) === 'refuse');
       const prochain = exos.find((ex) => statutExercice(n, ex) === null);
+      // Simple état : les actions sont dans la feuille de route.
       const action = acquis ? 'Niveau validé'
         : !accessible ? 'Pas inclus dans ta formule actuelle'
-        : !qcmOk ? "D'abord : la théorie et le QCM"
         : aRefaire ? `À retravailler : ${aRefaire.nom}`
-        : prochain ? `Prochain objectif : ${prochain.nom}`
-        : 'En attente du retour de Sylvain';
+        : qcmOk && !prochain ? 'En attente du retour de Sylvain'
+        : null;
       const pct = exos.length > 0 ? (faits / exos.length) * 100 : 0;
       return (
         <button
@@ -1428,7 +1430,7 @@ export default function ArbreCompetences({
                 <span style={{ display: 'block', height: '100%', width: `${Math.max(pct, 3)}%`, background: c, borderRadius: 2 }} />
               </span>
             )}
-            <span style={{ display: 'block', fontSize: 12.5, color: COULEURS.texteAtt }}>{action}</span>
+            {action && <span style={{ display: 'block', fontSize: 12.5, color: COULEURS.texteAtt }}>{action}</span>}
           </span>
           <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />
         </button>
@@ -1486,6 +1488,41 @@ export default function ArbreCompetences({
               </div>
             </div>
           )}
+          {seanceDuJour.length > 0 && (() => {
+            // Feuille de route du jour : se coche seule d'après ce que l'élève a fait.
+            const etape = noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id));
+            const avecQcm = etape.filter((n) => n.qcm.length > 0);
+            const qcmFait = avecQcm.length > 0 && qcmsEnAttente.length === 0;
+            const auj = jourParisAujourdhui();
+            const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
+            const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
+            const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
+            const lignes: { texte: string; fait: boolean; action: () => void }[] = [
+              ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
+                action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
+              { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
+              { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
+              ...(qcmFait || avecQcm.length === 0 ? [{ texte: 'Envoyer ma vidéo quand un objectif est atteint', fait: videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
+            ];
+            return (
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 12, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '0 0 4px' }}>
+                  Ma feuille de route <span style={{ color: COULEURS.texteFaible, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>· {lignes.filter((l) => l.fait).length}/{lignes.length}</span>
+                </p>
+                {lignes.map((l) => (
+                  <button key={l.texte} type="button" onClick={l.action}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 42, padding: '6px 0', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                    <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      border: `1.5px solid ${l.fait ? '#00FF91' : COULEURS.bordure}`, background: l.fait ? 'rgba(0,255,145,0.2)' : 'transparent', color: '#00FF91', fontSize: 14, fontWeight: 700 }}>{l.fait ? '✓' : ''}</span>
+                    <span style={{ flexGrow: 1, fontSize: 14, color: l.fait ? COULEURS.texteFaible : COULEURS.texte, textDecoration: l.fait ? 'line-through' : 'none' }}>
+                      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{l.fait ? 'Fait : ' : 'À faire : '}</span>{l.texte}
+                    </span>
+                    {!l.fait && <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
           {seanceDuJour.length > 0 && (
             <button
               type="button" onClick={() => setSeanceOuverte(true)}

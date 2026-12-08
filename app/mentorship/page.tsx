@@ -1,3 +1,4 @@
+import { jourParis, jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { supabaseServer } from '@/lib/supabase-server';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
@@ -331,6 +332,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
         structureSeance={STRUCTURE_SEANCE}
         estAdmin={profil?.role === 'admin' && !vueEleve}
         prenom={(profil?.nom as string | null)?.trim().split(/\s+/)[0] ?? null}
+        seanceTermineeAujourdhui={(historiqueJournal ?? []).some((j) => jourParis(j.cree_le as string) === jourParisAujourdhui())}
         palierAutorise={palierAutorise}
         serie={serie}
         badges={badges}

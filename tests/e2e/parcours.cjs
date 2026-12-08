@@ -88,10 +88,11 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Accueil : trois espaces et le QCM à faire', async () => {
     await voir('Bonjour Camille');
     await voir('Entraînement'); await voir('Progression'); await voir('Messages');
-    await voir('QCM à réussir');
+    await voir('Ma feuille de route'); await voir(/réussir le QCM/);
   });
-  await etape('Messages : un message s’ouvre sur place', async () => {
-    await cliquer('QCM à réussir');
+  await etape('Feuille de route : la ligne QCM mène à la théorie', async () => {
+    await cliquer(/réussir le QCM/);
+    await voir(/QCM/);
   });
   await etape('QCM raté : correction et questions à revoir', async () => {
     await page.goto(BASE + '/mentorship', { waitUntil: 'networkidle' });
@@ -161,6 +162,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Fin de séance : terminer enregistre le journal', async () => {
     await page.getByRole('button', { name: /Terminer la séance/ }).click();
     await attendreEcriture('journal_entrainement');
+  });
+  await etape('Feuille de route : séance et performances cochées', async () => {
+    await page.getByRole('button', { name: /Accueil/ }).first().click(); await page.waitForTimeout(800);
+    await voir(/Fait : Faire ma séance du jour/); await voir(/Fait : Noter mes performances/);
   });
 
   await ouvrir('armure');
