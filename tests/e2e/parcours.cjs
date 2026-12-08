@@ -88,7 +88,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Accueil : trois espaces et le QCM à faire', async () => {
     await voir('Bonjour Camille');
     await voir('Entraînement'); await voir('Progression'); await voir('Messages');
-    await voir('Ma feuille de route'); await voir(/réussir le QCM/);
+    await voir('Feuille de route'); await voir(/réussir le QCM/);
   });
   await etape('Feuille de route : la ligne QCM mène à la théorie', async () => {
     await cliquer(/réussir le QCM/);

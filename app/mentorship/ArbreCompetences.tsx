@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks } from 'lucide-react';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -1463,6 +1463,40 @@ export default function ArbreCompetences({
         </div>
         {(!bilanEntree || bilanOuvert) && <BilanEntreeForm initial={bilanEntree} onAnnuler={bilanEntree ? () => setBilanOuvert(false) : undefined} />}
 
+        {/* FEUILLE DE ROUTE : ce qu'il y a à faire aujourd'hui, coché automatiquement. */}
+          {seanceDuJour.length > 0 && (() => {
+            // Feuille de route du jour : se coche seule d'après ce que l'élève a fait.
+            const etape = noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id));
+            const avecQcm = etape.filter((n) => n.qcm.length > 0);
+            const qcmFait = avecQcm.length > 0 && qcmsEnAttente.length === 0;
+            const auj = jourParisAujourdhui();
+            const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
+            const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
+            const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
+            const lignes: { texte: string; fait: boolean; action: () => void }[] = [
+              ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
+                action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
+              { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
+              { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
+              ...(qcmFait || avecQcm.length === 0 ? [{ texte: 'Envoyer ma vidéo quand un objectif est atteint', fait: videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
+            ];
+            return (
+              <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route"
+                badge={<Pastille couleur={COULEUR_ESPACE.feuille}>{lignes.filter((l) => l.fait).length}/{lignes.length}</Pastille>}>
+                {lignes.map((l) => (
+                  <button key={l.texte} type="button" onClick={l.action}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 42, padding: '6px 0', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                    <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      border: `1.5px solid ${l.fait ? '#00FF91' : COULEURS.bordure}`, background: l.fait ? 'rgba(0,255,145,0.2)' : 'transparent', color: '#00FF91', fontSize: 14, fontWeight: 700 }}>{l.fait ? '✓' : ''}</span>
+                    <span style={{ flexGrow: 1, fontSize: 14, color: l.fait ? COULEURS.texteFaible : COULEURS.texte, textDecoration: l.fait ? 'line-through' : 'none' }}>
+                      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{l.fait ? 'Fait : ' : 'À faire : '}</span>{l.texte}
+                    </span>
+                    {!l.fait && <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
+                  </button>
+                ))}
+              </Espace>
+            );
+          })()}
         {/* ENTRAÎNEMENT : la priorité, la séance du jour, les coups de cœur. */}
         <Espace guide="seance" icone={<Dumbbell size={21} />} couleur={COULEUR_ESPACE.entrainement} titre="Entraînement">
           {cyclePlan && !cyclePlan.choisie && (
@@ -1488,41 +1522,6 @@ export default function ArbreCompetences({
               </div>
             </div>
           )}
-          {seanceDuJour.length > 0 && (() => {
-            // Feuille de route du jour : se coche seule d'après ce que l'élève a fait.
-            const etape = noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id));
-            const avecQcm = etape.filter((n) => n.qcm.length > 0);
-            const qcmFait = avecQcm.length > 0 && qcmsEnAttente.length === 0;
-            const auj = jourParisAujourdhui();
-            const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
-            const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
-            const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
-            const lignes: { texte: string; fait: boolean; action: () => void }[] = [
-              ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
-                action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
-              { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
-              { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
-              ...(qcmFait || avecQcm.length === 0 ? [{ texte: 'Envoyer ma vidéo quand un objectif est atteint', fait: videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
-            ];
-            return (
-              <div style={{ marginBottom: 12 }}>
-                <p style={{ fontSize: 12, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, margin: '0 0 4px' }}>
-                  Ma feuille de route <span style={{ color: COULEURS.texteFaible, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>· {lignes.filter((l) => l.fait).length}/{lignes.length}</span>
-                </p>
-                {lignes.map((l) => (
-                  <button key={l.texte} type="button" onClick={l.action}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 42, padding: '6px 0', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-                    <span aria-hidden style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      border: `1.5px solid ${l.fait ? '#00FF91' : COULEURS.bordure}`, background: l.fait ? 'rgba(0,255,145,0.2)' : 'transparent', color: '#00FF91', fontSize: 14, fontWeight: 700 }}>{l.fait ? '✓' : ''}</span>
-                    <span style={{ flexGrow: 1, fontSize: 14, color: l.fait ? COULEURS.texteFaible : COULEURS.texte, textDecoration: l.fait ? 'line-through' : 'none' }}>
-                      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{l.fait ? 'Fait : ' : 'À faire : '}</span>{l.texte}
-                    </span>
-                    {!l.fait && <ChevronRight size={16} color={COULEURS.texteFaible} style={{ flexShrink: 0 }} />}
-                  </button>
-                ))}
-              </div>
-            );
-          })()}
           {seanceDuJour.length > 0 && (
             <button
               type="button" onClick={() => setSeanceOuverte(true)}

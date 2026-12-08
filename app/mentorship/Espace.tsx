@@ -1,6 +1,6 @@
 'use client';
 
-// Les trois espaces de l'accueil (Entraînement, Progression, Messages) :
+// Les espaces de l'accueil (Feuille de route, Entraînement, Progression, Messages) :
 // chacun a son symbole dans une pastille ronde lumineuse, comme les niveaux
 // de l'arbre, pour qu'on le repère d'un coup d'œil.
 
@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { COULEURS, POLICE_DISPLAY } from '@/lib/theme';
 
 export const COULEUR_ESPACE = {
+  feuille: '#00FF91',
   entrainement: '#FF00BE',
   progression: '#029FD6',
   messages: '#C9A7FF',

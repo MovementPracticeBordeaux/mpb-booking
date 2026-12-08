@@ -22,7 +22,12 @@ function etapes(branchesOuvertes: boolean): Etape[] {
   return [
     {
       titre: 'Bienvenue dans ton Mentorat',
-      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en trois espaces : Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
+      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en quatre espaces : Feuille de route, Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
+    },
+    {
+      cible: 'feuille',
+      titre: 'Feuille de route',
+      texte: "Ce qu'il y a à faire aujourd'hui : la théorie et le QCM, ta séance, tes performances, ta vidéo. Les cases se cochent toutes seules quand c'est fait. Touche une ligne pour y aller.",
     },
     {
       cible: 'seance',
