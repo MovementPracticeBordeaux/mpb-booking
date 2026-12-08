@@ -69,13 +69,24 @@ export default function NavBar({
 
         <span style={{ flex: 1 }} />
 
-        <div className="nav-liens">
-          {userEmail ? (
-            <a href="/profil" style={{ color: COULEURS.texteFaible, fontSize: 13, textDecoration: 'none' }}>{userEmail}</a>
-          ) : (
-            <a href="/profil" style={{ color: '#FF2D78', textDecoration: 'none' }}>Connexion</a>
-          )}
-        </div>
+        {/* Accès au profil : petit symbole toujours visible, hors du menu. */}
+        <a
+          href="/profil"
+          aria-label={userEmail ? `Mon profil (${userEmail})` : 'Se connecter'}
+          title={userEmail ? `Mon profil (${userEmail})` : 'Se connecter'}
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: 34, height: 34, borderRadius: '50%',
+            border: `1.5px solid ${userEmail ? '#FF2D78' : COULEURS.bordure}`,
+            color: userEmail ? '#FF2D78' : COULEURS.texte,
+            textDecoration: 'none', flexShrink: 0,
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+          </svg>
+        </a>
 
         <button
           className="nav-burger"
@@ -105,8 +116,8 @@ export default function NavBar({
           </a>
         )}
         {userEmail ? (
-          <a href="/profil" onClick={() => setOuvert(false)} style={{ color: COULEURS.texteFaible, textDecoration: 'none', padding: '10px 0' }}>
-            {userEmail}
+          <a href="/profil" onClick={() => setOuvert(false)} style={{ color: COULEURS.texteAtt, textDecoration: 'none', padding: '10px 0' }}>
+            Mon profil
           </a>
         ) : (
           <a href="/profil" onClick={() => setOuvert(false)} style={{ color: '#FF2D78', textDecoration: 'none', padding: '10px 0' }}>
