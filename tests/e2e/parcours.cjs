@@ -42,6 +42,14 @@ const fixerCible = async (etat = 'Pas encore') => {
   await page.getByRole('button', { name: '★ Principal' }).first().click(); await page.waitForTimeout(300);
   await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
 };
+// Outils évalués avant le circuit : tous marqués réalisables.
+const evaluerOutils = async () => {
+  for (let i = 0; i < 20; i++) {
+    const b = page.getByText('Avant ton circuit').locator('xpath=..').getByRole('button', { name: '💪 Réalisable' });
+    if (!(await b.count())) break;
+    await b.first().click(); await page.waitForTimeout(200);
+  }
+};
 const role = async (r, nom) => { await page.getByRole(r, { name: nom }).first().click(); await page.waitForTimeout(600); };
 const attendreEcriture = async (table, op = 'insert') => {
   for (let i = 0; i < 20; i++) { if ((await journal()).some((j) => j.table === table && j.op === op)) return; await page.waitForTimeout(300); }
@@ -133,7 +141,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
     await bloc('Suspension active').getByRole('button', { name: 'Secondaire' }).click();
     await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
-    await voir(/Objectif principal/i); await voir('Modifier le circuit');
+    await voir(/Objectif principal/i); await voir(/Avant ton circuit/); await evaluerOutils();
+    await voir('Modifier le circuit');
     const groupe = page.getByRole('radiogroup', { name: 'Format de mes objectifs secondaires' });
     for (const f of ['40/90', 'Séries', 'Circuit']) { await groupe.getByRole('radio', { name: f }).click(); await page.waitForTimeout(300); }
     await voir('Modifier le circuit');
@@ -158,8 +167,12 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/Aujourd'hui · 2 séries/);
   });
   await etape('État de l’objectif sur la ligne : 💪 et 🏆 enregistrés', async () => {
-    await page.getByRole('button', { name: 'Marquer maîtrisé' }).first().click();
-    await voir(/🏆 Maîtrisé/);
+    await page.getByRole('button', { name: /^(État :|Donner mon état)/ }).first().click();
+    await page.getByRole('menuitemradio', { name: '😓 Difficile' }).click();
+    await page.getByRole('button', { name: /^État : Difficile/ }).first().waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: /^(État :|Donner mon état)/ }).first().click();
+    await page.getByRole('menuitemradio', { name: '🏆 Maîtrisé' }).click();
+    await page.getByRole('button', { name: /^État : Maîtrisé/ }).first().waitFor({ timeout: 15000 });
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
@@ -242,7 +255,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
     await bloc('Scap push up').getByRole('button', { name: 'Secondaire' }).click();
     await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
-    await voir(/Pas encore : ses outils en circuit/); await voir('Modifier le circuit');
+    await voir(/Pas encore : ses outils en circuit/); await voir(/Avant ton circuit/); await evaluerOutils();
+    await voir('Modifier le circuit');
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
     await page.getByRole('button', { name: /^Retirer .* du circuit$/ }).first().click(); await page.waitForTimeout(500);

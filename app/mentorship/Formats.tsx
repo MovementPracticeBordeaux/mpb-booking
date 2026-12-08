@@ -39,7 +39,9 @@ type Ctx = {
   techniqueOk: Set<string>; basculerTechnique: (moduleId: string) => void;
   etapeDe: (moduleId: string) => Etape;
 };
-export type EtatObjectif = 'pas_encore' | 'realisable' | 'atteint';
+export type EtatObjectif = 'pas_encore' | 'difficile' | 'realisable' | 'atteint';
+// Réalisable ou maîtrisé : seul cas où un exercice entre dans un circuit.
+export const estReussi = (e: EtatObjectif | undefined) => e === 'realisable' || e === 'atteint';
 export type LigneEtat = { module_id: string; etat: EtatObjectif; prioritaire: boolean; secondaire?: boolean };
 const FormatsContext = createContext<Ctx>({ ressentis: [], ajouter: async () => false, zones: {}, etats: new Map(), prioritaires: new Set(), changerEtat: () => {}, basculerPrioritaire: () => {}, secondaires: new Set(), basculerSecondaire: () => {}, renseignes: new Set(), techniqueOk: new Set(), basculerTechnique: () => {}, etapeDe: () => 'decouverte' });
 
@@ -56,7 +58,7 @@ export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], technique
   });
   const etats = new Map([...lignes].map(([k, v]) => [k, v.etat]));
   const prioritaires = new Set([...lignes.values()].filter((l) => l.prioritaire).map((l) => l.module_id));
-  const techniqueOk = new Set([...lignes.values()].filter((l) => l.etat !== 'pas_encore').map((l) => l.module_id));
+  const techniqueOk = new Set([...lignes.values()].filter((l) => estReussi(l.etat)).map((l) => l.module_id));
   const secondaires = new Set([...lignes.values()].filter((l) => l.secondaire).map((l) => l.module_id));
   // Objectifs dont l'élève a donné l'état (une ligne existe).
   const renseignes = new Set(lignes.keys());
@@ -794,39 +796,66 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
 // encore réalisable), ★ priorité. Un message explique chaque symbole au toucher.
 export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
   pas_encore: 'Pas encore réalisable : ta séance te propose ses outils pour y arriver.',
+  difficile: 'Difficile : en séries courtes, la qualité d\'abord, avec ses outils pour progresser.',
   realisable: '💪 Réalisable : tu le travailles isolé, en séries ou en 40/90, et ses outils complètent.',
   atteint: '🏆 Maîtrisé : consolide-le, ou envoie ta vidéo à Sylvain.',
   priorite: '★ Ta priorité : ta séance commence par cet objectif.',
   sans_priorite: 'Ce n\'est plus ta priorité.',
 };
 
+export const LIBELLES_ETAT: Record<EtatObjectif, { court: string; symbole: string; couleur: string }> = {
+  pas_encore: { court: 'Pas encore', symbole: '⏳', couleur: '#9AA4B2' },
+  difficile: { court: 'Difficile', symbole: '😓', couleur: '#FF8A3D' },
+  realisable: { court: '💪 Réalisable', symbole: '💪', couleur: '#00FF91' },
+  atteint: { court: '🏆 Maîtrisé', symbole: '🏆', couleur: '#FFC24B' },
+};
+
+// ★ priorité (objectifs) et un bouton d'état : au toucher, les 4 états au choix.
 export function ControleEtat({ moduleId, avecPriorite = false, taille = 34, onMessage }: {
   moduleId: string; avecPriorite?: boolean; taille?: number; onMessage?: (m: string) => void;
 }) {
-  const { etats, prioritaires, changerEtat, basculerPrioritaire } = useFormats();
+  const { etats, prioritaires, changerEtat, basculerPrioritaire, renseignes } = useFormats();
   const etat = etats.get(moduleId) ?? 'pas_encore';
+  const renseigne = renseignes.has(moduleId);
   const prio = prioritaires.has(moduleId);
-  const bouton = (allume: boolean, couleur: string, contenu: string, libelle: string, onClick: () => void) => (
-    <button type="button" aria-pressed={allume} aria-label={libelle} title={libelle} onClick={onClick}
-      style={{ flexShrink: 0, width: taille, height: taille, borderRadius: '50%', cursor: 'pointer', fontSize: taille * 0.47, lineHeight: 1, padding: 0,
+  const [ouvert, setOuvert] = useState(false);
+  const zone = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!ouvert) return;
+    const fermer = (ev: Event) => { if (zone.current && !zone.current.contains(ev.target as Node)) setOuvert(false); };
+    document.addEventListener('pointerdown', fermer);
+    return () => document.removeEventListener('pointerdown', fermer);
+  }, [ouvert]);
+  const bouton = (allume: boolean, couleur: string, contenu: string, libelle: string, onClick: () => void, extra?: Record<string, unknown>) => (
+    <button type="button" aria-pressed={allume} aria-label={libelle} title={libelle} onClick={onClick} {...extra}
+      style={{ flexShrink: 0, width: taille, height: taille, borderRadius: '50%', cursor: 'pointer', fontSize: taille * 0.47, lineHeight: 1, padding: 0, color: COULEURS.texte,
         border: `1.5px solid ${allume ? couleur : COULEURS.bordure}`, background: allume ? `${couleur}40` : 'transparent',
-        boxShadow: allume ? `0 0 10px ${couleur}70` : 'none', filter: allume ? 'none' : 'grayscale(1)', opacity: allume ? 1 : 0.5 }}>
+        boxShadow: allume ? `0 0 10px ${couleur}70` : 'none', filter: allume ? 'none' : 'grayscale(1)', opacity: allume ? 1 : 0.6 }}>
       {contenu}
     </button>
   );
+  const lib = LIBELLES_ETAT[etat];
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+    <span ref={zone} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
       {avecPriorite && bouton(prio, '#FFC24B', '★', prio ? 'Ma priorité (toucher pour retirer)' : 'En faire ma priorité', () => {
         basculerPrioritaire(moduleId); onMessage?.(MESSAGES_ETAT[prio ? 'sans_priorite' : 'priorite']);
       })}
-      {bouton(etat !== 'pas_encore', '#00FF91', '💪', etat === 'pas_encore' ? 'Marquer réalisable' : 'Réalisable (toucher pour revenir à « pas encore »)', () => {
-        const n: EtatObjectif = etat === 'pas_encore' ? 'realisable' : 'pas_encore';
-        changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
-      })}
-      {bouton(etat === 'atteint', '#FFC24B', '🏆', etat === 'atteint' ? 'Maîtrisé (toucher pour revenir à « réalisable »)' : 'Marquer maîtrisé', () => {
-        const n: EtatObjectif = etat === 'atteint' ? 'realisable' : 'atteint';
-        changerEtat(moduleId, n); onMessage?.(MESSAGES_ETAT[n]);
-      })}
+      {bouton(renseigne, lib.couleur, renseigne ? lib.symbole : '?', renseigne ? `État : ${lib.court.replace(/^\S+ /, '')} (toucher pour changer)` : 'Donner mon état', () => setOuvert((o) => !o), { 'aria-expanded': ouvert })}
+      {ouvert && (
+        <span role="menu" style={{ position: 'absolute', right: 0, top: taille + 6, zIndex: 30, display: 'flex', flexDirection: 'column', gap: 4, padding: 6, borderRadius: 12, background: '#101826', border: `1px solid ${COULEURS.bordure}`, boxShadow: '0 8px 24px rgba(0,0,0,0.5)', minWidth: 150 }}>
+          {(Object.keys(LIBELLES_ETAT) as EtatObjectif[]).map((cle) => {
+            const l = LIBELLES_ETAT[cle];
+            const actif = renseigne && etat === cle;
+            return (
+              <button key={cle} type="button" role="menuitemradio" aria-checked={actif} onClick={() => { changerEtat(moduleId, cle); setOuvert(false); onMessage?.(MESSAGES_ETAT[cle]); }}
+                style={{ textAlign: 'left', minHeight: 36, padding: '6px 10px', borderRadius: 8, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                  border: `1px solid ${actif ? l.couleur : 'transparent'}`, background: actif ? `${l.couleur}2e` : 'transparent', color: COULEURS.texte }}>
+                {cle === 'pas_encore' || cle === 'difficile' ? `${l.symbole} ${l.court}` : l.court}
+              </button>
+            );
+          })}
+        </span>
+      )}
     </span>
   );
 }
