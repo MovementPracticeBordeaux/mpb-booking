@@ -49,18 +49,18 @@ export function RoutinesFondamentales({ onOuvrirVideo }: { onOuvrirVideo: (url: 
   );
 }
 
-// Échauffement : les routines à piocher, celles qui collent au travail du jour en avant.
-export function RoutinesAPiocher({ conseillees, onOuvrirVideo }: { conseillees: Set<string>; onOuvrirVideo: (url: string, titre: string) => void }) {
-  const tri = [...ROUTINES_FONDAMENTALES].sort((a, b) => Number(conseillees.has(b.id)) - Number(conseillees.has(a.id)));
+// Échauffement : les routines à piocher. Aucune n'est conseillée : c'est
+// l'élève qui choisit (Sylvain, 09/12/2026).
+export function RoutinesAPiocher({ onOuvrirVideo }: { onOuvrirVideo: (url: string, titre: string) => void }) {
   return (
     <div style={{ margin: '6px 0 2px' }}>
       <p style={{ margin: '0 0 6px', fontSize: 12.5, color: COULEURS.texteAtt }}>Puis pioche dans tes routines selon le travail du jour :</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {tri.flatMap((r) => r.videos.map((v) => (
+        {ROUTINES_FONDAMENTALES.flatMap((r) => r.videos.map((v) => (
           <button key={v.videoUrl} type="button" onClick={() => onOuvrirVideo(v.videoUrl, v.nom)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '6px 12px 6px 9px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-              border: `1px solid ${conseillees.has(r.id) ? COULEUR_ROUTINES : COULEURS.bordure}`, background: conseillees.has(r.id) ? `${COULEUR_ROUTINES}1f` : 'transparent', color: conseillees.has(r.id) ? COULEURS.texte : COULEURS.texteAtt }}>
-            <Play size={13} color={COULEUR_ROUTINES} fill={conseillees.has(r.id) ? COULEUR_ROUTINES : 'none'} /> {v.nom}{conseillees.has(r.id) ? ' · conseillée' : ''}
+              border: `1px solid ${COULEUR_ROUTINES}66`, background: 'transparent', color: COULEURS.texte }}>
+            <Play size={13} color={COULEUR_ROUTINES} /> {v.nom}
           </button>
         )))}
       </div>

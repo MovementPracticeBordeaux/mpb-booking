@@ -13,7 +13,7 @@ import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routinesConseillees, sollicitEpaules, OUTIL_EPAULES, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, sollicitEpaules, OUTIL_EPAULES, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -816,9 +816,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const realisablesSecs = secs.filter(reussi);
     const autresSecs = secs.filter((s2) => !reussi(s2));
     // Pour remplir un circuit (3 à 5 exercices) : les autres objectifs du niveau
-    // réalisables ou maîtrisés, puis leurs outils prêts pour le circuit.
-    const autresReussis = actifs.filter((o) => o.moduleId !== p.moduleId && !secs.some((s2) => s2.moduleId === o.moduleId) && reussi(o));
-    const renfort = [...autresReussis, ...trierOutils(autresReussis.flatMap(outilsDe)).prets];
+    // réalisables ou maîtrisés — jamais les outils d'un autre objectif, qui
+    // n'ont rien à voir avec l'objectif du moment (Sylvain, 09/12/2026).
+    const renfort = actifs.filter((o) => o.moduleId !== p.moduleId && !secs.some((s2) => s2.moduleId === o.moduleId) && reussi(o));
     const outilsPretsBase = trierOutils([...outilsDe(p), ...secs.flatMap(outilsDe)]).prets;
     const nbCandidatsCircuit = new Set([p, ...realisablesSecs, ...outilsPretsBase, ...renfort].map((e) => e.moduleId)).size;
     const circuitPossible = nbCandidatsCircuit >= CIRCUIT_MIN;
@@ -961,7 +961,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
           {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
           {/* Routines fondamentales : à piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
-          <RoutinesAPiocher conseillees={routinesConseillees([p, ...secs, ...outilsSeance].map((e) => ({ nom: e.exercice.nom, zone: zones[e.moduleId] })))} onOuvrirVideo={onOuvrirVideo} />
+          <RoutinesAPiocher onOuvrirVideo={onOuvrirVideo} />
           <div style={{ height: 10 }} />
           {blocObjectif}
           {blocCircuit}
