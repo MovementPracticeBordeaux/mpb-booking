@@ -13,7 +13,7 @@ import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, estEnchainement, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -314,7 +314,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const { regressions } = useBlocages();
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
-      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !estEnchainement(o.nom)).map((o) => ({ ...o, type: 'outil' as const })),
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !estEnchainement(o.nom) && regleOutil(o.nom) !== 'echauffement').map((o) => ({ ...o, type: 'outil' as const })),
       ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
     ];
     return liste.map((o) => ({
@@ -773,10 +773,14 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const reussi = (e: ElementSeance) => estReussi(etatDe(e));
     const trierOutils = (l: ElementSeance[]) => {
       const uniques = l.filter((e, k) => l.findIndex((x) => x.moduleId === e.moduleId) === k);
+      // En circuit : réalisable (ou maîtrisé seulement, pour QDR et Lizard) ;
+      // quadrupédie et brachiation : toujours isolées, en séries.
+      const enCircuit = (o: ElementSeance) => renseignes.has(o.moduleId) && regleOutil(o.exercice.nom) !== 'isole'
+        && (regleOutil(o.exercice.nom) === 'maitrise' ? etatDe(o) === 'atteint' : reussi(o));
       return {
         aEvaluer: uniques.filter((o) => !renseignes.has(o.moduleId)),
-        prets: uniques.filter((o) => renseignes.has(o.moduleId) && reussi(o)),
-        aPart: uniques.filter((o) => renseignes.has(o.moduleId) && !reussi(o)),
+        prets: uniques.filter(enCircuit),
+        aPart: uniques.filter((o) => renseignes.has(o.moduleId) && !enCircuit(o)),
       };
     };
     const evaluation = (l: ElementSeance[]) => false && l.length > 0 && (
@@ -796,7 +800,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         ))}
       </div>
     );
-    const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => ligne(e, { dansFormat: 'essai' })))}</div>;
+    const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => reussi(e) ? ligne(e, { isole: true, defaut: 'series' }) : ligne(e, { dansFormat: 'essai' })))}</div>;
 
     // --- Objectif du moment : son format se règle dans « Réglage de ma séance » ---
     const p = principal!;
@@ -935,6 +939,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </span>
       </button>
     );
+    // Mobilité générale (épaules, colonne) : une partie de l'échauffement.
+    const mobiliteGenerale = objectifsPlan.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && regleOutil(t.nom) === 'echauffement'))
+      .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
     const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
       .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
 
@@ -948,6 +955,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
           {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
           {!enArmure && carteEchauffement(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
+          {mobiliteGenerale.map((t) => <div key={t.nom}>{carteEchauffement(t.nom, 'Mobilité générale : quelques répétitions de chaque exercice de la vidéo', t.videoUrl)}</div>)}
           <div style={{ height: 10 }} />
           {blocObjectif}
           {blocCircuit}

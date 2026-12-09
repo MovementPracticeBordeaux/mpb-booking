@@ -129,3 +129,17 @@ export const estPassif = (nom: string) => /stretch passif|étirement passif/i.te
 // longues pour un circuit, elles ne sont pas proposées comme outils en séance
 // (Sylvain, 09/12/2026). Liste à compléter avec lui.
 export const estEnchainement = (nom: string) => /^routine|floor mobility training/i.test(nom);
+
+// Place de certains outils dans la séance (Sylvain, 09/12/2026) :
+// - echauffement : mobilité générale (épaules, colonne) — en répétitions sur
+//   chaque exercice de la vidéo, dans l'échauffement ;
+// - isole : ensembles pédagogiques (quadrupédie, brachiation) — isolés, en séries ;
+// - maitrise : intégrables à un circuit seulement une fois maîtrisés (vert) ;
+// - normal : en circuit dès qu'ils sont réalisables.
+export type RegleOutil = 'echauffement' | 'isole' | 'maitrise' | 'normal';
+export function regleOutil(nom: string): RegleOutil {
+  if (/renforcement et santé des épaules|mobilité de la colonne vertébrale/i.test(nom)) return 'echauffement';
+  if (/quadrupédie\s*[—-]\s*basic work|brachiation\s*[—-]\s*basic works?/i.test(nom)) return 'isole';
+  if (/introduction au qdr|lizard\s*[—-]\s*base reptation/i.test(nom)) return 'maitrise';
+  return 'normal';
+}

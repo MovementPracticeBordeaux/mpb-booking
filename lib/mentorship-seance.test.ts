@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formerBiSets, dureeCircuit, estEnchainement } from './mentorship-seance';
+import { formerBiSets, dureeCircuit, estEnchainement, regleOutil } from './mentorship-seance';
 
 describe('formerBiSets', () => {
   const z: Record<string, string> = { a: 'Pousser', b: 'Pousser', c: 'Tirer', d: 'Chaîne antérieure', e: 'Adducteurs & écart latéral', f: 'Bras tendus' };
@@ -56,5 +56,18 @@ describe('estEnchainement', () => {
     expect(estEnchainement('Routine assise complète')).toBe(true);
     expect(estEnchainement('Floor mobility training - introduction')).toBe(true);
     expect(estEnchainement('Jefferson curl')).toBe(false);
+  });
+});
+
+describe('regleOutil', () => {
+  it('range les outils selon leur usage', () => {
+    expect(regleOutil('Renforcement et santé des épaules')).toBe('echauffement');
+    expect(regleOutil('Mobilité de la colonne vertébrale 2 — dissociation et rotation')).toBe('echauffement');
+    expect(regleOutil('Quadrupédie — basic work')).toBe('isole');
+    expect(regleOutil('Quadrupédie - basic work')).toBe('isole');
+    expect(regleOutil('Brachiation — basic works')).toBe('isole');
+    expect(regleOutil('Introduction au QDR')).toBe('maitrise');
+    expect(regleOutil('Lizard — base reptation')).toBe('maitrise');
+    expect(regleOutil('Jefferson curl')).toBe('normal');
   });
 });
