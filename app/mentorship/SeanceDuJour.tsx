@@ -8,7 +8,7 @@
 // Durée : 60 min proposées par défaut, simple suggestion. L'essentiel (priorité n° 1) :
 // s'il est fait, la séance est réussie.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
@@ -564,8 +564,18 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   }, [debutSeance]);
   const ecouleSeance = debutSeance === null ? 0 : Math.floor((Date.now() - debutSeance) / 60000);
 
+  // Une réponse qu'on revient modifier (réglage déjà fait) : un toucher en
+  // dehors de la boîte la referme, sans rien changer.
+  const refQuestion = useRef<HTMLDivElement>(null);
+  const modification = questionOuverte !== null && questionAuto === null && aspiree === null;
+  useEffect(() => {
+    if (!modification) return;
+    const fermer = (ev: PointerEvent) => { if (refQuestion.current && !refQuestion.current.contains(ev.target as Node)) setQuestionOuverte(null); };
+    const t = setTimeout(() => document.addEventListener('pointerdown', fermer), 0);
+    return () => { clearTimeout(t); document.removeEventListener('pointerdown', fermer); };
+  }, [modification]);
   const boiteQuestion = (q: Question, titre: string, contenu: ReactNode, detail?: string) => (
-    <div key={q} role="dialog" aria-label={titre} className={aspiree === q ? 'question-aspiree' : 'question-arrivee'}
+    <div key={q} ref={refQuestion} role="dialog" aria-label={titre} className={aspiree === q ? 'question-aspiree' : 'question-arrivee'}
       style={{ border: '1px solid #ff00aa88', borderRadius: 16, padding: '14px 14px 16px', margin: '4px 0 12px', background: 'rgba(255,0,170,0.05)', transformOrigin: 'top left' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
         <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: COULEURS.texte, lineHeight: 1.35 }}>{titre}</p>
@@ -1028,7 +1038,11 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         @media (prefers-reduced-motion: reduce) { .question-arrivee, .question-aspiree, .pastille-vive { animation-duration: 1ms; } }
       ` }} />
       {questionActive && renderQuestion(questionActive)}
-      {modeChoisi && questionActive === null && (mode === 'amenagee' ? renderAmenagee() : <>{renderPastilles()}{renderModeLibre()}</>)}
+      {modeChoisi && (questionActive === null || modification) && (
+        <div aria-hidden={modification || undefined} style={modification ? { opacity: 0.35, pointerEvents: 'none', filter: 'blur(1px)' } : undefined}>
+          {mode === 'amenagee' ? renderAmenagee() : <>{renderPastilles()}{renderModeLibre()}</>}
+        </div>
+      )}
       {modeChoisi && questionActive === null && (mode === 'libre' || cibleReglee) && (<>
       {ajoutOuvert ? renderAjout() : (
         <button type="button" onClick={() => setAjoutOuvert(true)}

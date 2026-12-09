@@ -206,6 +206,11 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/On repart comme la dernière fois/);
     await page.getByRole('button', { name: "Oui, c'est parti" }).click(); await page.waitForTimeout(600);
     await voir(/Objectif du moment/i);
+    // Revenir sur une réponse, puis toucher en dehors : la boîte se referme.
+    await page.getByRole('button', { name: 'Durée et chrono de la séance' }).click(); await page.waitForTimeout(400);
+    await voir('Durée de ta séance');
+    await page.mouse.click(5, 300); await page.waitForTimeout(500);
+    if (await page.getByRole('dialog').count()) throw new Error('la boîte ne se referme pas en touchant à côté');
   });
   await etape('Voyants dans la ligne ouverte : rouge puis vert, message au toucher', async () => {
     const ligneScap = page.getByRole('button', { name: /Scap push up.*Aujourd'hui/ }).first();
