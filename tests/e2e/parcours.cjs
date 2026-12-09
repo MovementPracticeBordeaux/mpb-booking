@@ -35,17 +35,33 @@ async function etape(nom, fn) {
 }
 const voir = async (texte, opts = {}) => page.getByText(texte, opts).first().waitFor({ state: 'visible', timeout: 15000 });
 const cliquer = async (texte, opts = {}) => { await page.getByText(texte, opts).first().click(); await page.waitForTimeout(600); };
-// Cible de séance : un état pour chaque objectif, le premier en principal.
-const fixerCible = async (etat = 'Pas encore') => {
-  const n = await page.getByRole('button', { name: etat, exact: true }).count();
-  for (let i = 0; i < n; i++) { await page.getByRole('button', { name: etat, exact: true }).nth(i).click(); await page.waitForTimeout(150); }
-  await page.getByRole('button', { name: '★ Principal' }).first().click(); await page.waitForTimeout(300);
-  await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
+// Arrivée : choisir la séance aménagée si l'écran de choix est affiché.
+const choisirAmenagee = async () => {
+  const carte = page.getByRole('button', { name: /^Aménagée/ });
+  if (await carte.count()) { await carte.first().click(); await page.waitForTimeout(500); }
+};
+// Étape 1 : un voyant par objectif (nom → voyant), puis étape 2 : objectif du moment et compléments.
+const blocObjectif = (nom) => page.locator('span', { hasText: new RegExp('^' + nom) }).first().locator('xpath=../..');
+const regler = async (voyants, principal, complements = []) => {
+  for (const [nom, v] of Object.entries(voyants)) { await blocObjectif(nom).getByRole('button', { name: v, exact: true }).click(); await page.waitForTimeout(150); }
+  await page.getByRole('button', { name: 'Continuer' }).click(); await page.waitForTimeout(400);
+  await page.getByRole('radiogroup', { name: 'Mon objectif du moment' }).getByRole('radio', { name: new RegExp(principal) }).click(); await page.waitForTimeout(250);
+  for (const c of complements) { await page.getByRole('group', { name: 'En complément' }).getByRole('button', { name: new RegExp(c) }).click(); await page.waitForTimeout(250); }
+  await page.getByRole('button', { name: 'Construire ma séance' }).click(); await page.waitForTimeout(600);
+};
+// Cible rapide : le même voyant partout, le premier objectif comme objectif du moment.
+const fixerCible = async (voyant = 'Difficile') => {
+  await choisirAmenagee();
+  const n = await page.getByRole('group', { name: "Où j'en suis" }).count();
+  for (let i = 0; i < n; i++) { await page.getByRole('group', { name: "Où j'en suis" }).nth(i).getByRole('button', { name: voyant, exact: true }).click(); await page.waitForTimeout(150); }
+  await page.getByRole('button', { name: 'Continuer' }).click(); await page.waitForTimeout(400);
+  await page.getByRole('radiogroup', { name: 'Mon objectif du moment' }).getByRole('radio').first().click(); await page.waitForTimeout(250);
+  await page.getByRole('button', { name: 'Construire ma séance' }).click(); await page.waitForTimeout(600);
 };
 // Outils évalués avant le circuit : tous marqués réalisables.
 const evaluerOutils = async () => {
   for (let i = 0; i < 20; i++) {
-    const b = page.getByText('Avant ton circuit').locator('xpath=..').getByRole('button', { name: '💪 Réalisable' });
+    const b = page.getByText('Avant ton circuit').locator('xpath=..').getByRole('button', { name: 'Réalisable', exact: true }).and(page.locator('[aria-pressed="false"]'));
     if (!(await b.count())) break;
     await b.first().click(); await page.waitForTimeout(200);
   }
@@ -131,19 +147,17 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('armure');
   await etape('Séance du jour : Aménagée demande d’abord l’état des objectifs et la cible', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await voir('Aménagée'); await voir(/Ta cible/i); await voir(/Dis où tu en es/);
+    await voir(/Comment veux-tu t'entraîner/);
+    if (await page.getByRole('button', { name: 'Démarrer' }).count()) throw new Error('chrono affiché avant le choix du mode');
+    await choisirAmenagee();
+    await voir(/Où en es-tu/i); await voir(/étape 1\/2/);
+    await page.getByRole('button', { name: "Voir l'exercice" }).first().click(); await voir(/Objectif à valider/);
   });
-  await etape('Cible : états, 1 principal réalisable, 2 secondaires', async () => {
-    const bloc = (nom) => page.locator('p', { hasText: nom }).filter({ hasNotText: 'Secondaires' }).first().locator('xpath=..');
-    for (const nom of ['Suspension active', 'Deep squat', 'Hollow hold']) { await bloc(nom).getByRole('button', { name: '💪 Réalisable' }).click(); await page.waitForTimeout(150); }
-    await bloc('Scap push up').getByRole('button', { name: '💪 Réalisable' }).click();
-    await bloc('Scap push up').getByRole('button', { name: '★ Principal' }).click();
-    await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
-    await bloc('Suspension active').getByRole('button', { name: 'Secondaire' }).click();
-    await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
-    await voir(/Objectif principal/i); await voir(/Avant ton circuit/); await evaluerOutils();
+  await etape('Cible : voyants, objectif du moment réalisable, 2 compléments', async () => {
+    await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Difficile', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
+    await voir(/Objectif du moment/i); await voir('Démarrer'); await voir(/Avant ton circuit/); await evaluerOutils();
     await voir('Modifier le circuit');
-    const groupe = page.getByRole('radiogroup', { name: 'Format de mes objectifs secondaires' });
+    const groupe = page.getByRole('radiogroup', { name: 'Format de mes compléments' });
     for (const f of ['40/90', 'Séries', 'Circuit']) { await groupe.getByRole('radio', { name: f }).click(); await page.waitForTimeout(300); }
     await voir('Modifier le circuit');
     await attendreEcriture('mentorship_objectif_etat');
@@ -167,12 +181,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/Aujourd'hui · 2 séries/);
   });
   await etape('État de l’objectif sur la ligne : 💪 et 🏆 enregistrés', async () => {
-    await page.getByRole('button', { name: /^(État :|Donner mon état)/ }).first().click();
-    await page.getByRole('menuitemradio', { name: '😓 Difficile' }).click();
-    await page.getByRole('button', { name: /^État : Difficile/ }).first().waitFor({ timeout: 15000 });
-    await page.getByRole('button', { name: /^(État :|Donner mon état)/ }).first().click();
-    await page.getByRole('menuitemradio', { name: '🏆 Maîtrisé' }).click();
-    await page.getByRole('button', { name: /^État : Maîtrisé/ }).first().waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Difficile', exact: true }).first().click();
+    await voir(/Rouge · difficile/);
+    await page.getByRole('button', { name: 'Maîtrisé', exact: true }).first().click();
+    await voir(/Vert · maîtrisé/);
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
@@ -188,7 +200,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
   await etape('Mode Libre : exercices présentés comme dans l’arbre', async () => {
     await role('tab', 'Libre');
-    await voir(/Sans structure/);
+    await voir('Démarrer');
     await page.getByText('Deep squat').first().click(); await page.waitForTimeout(600);
     await voir(/Voir la référence|Ma vidéo de validation|Outils pour progresser/i);
     await role('tab', 'Aménagée');
@@ -232,7 +244,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await ouvrir('qcm-ok');
   await etape('Vidéo de validation : choisir une vidéo l’envoie à Sylvain', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await fixerCible('🏆 Maîtrisé');
+    await fixerCible('Maîtrisé');
     const ligneP = page.getByRole('button', { name: /Aujourd'hui : séries/ }).first();
     if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
     await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(500);
@@ -247,15 +259,11 @@ async function ouvrir(s, { guideVu = true } = {}) {
 
   // ---------- 3. Armure avec 💪 et maximums : phases ----------
   await ouvrir('armure-propre');
-  await etape('Principal pas encore réalisable : ses outils en circuit', async () => {
+  await etape('Objectif du moment difficile : séries courtes et ses outils réalisables en circuit', async () => {
     await cliquer('Séance du jour', { exact: true });
-    const bloc = (nom) => page.locator('p', { hasText: nom }).filter({ hasNotText: 'Secondaires' }).first().locator('xpath=..');
-    await bloc('Deep squat').getByRole('button', { name: 'Pas encore' }).click();
-    await bloc('Deep squat').getByRole('button', { name: '★ Principal' }).click();
-    await bloc('Hollow hold').getByRole('button', { name: 'Secondaire' }).click();
-    await bloc('Scap push up').getByRole('button', { name: 'Secondaire' }).click();
-    await page.getByRole('button', { name: 'Voir ma séance' }).click(); await page.waitForTimeout(600);
-    await voir(/Pas encore : ses outils en circuit/); await voir(/Avant ton circuit/); await evaluerOutils();
+    await choisirAmenagee();
+    await regler({ 'Deep squat': 'Difficile' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
+    await voir(/Aujourd'hui : séries/); await voir(/Avant ton circuit/); await evaluerOutils();
     await voir('Modifier le circuit');
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
@@ -265,7 +273,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Revenir au circuit recommandé');
   });
   await etape('Secondaires : format au choix (séries, 40/90, bi-set, libre)', async () => {
-    const groupe = page.getByRole('radiogroup', { name: 'Format de mes objectifs secondaires' });
+    const groupe = page.getByRole('radiogroup', { name: 'Format de mes compléments' });
     for (const f of ['40/90', 'Bi-set', 'Libre', 'Séries']) { await groupe.getByRole('radio', { name: f }).click(); await page.waitForTimeout(400); }
     await voir(/Aujourd'hui : séries/);
   });

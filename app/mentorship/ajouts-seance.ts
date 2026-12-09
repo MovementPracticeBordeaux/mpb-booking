@@ -75,8 +75,12 @@ export function useSeancePerso() {
 
 const CLE_MODE = 'mentorat-seance-mode';
 export type ModeSeance = 'amenagee' | 'libre';
-export function useModeSeance(): [ModeSeance, (m: ModeSeance) => void] {
+// Troisième valeur : l'élève a-t-il déjà choisi un mode (sinon, écran d'arrivée) ?
+export function useModeSeance(): [ModeSeance, (m: ModeSeance) => void, boolean | null] {
   const [mode, setMode] = useState<ModeSeance>('amenagee');
-  useEffect(() => { try { if (localStorage.getItem(CLE_MODE) === 'libre') setMode('libre'); } catch { /* idem */ } }, []);
-  return [mode, (m) => { setMode(m); try { localStorage.setItem(CLE_MODE, m); } catch { /* idem */ } }];
+  const [choisi, setChoisi] = useState<boolean | null>(null);
+  useEffect(() => {
+    try { const v = localStorage.getItem(CLE_MODE); if (v === 'libre') setMode('libre'); setChoisi(v === 'libre' || v === 'amenagee'); } catch { setChoisi(false); }
+  }, []);
+  return [mode, (m) => { setMode(m); setChoisi(true); try { localStorage.setItem(CLE_MODE, m); } catch { /* idem */ } }, choisi];
 }

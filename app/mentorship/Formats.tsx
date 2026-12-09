@@ -792,70 +792,70 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
   );
 }
 
-// --- État d'un objectif : 💪 réalisable, 🏆 atteint (aucun allumé : pas
-// encore réalisable), ★ priorité. Un message explique chaque symbole au toucher.
+// --- État d'un objectif : trois voyants (Sylvain, 09/12/2026) — rouge
+// difficile, orange réalisable (difficulté moyenne), vert maîtrisé. Un
+// message explique chaque voyant au toucher. « pas_encore » en base = mis de
+// côté (hors séance aménagée). ★ = objectif du moment.
 export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
-  pas_encore: 'Pas encore réalisable : ta séance te propose ses outils pour y arriver.',
-  difficile: 'Difficile : en séries courtes, la qualité d\'abord, avec ses outils pour progresser.',
-  realisable: '💪 Réalisable : tu le travailles isolé, en séries ou en 40/90, et ses outils complètent.',
-  atteint: '🏆 Maîtrisé : consolide-le, ou envoie ta vidéo à Sylvain.',
-  priorite: '★ Ta priorité : ta séance commence par cet objectif.',
-  sans_priorite: 'Ce n\'est plus ta priorité.',
+  pas_encore: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.',
+  difficile: 'Rouge · difficile : séries courtes, la qualité d\'abord, et ses outils pour progresser.',
+  realisable: 'Orange · réalisable, difficulté moyenne : du volume en 40/90 ou en circuit.',
+  atteint: 'Vert · maîtrisé : travaille-le en volume, ou consolide-le pour la validation.',
+  priorite: '★ Ton objectif du moment : ta séance se construit autour de lui.',
+  sans_priorite: 'Ce n\'est plus ton objectif du moment.',
 };
 
-export const LIBELLES_ETAT: Record<EtatObjectif, { court: string; symbole: string; couleur: string }> = {
-  pas_encore: { court: 'Pas encore', symbole: '⏳', couleur: '#9AA4B2' },
-  difficile: { court: 'Difficile', symbole: '😓', couleur: '#FF8A3D' },
-  realisable: { court: '💪 Réalisable', symbole: '💪', couleur: '#00FF91' },
-  atteint: { court: '🏆 Maîtrisé', symbole: '🏆', couleur: '#FFC24B' },
+export const LIBELLES_ETAT: Record<EtatObjectif, { court: string; couleur: string }> = {
+  pas_encore: { court: 'De côté', couleur: '#9AA4B2' },
+  difficile: { court: 'Difficile', couleur: '#FF3B3B' },
+  realisable: { court: 'Réalisable', couleur: '#FF9A1F' },
+  atteint: { court: 'Maîtrisé', couleur: '#00E676' },
 };
+export const VOYANTS: EtatObjectif[] = ['difficile', 'realisable', 'atteint'];
 
-// ★ priorité (objectifs) et un bouton d'état : au toucher, les 4 états au choix.
+// Les trois voyants d'un exercice : le sien est allumé ; au toucher, il
+// s'allume et son message s'affiche.
+export function Voyants({ moduleId, taille = 26, onMessage, avecLibelles = false }: {
+  moduleId: string; taille?: number; onMessage?: (m: string) => void; avecLibelles?: boolean;
+}) {
+  const { etats, changerEtat, renseignes } = useFormats();
+  const etat = renseignes.has(moduleId) ? etats.get(moduleId) : undefined;
+  return (
+    <span role="group" aria-label="Où j'en suis" style={{ display: 'inline-flex', alignItems: 'center', gap: avecLibelles ? 10 : 6 }}>
+      {VOYANTS.map((cle) => {
+        const { court, couleur } = LIBELLES_ETAT[cle];
+        const allume = etat === cle;
+        return (
+          <button key={cle} type="button" aria-pressed={allume} aria-label={court} title={court}
+            onClick={() => { if (!allume) changerEtat(moduleId, cle); onMessage?.(MESSAGES_ETAT[cle]); }}
+            style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 3, background: 'none', border: 'none', padding: avecLibelles ? '2px 0' : 4, minWidth: avecLibelles ? 54 : taille + 8, minHeight: taille + 8, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <span style={{ width: taille, height: taille, borderRadius: '50%', boxSizing: 'border-box',
+              background: allume ? couleur : `${couleur}22`, border: `2px solid ${allume ? couleur : `${couleur}66`}`,
+              boxShadow: allume ? `0 0 10px ${couleur}aa` : 'none' }} />
+            {avecLibelles && <span style={{ fontSize: 11, color: allume ? COULEURS.texte : COULEURS.texteFaible, fontWeight: allume ? 700 : 500 }}>{court}</span>}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+// ★ objectif du moment (objectifs) et les trois voyants.
 export function ControleEtat({ moduleId, avecPriorite = false, taille = 34, onMessage }: {
   moduleId: string; avecPriorite?: boolean; taille?: number; onMessage?: (m: string) => void;
 }) {
-  const { etats, prioritaires, changerEtat, basculerPrioritaire, renseignes } = useFormats();
-  const etat = etats.get(moduleId) ?? 'pas_encore';
-  const renseigne = renseignes.has(moduleId);
+  const { prioritaires, basculerPrioritaire } = useFormats();
   const prio = prioritaires.has(moduleId);
-  const [ouvert, setOuvert] = useState(false);
-  const zone = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!ouvert) return;
-    const fermer = (ev: Event) => { if (zone.current && !zone.current.contains(ev.target as Node)) setOuvert(false); };
-    document.addEventListener('pointerdown', fermer);
-    return () => document.removeEventListener('pointerdown', fermer);
-  }, [ouvert]);
-  const bouton = (allume: boolean, couleur: string, contenu: string, libelle: string, onClick: () => void, extra?: Record<string, unknown>) => (
-    <button type="button" aria-pressed={allume} aria-label={libelle} title={libelle} onClick={onClick} {...extra}
-      style={{ flexShrink: 0, width: taille, height: taille, borderRadius: '50%', cursor: 'pointer', fontSize: taille * 0.47, lineHeight: 1, padding: 0, color: COULEURS.texte,
-        border: `1.5px solid ${allume ? couleur : COULEURS.bordure}`, background: allume ? `${couleur}40` : 'transparent',
-        boxShadow: allume ? `0 0 10px ${couleur}70` : 'none', filter: allume ? 'none' : 'grayscale(1)', opacity: allume ? 1 : 0.6 }}>
-      {contenu}
-    </button>
-  );
-  const lib = LIBELLES_ETAT[etat];
   return (
-    <span ref={zone} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-      {avecPriorite && bouton(prio, '#FFC24B', '★', prio ? 'Ma priorité (toucher pour retirer)' : 'En faire ma priorité', () => {
-        basculerPrioritaire(moduleId); onMessage?.(MESSAGES_ETAT[prio ? 'sans_priorite' : 'priorite']);
-      })}
-      {bouton(renseigne, lib.couleur, renseigne ? lib.symbole : '?', renseigne ? `État : ${lib.court.replace(/^\S+ /, '')} (toucher pour changer)` : 'Donner mon état', () => setOuvert((o) => !o), { 'aria-expanded': ouvert })}
-      {ouvert && (
-        <span role="menu" style={{ position: 'absolute', right: 0, top: taille + 6, zIndex: 30, display: 'flex', flexDirection: 'column', gap: 4, padding: 6, borderRadius: 12, background: '#101826', border: `1px solid ${COULEURS.bordure}`, boxShadow: '0 8px 24px rgba(0,0,0,0.5)', minWidth: 150 }}>
-          {(Object.keys(LIBELLES_ETAT) as EtatObjectif[]).map((cle) => {
-            const l = LIBELLES_ETAT[cle];
-            const actif = renseigne && etat === cle;
-            return (
-              <button key={cle} type="button" role="menuitemradio" aria-checked={actif} onClick={() => { changerEtat(moduleId, cle); setOuvert(false); onMessage?.(MESSAGES_ETAT[cle]); }}
-                style={{ textAlign: 'left', minHeight: 36, padding: '6px 10px', borderRadius: 8, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                  border: `1px solid ${actif ? l.couleur : 'transparent'}`, background: actif ? `${l.couleur}2e` : 'transparent', color: COULEURS.texte }}>
-                {cle === 'pas_encore' || cle === 'difficile' ? `${l.symbole} ${l.court}` : l.court}
-              </button>
-            );
-          })}
-        </span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      {avecPriorite && (
+        <button type="button" aria-pressed={prio} aria-label={prio ? 'Mon objectif du moment (toucher pour retirer)' : 'En faire mon objectif du moment'}
+          title={prio ? 'Mon objectif du moment' : 'En faire mon objectif du moment'}
+          onClick={() => { basculerPrioritaire(moduleId); onMessage?.(MESSAGES_ETAT[prio ? 'sans_priorite' : 'priorite']); }}
+          style={{ flexShrink: 0, width: taille, height: taille, borderRadius: '50%', cursor: 'pointer', fontSize: taille * 0.47, lineHeight: 1, padding: 0, color: prio ? '#FFC24B' : COULEURS.texteFaible,
+            border: `1.5px solid ${prio ? '#FFC24B' : COULEURS.bordure}`, background: prio ? '#FFC24B33' : 'transparent' }}>★</button>
       )}
+      <Voyants moduleId={moduleId} taille={Math.round(taille * 0.55)} onMessage={onMessage} />
     </span>
   );
 }
