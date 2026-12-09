@@ -344,6 +344,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 30, padding: '4px 10px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           Format : <span style={{ color: COULEURS.texte }}>{options.find(([c]) => c === valeur)?.[1]}</span> <ChevronDown size={13} style={{ transform: ouvert ? 'rotate(180deg)' : 'none' }} />
         </button>
+        {RAPPELS_FORMAT[valeur] && <p style={{ margin: '4px 0 0', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.45 }}>{RAPPELS_FORMAT[valeur]}</p>}
         {ouvert && (
           <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {options.map(([cle, lib]) => (
@@ -1077,6 +1078,14 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
 // Un exercice de la séance : une ligne compacte (numéro, nom, objectif) ;
 // ouvert, une rangée d'actions et un seul panneau à la fois.
+// Rappels de la théorie « Les formats d'entraînement » (texte validé le 09/12/2026).
+const RAPPELS_FORMAT: Record<string, string> = {
+  quarante: 'Très peu de répétitions, souvent : tu crées les connexions et du volume, petit à petit.',
+  circuit: 'Seulement des exercices réalisables : du volume sans trop te fatiguer sur un même exercice.',
+  bisets: "Deux exercices opposés en alternance : l'un récupère pendant que l'autre travaille.",
+  series: 'Récupération complète entre chaque série : la qualité d\'abord, ou la consolidation avant la validation.',
+  libre: 'À ton rythme, sans format imposé.',
+};
 type Panneau = 'noter' | 'details';
 const DERNIERS_MESSAGES = new Map<string, { texte: string; t: number }>();
 
