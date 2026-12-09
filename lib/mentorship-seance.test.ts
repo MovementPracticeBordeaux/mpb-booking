@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formerBiSets, dureeCircuit } from './mentorship-seance';
+import { formerBiSets, dureeCircuit, estEnchainement } from './mentorship-seance';
 
 describe('formerBiSets', () => {
   const z: Record<string, string> = { a: 'Pousser', b: 'Pousser', c: 'Tirer', d: 'Chaîne antérieure', e: 'Adducteurs & écart latéral', f: 'Bras tendus' };
@@ -47,5 +47,14 @@ describe('routineEchauffement', () => {
   it('Force : haut du corps ; Flexibilité : bas du corps', () => {
     expect(routineEchauffement({ armure: false, priorite: 'force', jour: 0 }).nom).toMatch(/haut/);
     expect(routineEchauffement({ armure: false, priorite: 'flexibilite', jour: 0 }).nom).toMatch(/bas/);
+  });
+});
+
+describe('estEnchainement', () => {
+  it('reconnaît les routines et le floor mobility training', () => {
+    expect(estEnchainement('Routine bas du corps')).toBe(true);
+    expect(estEnchainement('Routine assise complète')).toBe(true);
+    expect(estEnchainement('Floor mobility training - introduction')).toBe(true);
+    expect(estEnchainement('Jefferson curl')).toBe(false);
   });
 });

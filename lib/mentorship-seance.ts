@@ -124,3 +124,8 @@ export function routineEchauffement(p: { armure: boolean; priorite?: string | nu
 // Étirement passif : jamais au milieu d'une séance, à faire à distance
 // (décision de Sylvain, 06/12/2026).
 export const estPassif = (nom: string) => /stretch passif|étirement passif/i.test(nom);
+
+// Vidéos qui enchaînent plusieurs exercices (routines, floor mobility…) : trop
+// longues pour un circuit, elles ne sont pas proposées comme outils en séance
+// (Sylvain, 09/12/2026). Liste à compléter avec lui.
+export const estEnchainement = (nom: string) => /^routine|floor mobility training/i.test(nom);

@@ -73,8 +73,23 @@ const fixerCible = async (voyant = 'Difficile') => {
   await dialogue().getByRole('button', { name: 'Non merci' }).click(); await page.waitForTimeout(600);
   await evaluerOutils();
 };
-// Format d'un bloc : la pastille « Format : … » se déplie.
+// Réglage de ma séance : section repliée d'office.
+const ouvrirReglage = async () => {
+  const b = page.getByRole('button', { name: /Réglage de ma séance/ }).first();
+  if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(300); }
+};
+const fermerReglage = async () => {
+  const b = page.getByRole('button', { name: /Réglage de ma séance/ }).first();
+  if ((await b.count()) && (await b.getAttribute('aria-expanded')) === 'true') { await b.click(); await page.waitForTimeout(300); }
+};
+const changerMode = async (m) => {
+  await ouvrirReglage();
+  await page.getByRole('button', { name: 'Changer', exact: true }).first().click(); await page.waitForTimeout(400);
+  await page.getByRole('button', { name: new RegExp('^' + m) }).first().click(); await page.waitForTimeout(600);
+};
+// Format : réglé dans « Réglage de ma séance » (pastille « Format : … » qui se déplie).
 const formatBloc = async (label, f) => {
+  await ouvrirReglage();
   const groupe = page.getByRole('radiogroup', { name: label });
   if (!(await groupe.count())) { await page.getByRole('button', { name: new RegExp('^' + label + ' :') }).first().click(); await page.waitForTimeout(250); }
   await page.getByRole('radiogroup', { name: label }).getByRole('radio', { name: f }).click(); await page.waitForTimeout(350);
@@ -182,7 +197,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Principal réalisable en 40/90 : on trouve son maximum dans le format', async () => {
-    await page.getByRole('button', { name: /Scap push up.*Aujourd'hui : 40\/90/ }).first().click(); await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /Scap push up.*Objectif du moment/ }).first().click(); await page.waitForTimeout(500);
     await voir(/trouve ton maximum/);
     if (await page.getByRole('tab', { name: 'Format' }).count()) throw new Error('onglet Format encore présent');
     await page.getByLabel('Mon maximum, en répétitions').first().fill('10');
@@ -209,13 +224,15 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await page.getByRole('button', { name: "Oui, c'est parti" }).click(); await page.waitForTimeout(600);
     await voir(/Objectif du moment/i);
     // Revenir sur une réponse, puis toucher en dehors : la boîte se referme.
-    await page.getByRole('button', { name: 'Durée et chrono de la séance' }).click(); await page.waitForTimeout(400);
+    await ouvrirReglage();
+    await page.getByRole('button', { name: 'Régler', exact: true }).click(); await page.waitForTimeout(400);
     await voir('Durée de ta séance');
     await page.mouse.click(5, 300); await page.waitForTimeout(500);
     if (await page.getByRole('dialog').count()) throw new Error('la boîte ne se referme pas en touchant à côté');
   });
   await etape('Voyants dans la ligne ouverte : rouge puis vert, message au toucher', async () => {
-    const ligneScap = page.getByRole('button', { name: /Scap push up.*Aujourd'hui/ }).first();
+    await fermerReglage();
+    const ligneScap = page.getByRole('button', { name: /Scap push up.*Objectif du moment/ }).first();
     if ((await ligneScap.getAttribute('aria-expanded')) !== 'true') { await ligneScap.click(); await page.waitForTimeout(500); }
     await page.getByRole('button', { name: 'Difficile', exact: true }).first().click();
     await voir(/Rouge · difficile/);
@@ -235,22 +252,18 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await attendreEcriture('mentorship_blocage');
   });
   await etape('Mode Libre : exercices présentés comme dans l’arbre', async () => {
-    await role('button', 'Mode de séance : changer');
-    await role('button', /^Libre/);
+    await changerMode('Libre');
     await page.getByText('Deep squat').first().click(); await page.waitForTimeout(600);
     await voir(/Voir la référence|Ma vidéo de validation|Outils pour progresser/i);
-    await role('button', 'Mode de séance : changer');
-    await role('button', /^Aménagée/);
+    await changerMode('Aménagée');
   });
   await etape('Ajouter un exercice : en séance libre seulement', async () => {
     if (await page.getByRole('button', { name: /Ajouter un exercice/ }).count()) throw new Error('ajout encore proposé en aménagée');
-    await role('button', 'Mode de séance : changer');
-    await role('button', /^Libre/);
+    await changerMode('Libre');
     await cliquer('Ajouter un exercice');
     await voir(/ajouts? possibles?|déjà dans ta séance|ajouts maximum/);
     await cliquer('Fermer');
-    await role('button', 'Mode de séance : changer');
-    await role('button', /^Aménagée/);
+    await changerMode('Aménagée');
   });
   await etape('Fin de séance : terminer enregistre le journal', async () => {
     await page.getByRole('button', { name: /Terminer la séance/ }).click();
@@ -288,7 +301,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await fixerCible('Maîtrisé');
     await formatBloc('Format de mon objectif du moment', 'Séries');
-    const ligneP = page.getByRole('button', { name: /Aujourd'hui : séries/ }).first();
+    const ligneP = page.getByRole('button', { name: /Objectif du moment/ }).last();
     if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
     await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(500);
     await voir('Choisir une vidéo');
@@ -306,7 +319,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await choisirAmenagee();
     await regler({ 'Deep squat': 'Difficile' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
-    await voir(/Aujourd'hui : séries/); await voir(/\d+ exercices · \d tours/);
+    await voir(/En complément/); await voir(/\d+ exercices · \d tours/);
     await voir(/Pour finir : teste ton objectif/);
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
@@ -314,12 +327,20 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await page.getByRole('button', { name: 'Modifier le circuit' }).first().click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Retirer .* du circuit$/ }).first().click(); await page.waitForTimeout(500);
     await cliquer('Revenir au circuit recommandé');
-    await page.getByRole('button', { name: /^Remplacer / }).first().click(); await page.waitForTimeout(500);
-    await cliquer('Revenir au circuit recommandé');
+    // Remplacer n'existe que s'il reste un outil hors du circuit.
+    if (await page.getByRole('button', { name: /^Remplacer / }).count()) {
+      await page.getByRole('button', { name: /^Remplacer / }).first().click(); await page.waitForTimeout(500);
+      await cliquer('Revenir au circuit recommandé');
+    }
+    if (await page.getByText(/Routine|Floor mobility/).count()) throw new Error('une routine est encore proposée comme outil');
   });
-  await etape('Secondaires : format au choix (séries, 40/90, bi-set, libre)', async () => {
-    for (const f of ['40/90', 'Bi-set', 'Libre', 'Séries']) await formatBloc('Format de mes compléments', f);
-    await voir(/Aujourd'hui : séries/);
+  await etape('Compléments : format au choix dans le réglage, bi-set seulement s’il est possible', async () => {
+    for (const f of ['40/90', 'Libre', 'Séries']) await formatBloc('Format de mes compléments', f);
+    await page.getByRole('button', { name: /^Format de mes compléments :/ }).first().click(); await page.waitForTimeout(250);
+    // Hollow hold et Scap push up ne s'opposent pas : pas de bi-set proposé.
+    if (await page.getByRole('radiogroup', { name: 'Format de mes compléments' }).getByRole('radio', { name: 'Bi-set' }).count()) throw new Error('bi-set proposé alors qu’impossible');
+    await fermerReglage();
+    await voir(/En complément/);
   });
   await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
     if (await page.getByText(/Séance test des maximums/).count()) throw new Error('séance test encore affichée');
