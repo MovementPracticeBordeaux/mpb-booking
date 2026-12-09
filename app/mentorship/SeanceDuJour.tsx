@@ -421,7 +421,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const duree = dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.exercice;
     const rendu = dans.length >= CIRCUIT_MIN ? (
       <>
-        <CircuitSeance elements={dans} edition={edition}
+        <CircuitSeance elements={dans} edition={edition} ouvertParDefaut
           onChoisir={(e) => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
           detail={(e) => (exerciceOuvert === e.moduleId ? ligne(e, { dansFormat: 'circuit' }) : null)} />
       </>
@@ -663,7 +663,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   }
 
   // Pastilles des réponses : toucher une pastille rouvre sa question.
-  function renderPastilles() {
+  function renderPastilles(enPlus?: ReactNode) {
     const p = (q: Question, contenu: ReactNode, label: string, couleur = COULEURS.bordure) => (
       <button key={q + (pastilleVive?.q === q ? pastilleVive.n : '')} type="button" aria-label={label} aria-pressed={questionActive === q}
         className={pastilleVive?.q === q ? 'pastille-vive' : undefined}
@@ -688,6 +688,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {mode === 'amenagee' && principal && outilsSeance.length > 0 && outilsAEvaluer.length === 0 && p('outils', 'Outils', 'Mes outils : modifier')}
         {p('duree', <><Timer size={14} color={couleurChrono} />{debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`}</>, 'Durée et chrono de la séance', debutSeance === null ? COULEURS.bordure : couleurChrono)}
         </div>
+        {enPlus}
       </div>
     );
   }
@@ -731,22 +732,22 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     );
     const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => ligne(e, { dansFormat: 'essai' })))}</div>;
 
-    // Étapes numérotées dans l'ordre de la séance : 1 échauffement, 2 objectif…
-    let etapeN = 2;
-    const num = () => ++etapeN;
-    // --- Bloc principal ---
+    // --- Objectif du moment : dans « Réglage de ma séance » ---
     const p = principal!;
     const ep = etatDe(p);
     let duree = echauffement;
-    let blocPrincipal: ReactNode;
     const tempsSecondaires = secs.length * DUREES.exercice + autres.length * DUREES.exercice;
     const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
+    let objectifReglage: ReactNode;
+    let circuitPrincipal: ReactNode = null;
+    let aPartPrincipal: ReactNode = null;
+    let aCircuit = false;
     if (!reussi(p)) {
       // Difficile (Sylvain, 09/12/2026) : le 40/90 est recommandé dès que
       // quelques répétitions passent — un très faible volume qui crée peu à peu
       // les connexions neuromusculaires et du volume. Ses outils réalisables en circuit.
       const fmtDifficile: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? 'quarante') : 'series';
-      const ligneP = ep === 'difficile'
+      objectifReglage = ep === 'difficile'
         ? <>
             {repsPossible(p) && choix('Format de mon objectif du moment', [['quarante', '40/90'], ['series', 'Séries']], fmtDifficile, setFmtPrincipal)}
             {liste([ligne(p, { isole: true, defaut: fmtDifficile })])}
@@ -755,20 +756,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       duree += ep === 'difficile' && fmtDifficile === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
       const t = trierOutils(outilsDe(p));
       const c = circuit([], t.prets, placeCircuit(dureeChoisie - duree - tempsSecondaires));
-      if (t.prets.length > 0) duree += c.duree;
+      if (t.prets.length > 0) { duree += c.duree; circuitPrincipal = c.rendu; aCircuit = true; }
       duree += t.aPart.length * DUREES.exercice;
-      blocPrincipal = (
-        <>
-          {ligneP}
-          {evaluation(t.aEvaluer)}
-          {t.prets.length > 0 && <>{titreBloc(`Ses outils en circuit`, '#00FF91', undefined, num())}{c.rendu}</>}
-          {lignesAPart(t.aPart)}
-        </>
-      );
+      aPartPrincipal = lignesAPart(t.aPart);
     } else {
       const fmt: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? (ep === 'realisable' ? 'quarante' : 'series')) : 'series';
       duree += fmt === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
-      blocPrincipal = (
+      objectifReglage = (
         <>
           {repsPossible(p) && choix('Format de mon objectif du moment', [['quarante', '40/90'], ['series', 'Séries']], fmt, setFmtPrincipal)}
           {liste([ligne(p, { isole: true, defaut: fmt })])}
@@ -776,43 +770,42 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       );
     }
 
-    // --- Bloc secondaires ---
-    // En circuit, seulement des exercices réalisables (💪 ou 🏆). Difficile :
-    // isolé en séries ; pas encore : à part, à son rythme.
+    // --- Compléments ---
+    // En circuit, seulement des exercices réalisables. Difficile : isolé en
+    // séries ; mis de côté : hors séance.
     const ligneSec = (s2: ElementSeance, f: 'quarante' | 'series') => etatDe(s2) === 'pas_encore' ? ligne(s2, { dansFormat: 'essai' })
       : ligne(s2, { isole: true, defaut: f === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' });
     const dureeSec = (l: ElementSeance[], f: 'quarante' | 'series') => l.reduce((t2, s2) => t2 + (f === 'quarante' && repsPossible(s2) && etatDe(s2) !== 'pas_encore' ? DUREES.quaranteNonante : DUREES.exercice), 0);
     let blocSecondaires: ReactNode = null;
     if (reussi(p)) {
+      // Objectif maîtrisé ou réalisable : les compléments font le circuit training.
       const realisables = secs.filter(reussi);
       const autresSecs = secs.filter((s2) => !reussi(s2));
       let corps: ReactNode = null;
       if (fmtVolume === 'circuit') {
         const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
         const c = circuit(realisables, t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
-        if (realisables.length + t.prets.length > 0) duree += c.duree;
+        if (realisables.length + t.prets.length > 0) { duree += c.duree; aCircuit = true; }
         duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
         corps = (
           <>
-            {evaluation(t.aEvaluer)}
             {realisables.length + t.prets.length > 0 && c.rendu}
             {autresSecs.length > 0 && <div style={{ marginTop: 8 }}>{liste(autresSecs.map((s2) => ligneSec(s2, 'series')))}</div>}
             {lignesAPart(t.aPart)}
           </>
         );
       } else {
-        corps = liste(secs.map((s2) => ligneSec(s2, fmtVolume)));
+        corps = <>{titreBloc('En complément', '#029FD6')}{liste(secs.map((s2) => ligneSec(s2, fmtVolume)))}</>;
         duree += dureeSec(secs, fmtVolume);
       }
       if (secs.length > 0 || outilsDe(p).length > 0) blocSecondaires = (
         <>
-          {titreBloc(secs.length > 0 ? 'En complément' : 'Ses outils', '#029FD6', undefined, num())}
           {secs.length > 0 && choix('Format de mes compléments', [['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']], fmtVolume, setFmtVolume)}
           {corps}
         </>
       );
     } else if (secs.length > 0) {
-      // Principal pas encore réalisable : les secondaires dans un format au choix.
+      // Objectif difficile : son circuit d'abord, puis les compléments, au format choisi.
       let corps: ReactNode;
       if (fmtSecondaires === 'bisets') {
         const { paires, seuls } = formerBiSets(secs.filter(reussi), (e) => zones[e.moduleId]);
@@ -834,7 +827,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       }
       blocSecondaires = (
         <>
-          {titreBloc('En complément', '#029FD6', undefined, num())}
+          {titreBloc(aCircuit ? 'En complément, après le circuit' : 'En complément', '#029FD6')}
           {choix('Format de mes compléments', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
           {corps}
         </>
@@ -842,62 +835,66 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     }
     duree += autres.length * DUREES.exercice;
 
+    const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
+    const carteEchauffement = (nom: string, detail: string, url: string | null) => (
+      <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
+        style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 48, margin: 0, padding: '6px 0', borderRadius: 0, border: 'none', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+        <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#FFC24B' }} />}</span>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{nom}</span>
+          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{detail}</span>
+        </span>
+      </button>
+    );
+    const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
+      .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
+
     return (
       <>
-
-        <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COULEURS.texteFaible }}>Ta séance, dans l'ordre · ≈ {duree} min</p>
-        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`, 1)}
-        {(() => {
-          const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
-          const carte = (nom: string, detail: string, url: string | null) => (
-            <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 48, margin: 0, padding: '6px 0', borderRadius: 0, border: 'none', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
-              <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#FFC24B' }} />}</span>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{nom}</span>
-                <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{detail}</span>
-              </span>
-            </button>
-          );
-          return (
-            <>
-              {carte(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
-              {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
-              {!enArmure && carte(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
-            </>
-          );
-        })()}
-
-        {titreBloc('Objectif du moment', '#ff00aa', undefined, 2)}
-        {blocPrincipal}
-        {blocSecondaires}
-
-        {autres.length > 0 && (
-          <>
-            {titreBloc('Ajoutés, si tu as le temps', COULEURS.texteAtt)}
-            {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
-          </>
+        {renderPastilles(
+          <div style={{ marginTop: 12 }}>
+            <p style={{ margin: '0 0 6px', fontSize: 12, color: COULEURS.texteAtt, fontWeight: 700 }}>Mon objectif du moment</p>
+            {objectifReglage}
+          </div>,
         )}
 
-        {(() => {
-          const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
-            .filter((t, i, l) => l.findIndex((x) => x.nom === t.nom) === i);
-          if (passifs.length === 0 && recups.length === 0) return null;
-          return (
+        {/* La séance proposée : échauffement, circuit training, compléments. */}
+        <section aria-label={aCircuit ? 'Circuit training' : 'Ma séance'}
+          style={{ border: '1px solid #00FF9155', borderRadius: 16, padding: '12px 12px 14px', margin: '14px 0 0' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: '#00FF91', textTransform: 'uppercase', letterSpacing: 0.5 }}>{aCircuit ? 'Circuit training' : 'Ma séance'}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>≈ {duree} min</span>
+          </div>
+          {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
+          {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
+          {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
+          {!enArmure && carteEchauffement(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
+          <div style={{ height: 10 }} />
+          {circuitPrincipal}
+          {aPartPrincipal}
+          {blocSecondaires}
+          {autres.length > 0 && (
             <>
-              {titreBloc('Après ta séance · récupération', '#C9A7FF', 'non compté')}
-              {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {passifs.map((t) => (
-                  <button key={t.nom} type="button" onClick={() => onOuvrirVideo(t.videoUrl, t.nom)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '6px 14px 6px 8px', borderRadius: 999, border: '1px solid #C9A7FF', background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    <Play size={14} color="#C9A7FF" fill="#C9A7FF" /> {t.nom}
-                  </button>
-                ))}
-              </div>
+              {titreBloc('Ajoutés, si tu as le temps', COULEURS.texteAtt)}
+              {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
             </>
-          );
-        })()}
+          )}
+        </section>
+
+        {(passifs.length > 0 || recups.length > 0) && (
+          <>
+            {titreBloc('Après ta séance · récupération', '#C9A7FF', 'non compté')}
+            {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {passifs.map((t) => (
+                <button key={t.nom} type="button" onClick={() => onOuvrirVideo(t.videoUrl, t.nom)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 38, padding: '6px 14px 6px 8px', borderRadius: 999, border: '1px solid #C9A7FF', background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  <Play size={14} color="#C9A7FF" fill="#C9A7FF" /> {t.nom}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -981,13 +978,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     <div style={{ maxWidth: 720, marginInline: 'auto' }}>
       <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: '6px 0', fontFamily: 'inherit' }}>← Accueil</button>
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 26, letterSpacing: 0.5, margin: '6px 0 2px', color: COULEURS.texte, textTransform: 'uppercase' }}>Séance du jour</h2>
-      {essentielFait && (
+      {questionActive === null && essentielFait && (
         <p style={{ border: '1px solid #00FF9166', background: 'rgba(0,255,145,0.07)', color: '#00FF91', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, margin: '0 0 12px' }}>
           ✓ L'essentiel est fait : séance réussie.
         </p>
       )}
 
-      {cycle && (
+      {questionActive === null && cycle && (
         <div style={{ border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
           <button type="button" aria-expanded={prioriteOuverte} onClick={() => setPrioriteOuverte((o) => !o)}
             style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: COULEURS.texte, textAlign: 'left', minHeight: 32 }}>
@@ -1025,9 +1022,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         @keyframes pastille-vive { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,0,170,0.7); } 40% { transform: scale(1.12); } 100% { transform: scale(1); box-shadow: 0 0 0 12px rgba(255,0,170,0); } }
         @media (prefers-reduced-motion: reduce) { .question-arrivee, .question-aspiree, .pastille-vive { animation-duration: 1ms; } }
       ` }} />
-      {modeChoisi && renderPastilles()}
       {questionActive && renderQuestion(questionActive)}
-      {modeChoisi && questionActive === null && (mode === 'amenagee' ? renderAmenagee() : renderModeLibre())}
+      {modeChoisi && questionActive === null && (mode === 'amenagee' ? renderAmenagee() : <>{renderPastilles()}{renderModeLibre()}</>)}
       {modeChoisi && questionActive === null && (mode === 'libre' || cibleReglee) && (<>
       {ajoutOuvert ? renderAjout() : (
         <button type="button" onClick={() => setAjoutOuvert(true)}
