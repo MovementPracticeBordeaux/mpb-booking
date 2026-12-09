@@ -3,7 +3,7 @@
 // isolées et à maîtriser avant d'attaquer l'Armure, puis à piocher pour
 // adapter l'échauffement. Fortement recommandées, jamais bloquantes.
 import { useState } from 'react';
-import { Play, ChevronDown } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { COULEURS } from '@/lib/theme';
 import { Voyants, useFormats, estReussi } from './Formats';
 import { ROUTINES_FONDAMENTALES, idRoutine } from '@/lib/mentorship-seance';
@@ -18,20 +18,15 @@ export function useRoutinesPretes(): boolean {
 
 export function RoutinesFondamentales({ onOuvrirVideo }: { onOuvrirVideo: (url: string, titre: string) => void }) {
   const pretes = useRoutinesPretes();
-  const [ouvert, setOuvert] = useState<boolean | null>(null);
-  const deplie = ouvert ?? !pretes; // dépliée tant qu'elles ne sont pas prêtes
+  const deplie = true; // c'est l'espace de l'accueil qui se replie
   const [info, setInfo] = useState<{ id: string; texte: string } | null>(null);
   return (
     <div>
-      <button type="button" aria-expanded={deplie} onClick={() => setOuvert(!deplie)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
-        <span style={{ flexGrow: 1, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
+      <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
           {pretes
             ? 'Tes routines sont prêtes : pioches-y pour adapter ton échauffement au travail du jour.'
             : "À travailler isolées et à maîtriser avant d'attaquer l'Armure : 3 à 5 fois par semaine, c'est le top. Compte plusieurs heures de pratique ; vise le voyant orange, au mieux le vert."}
-        </span>
-        <ChevronDown size={18} color={COULEURS.texteAtt} style={{ flexShrink: 0, transform: deplie ? 'rotate(180deg)' : 'none' }} />
-      </button>
+      </p>
       {deplie && ROUTINES_FONDAMENTALES.map((r) => (
         <div key={r.id} style={{ padding: '10px 0', borderTop: `1px solid ${COULEURS.bordure}`, marginTop: 8 }}>
           <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: COULEURS.texte }}>{r.nom}</p>

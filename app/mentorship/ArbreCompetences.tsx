@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat, ChevronDown } from 'lucide-react';
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
@@ -740,6 +740,9 @@ export default function ArbreCompetences({
   const { parModule: perfsParModule } = usePerfs();
   const { etats: etatsObjectifs, prioritaires: prioritairesObjectifs } = useFormats();
   const routinesPretes = useRoutinesPretes();
+  const [messagesOuvert, setMessagesOuvert] = useState(true);
+  useEffect(() => { try { const v = localStorage.getItem('mentorat-espace-messages'); if (v === '0') setMessagesOuvert(false); } catch { /* idem */ } }, []);
+  const basculerMessages = () => setMessagesOuvert((o) => { try { localStorage.setItem('mentorat-espace-messages', o ? '0' : '1'); } catch { /* idem */ } return !o; });
   const jourLocal = new Date().toDateString();
   const jourParisAuj = jourParisAujourdhui();
   // Séance terminée sur cet appareil depuis le chargement de la page.
@@ -1482,7 +1485,7 @@ export default function ArbreCompetences({
             const aEnvoyer = atteints.find(({ n, ex }) => statutExercice(n, ex) !== 'en_attente');
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
               // Routines fondamentales : fortement recommandées avant l'Armure (jamais bloquantes).
-              ...(!routinesPretes ? [{ texte: 'Travailler mes 3 routines fondamentales (voyant orange, au mieux vert)', fait: false,
+              ...(!routinesPretes ? [{ texte: 'Travailler les 3 routines fondamentales', fait: false,
                 action: () => document.querySelector('[data-guide="routines"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }] : []),
               ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
                 action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
@@ -1508,7 +1511,7 @@ export default function ArbreCompetences({
             );
           })()}
         {/* ROUTINES FONDAMENTALES : à maîtriser avant l'Armure, puis à piocher pour l'échauffement. */}
-        <Espace guide="routines" icone={<Repeat size={21} />} couleur={COULEUR_ROUTINES} titre="Routines fondamentales"
+        <Espace guide="routines" icone={<Repeat size={21} />} couleur={COULEUR_ROUTINES} titre="Routines fondamentales" ouvertParDefaut={!routinesPretes}
           badge={routinesPretes ? <Pastille couleur="#00FF91">Prêtes</Pastille> : <Pastille couleur={COULEUR_ROUTINES}>Recommandé</Pastille>}>
           <RoutinesFondamentales onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} />
         </Espace>
@@ -1566,10 +1569,6 @@ export default function ArbreCompetences({
               </p>
             );
           })()}
-          <button type="button" onClick={() => setPlaisirOuvert(true)} style={{ ...lienEspace, color: '#FF2D78' }}>
-            <Heart size={16} /> Pour le plaisir · <span style={{ color: COULEURS.texteAtt, fontWeight: 400 }}>{coupsDeCoeur.length > 0 ? `${coupsDeCoeur.length} exercice${coupsDeCoeur.length > 1 ? 's' : ''} aimé${coupsDeCoeur.length > 1 ? 's' : ''}` : 'touche le ♥ d\'un exercice'}</span>
-            <ChevronRight size={16} color={COULEURS.texteFaible} />
-          </button>
         </Espace>
         {plaisirOuvert && (
           <FeuilleModale onFermer={() => setPlaisirOuvert(false)}>
@@ -1622,10 +1621,19 @@ export default function ArbreCompetences({
         {/* MESSAGES : QCM à réussir, réponses de Sylvain, mot du coach, phrase du jour… */}
         {bilanEntree && postIts.length > 0 && (
           <section data-guide="messages" style={{ background: 'rgba(12,32,64,0.55)', border: `1px solid ${COULEUR_ESPACE.messages}40`, borderRadius: 16, padding: '14px 14px 10px' }}>
-            <PostIts items={postIts} entete={(nonLus) => (
-              <EnTeteEspace icone={<MessagesSquare size={21} />} couleur={COULEUR_ESPACE.messages} titre="Messages"
-                badge={nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined} />
-            )} />
+            {(() => {
+              // Enroulable comme les autres espaces.
+              const entete = (badge?: React.ReactNode) => (
+                <button type="button" aria-expanded={messagesOuvert} aria-label={`Messages : ${messagesOuvert ? 'replier' : 'déplier'}`} onClick={basculerMessages}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+                  <EnTeteEspace icone={<MessagesSquare size={21} />} couleur={COULEUR_ESPACE.messages} titre="Messages" sansMarge={!messagesOuvert}
+                    badge={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{badge}<ChevronDown size={20} color={COULEURS.texteAtt} style={{ transform: messagesOuvert ? 'rotate(180deg)' : 'none' }} /></span>} />
+                </button>
+              );
+              return messagesOuvert
+                ? <PostIts items={postIts} entete={(nonLus) => entete(nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined)} />
+                : <div style={{ paddingBottom: 4 }}>{entete(<Pastille couleur={COULEUR_ESPACE.messages}>{postIts.length}</Pastille>)}</div>;
+            })()}
           </section>
         )}
       </div>

@@ -151,7 +151,11 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
   await etape('Guide : s’ouvre après le bilan et se parcourt jusqu’au bout', guide);
   await etape('Routines fondamentales : espace sur l’accueil, voyant enregistré, ligne de feuille de route', async () => {
-    await voir('Routines fondamentales'); await voir(/Travailler mes 3 routines fondamentales/);
+    await voir('Routines fondamentales'); await voir(/Travailler les 3 routines fondamentales/);
+    if (await page.getByText(/Pour le plaisir/).count()) throw new Error('« Pour le plaisir » encore dans Entraînement');
+    // Les espaces s'enroulent et se déroulent.
+    await page.getByRole('button', { name: 'Progression : replier' }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Progression : déplier' }).click(); await page.waitForTimeout(300);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (sw > 1) throw new Error(`la page déborde en largeur (${sw}px)`);
     const groupe = page.locator('[data-guide="routines"]').getByRole('group', { name: "Où j'en suis" }).first();
