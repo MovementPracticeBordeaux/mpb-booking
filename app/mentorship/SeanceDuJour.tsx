@@ -939,8 +939,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </span>
       </button>
     );
-    // Mobilité générale (épaules, colonne) : une partie de l'échauffement.
-    const mobiliteGenerale = objectifsPlan.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && regleOutil(t.nom) === 'echauffement'))
+    // Mobilité générale (épaules) : une partie de l'échauffement ; la colonne est dans les routines.
+    const mobiliteGenerale = objectifsPlan.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && regleOutil(t.nom) === 'echauffement' && !/colonne vert/i.test(t.nom)))
       .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
     const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
       .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);

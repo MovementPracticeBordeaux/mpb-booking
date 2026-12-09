@@ -124,7 +124,7 @@ export const ROUTINES_FONDAMENTALES: RoutineFondamentale[] = [
   { id: 'bas', nom: 'Routine bas du corps', role: 'Prépare et améliore le squat.', videos: [{ nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' }] },
   { id: 'haut', nom: 'Routine haut du corps', role: 'Prépare la ceinture scapulaire et les poignets pour la locomotion, les figures et la calisthénie.',
     videos: [{ nom: 'Routine haut du corps 1', videoUrl: 'https://youtu.be/V6JDf7t7vPQ' }, { nom: 'Routine haut du corps 2', videoUrl: 'https://youtu.be/zO24IbMjuP8' }] },
-  { id: 'colonne', nom: 'Routine colonne vertébrale', role: 'Pour la santé de la colonne vertébrale, très importante.', videos: [{ nom: 'Routine colonne vertébrale', videoUrl: 'https://youtu.be/MYl0f4i7Bm0' }] },
+  { id: 'colonne', nom: 'Routine colonne vertébrale', role: 'Pour la santé de la colonne vertébrale, très importante.', videos: [{ nom: 'Routine colonne vertébrale 1', videoUrl: 'https://youtu.be/MYl0f4i7Bm0' }, { nom: 'Routine colonne vertébrale 2', videoUrl: 'https://youtu.be/fS08l4SM85Q' }] },
 ];
 export const idRoutine = (id: RoutineFondamentale['id']) => `routines::${id}`;
 
