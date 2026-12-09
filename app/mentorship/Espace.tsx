@@ -29,7 +29,9 @@ export function EnTeteEspace({ icone, couleur, titre, badge, sansMarge }: { icon
 }
 
 // Cadre « néon » des sections : bordure plus épaisse et lumineuse.
-export function cadreNeon(couleur: string): React.CSSProperties {
+export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
+  // fin : cadres des espaces de l'accueil (plus discrets que ceux de la séance).
+  if (fin) return { border: `1px solid ${couleur}bb`, boxShadow: `0 0 8px ${couleur}55, 0 0 16px ${couleur}22, inset 0 0 6px ${couleur}1f` };
   return { border: `2px solid ${couleur}cc`, boxShadow: `0 0 10px ${couleur}70, 0 0 22px ${couleur}30, inset 0 0 10px ${couleur}26` };
 }
 
@@ -65,7 +67,7 @@ export function Espace({ icone, couleur, titre, badge, children, guide, signatur
   const { ouvert, basculer, aVoir } = useEspace(`mentorat-espace-${guide ?? titre}`, signature);
   return (
     <section data-guide={guide} className={aVoir ? 'mpb-espace-a-voir' : undefined}
-      style={{ ['--neon' as string]: couleur, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 16px', ...cadreNeon(couleur) }}>
+      style={{ ['--neon' as string]: couleur, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 16px', ...cadreNeon(couleur, true) }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
       <button type="button" aria-expanded={ouvert} onClick={basculer} aria-label={`${titre} : ${ouvert ? 'replier' : 'déplier'}${aVoir ? ' (à voir)' : ''}`}
         style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
