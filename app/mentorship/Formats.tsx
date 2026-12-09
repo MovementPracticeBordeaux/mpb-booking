@@ -798,7 +798,7 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
 // côté (hors séance aménagée). ★ = objectif du moment.
 export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
   pas_encore: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.',
-  difficile: 'Rouge · difficile : séries courtes, la qualité d\'abord, et ses outils pour progresser.',
+  difficile: 'Rouge · difficile : peu de répétitions possibles. Le 40/90 crée peu à peu les connexions et du volume ; ses outils t\'aident à progresser.',
   realisable: 'Orange · réalisable, difficulté moyenne : du volume en 40/90 ou en circuit.',
   atteint: 'Vert · maîtrisé : travaille-le en volume, ou consolide-le pour la validation.',
   priorite: '★ Ton objectif du moment : ta séance se construit autour de lui.',

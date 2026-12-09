@@ -582,15 +582,17 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const tempsSecondaires = secs.length * DUREES.exercice + autres.length * DUREES.exercice;
     const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
     if (!reussi(p)) {
-      // Pas encore ou difficile : ses outils réalisables en circuit. Difficile :
-      // l'objectif lui-même en séries courtes (40/90 si quelques répétitions passent).
+      // Difficile (Sylvain, 09/12/2026) : le 40/90 est recommandé dès que
+      // quelques répétitions passent — un très faible volume qui crée peu à peu
+      // les connexions neuromusculaires et du volume. Ses outils réalisables en circuit.
+      const fmtDifficile: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? 'quarante') : 'series';
       const ligneP = ep === 'difficile'
         ? <>
-            {repsPossible(p) && choix('Format de mon objectif du moment', [['series', 'Séries'], ['quarante', '40/90']], fmtPrincipal ?? 'series', setFmtPrincipal)}
-            {liste([ligne(p, { isole: true, defaut: repsPossible(p) ? (fmtPrincipal ?? 'series') : 'series' })])}
+            {repsPossible(p) && choix('Format de mon objectif du moment', [['quarante', '40/90'], ['series', 'Séries']], fmtDifficile, setFmtPrincipal)}
+            {liste([ligne(p, { isole: true, defaut: fmtDifficile })])}
           </>
         : liste([ligne(p, { dansFormat: outilsDe(p).length > 0 ? 'outils' : 'essai' })]);
-      duree += ep === 'difficile' && repsPossible(p) && fmtPrincipal === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
+      duree += ep === 'difficile' && fmtDifficile === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
       const t = trierOutils(outilsDe(p));
       const c = circuit([], t.prets, placeCircuit(dureeChoisie - duree - tempsSecondaires));
       if (t.prets.length > 0) duree += c.duree;
