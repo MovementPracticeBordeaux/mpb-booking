@@ -290,6 +290,17 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       {detail && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
     </div>
   );
+  // Une section de la séance : un cadre, son titre en majuscules (même police
+  // partout), ses infos à droite, tout son contenu à l'intérieur.
+  const section = (titre: string, couleur: string, contenu: ReactNode, detail?: string) => (
+    <section aria-label={titre} style={{ border: `1px solid ${couleur}66`, borderRadius: 16, padding: '12px 12px 14px', margin: '14px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+        <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: couleur, textTransform: 'uppercase', letterSpacing: 0.5 }}>{titre}</span>
+        {detail && <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
+      </div>
+      {contenu}
+    </section>
+  );
   const liste = (items: ReactNode[]) => <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{items}</div>;
 
   // Mode Aménagé (méthode de Sylvain, 06/12/2026) :
@@ -676,9 +687,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const fini = debutSeance !== null && ecouleSeance >= dureeMax;
     const couleurChrono = debutSeance === null ? COULEURS.texteAtt : fini ? '#00FF91' : dureeMax - ecouleSeance <= 10 ? '#FFC24B' : '#ff00aa';
     return (
-      <div style={{ border: '1px solid #ff00aa66', borderRadius: 14, padding: '10px 12px 12px', margin: '8px 0 6px', background: 'rgba(255,0,170,0.04)' }}>
-        <p style={{ margin: '0 0 8px', fontSize: 12, color: '#ff00aa', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>Réglage de ma séance</p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      section('Réglage de ma séance', '#ff00aa', <>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
         {p('mode', mode === 'amenagee' ? 'Aménagée' : 'Libre', 'Mode de séance : changer')}
         {mode === 'amenagee' && sansEtat.length === 0 && p('etats', <>{(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{compte(k)}</span>
@@ -689,7 +699,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {p('duree', <><Timer size={14} color={couleurChrono} />{debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`}</>, 'Durée et chrono de la séance', debutSeance === null ? COULEURS.bordure : couleurChrono)}
         </div>
         {enPlus}
-      </div>
+      </>)
     );
   }
 
@@ -859,12 +869,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         )}
 
         {/* La séance proposée : échauffement, circuit training, compléments. */}
-        <section aria-label={aCircuit ? 'Circuit training' : 'Ma séance'}
-          style={{ border: '1px solid #00FF9155', borderRadius: 16, padding: '12px 12px 14px', margin: '14px 0 0' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: '#00FF91', textTransform: 'uppercase', letterSpacing: 0.5 }}>{aCircuit ? 'Circuit training' : 'Ma séance'}</span>
-            <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>≈ {duree} min</span>
-          </div>
+        {section(aCircuit ? 'Circuit training' : 'Ma séance', '#00FF91', <>
           {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
           {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
           {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
@@ -879,11 +884,11 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
               {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
             </>
           )}
-        </section>
+        </>, `≈ ${duree} min`)}
 
-        {(passifs.length > 0 || recups.length > 0) && (
+        {(passifs.length > 0 || recups.length > 0) && section('Récupération', '#C9A7FF', (
           <>
-            {titreBloc('Après ta séance · récupération', '#C9A7FF', 'non compté')}
+            <p style={{ margin: '0 0 8px', fontSize: 12.5, color: COULEURS.texteAtt }}>Après ta séance, à un autre moment : non compté dans sa durée.</p>
             {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {passifs.map((t) => (
@@ -894,7 +899,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
               ))}
             </div>
           </>
-        )}
+        ))}
       </>
     );
   }
@@ -903,7 +908,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const [coeursOuverts, setCoeursOuverts] = useState(false);
   function renderModeLibre() {
     const travailLibre = elements.filter((e) => !e.recuperation);
-    return (
+    return section('Séance libre', '#00FF91', (
       <>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {travailLibre.map((e) => (
@@ -927,7 +932,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           </div>
         )}
       </>
-    );
+    ), 'tous les exercices de ton niveau');
   }
 
   // « + » : exercices des niveaux ouverts, les plus pertinents d'abord.
@@ -1040,15 +1045,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </p>
       )}
 
-      <div style={{ marginTop: 18, border: `1px solid ${COULEURS.bordure}`, borderRadius: 12, padding: '14px 16px' }}>
-        {etat === 'fait' ? (
+      {section('Fin de séance', '#FFFFFF', etat === 'fait' ? (
           <>
             <p style={{ margin: 0, fontSize: 14, color: '#00FF91' }}>✓ Séance consignée dans ton journal (sujet « Séances du jour »). {faits > 0 ? `Ta présence compte : chaque jour de pratique noté rapporte ${XP_PAR_SEANCE} XP (jusqu'à ${SEANCES_RECOMPENSEES_PAR_SEMAINE} jours par semaine).` : ''}</p>
             <p style={{ margin: '8px 0 0', fontSize: 13, color: COULEURS.texteAtt, fontStyle: 'italic' }}>« {phraseDuJour(2)} »</p>
           </>
         ) : (
           <>
-            <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, margin: '0 0 4px', color: COULEURS.texte }}>Fin de séance</p>
             <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
               <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{faits > 1 ? 's' : ''} aujourd'hui
               {progressionEtape && progressionEtape.total > 0 && <> · {progressionEtape.titre} : {progressionEtape.faits}/{progressionEtape.total} validés</>}
@@ -1062,8 +1065,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
               Terminer la séance
             </button>
           </>
-        )}
-      </div>
+        ))}
       </>)}
     </div>
   );
