@@ -28,18 +28,46 @@ export function EnTeteEspace({ icone, couleur, titre, badge, sansMarge }: { icon
   );
 }
 
-// Un espace de l'accueil : enroulable et déroulable en touchant son en-tête ;
-// le choix est gardé sur l'appareil.
-export function Espace({ icone, couleur, titre, badge, children, guide, ouvertParDefaut = true }: { icone: ReactNode; couleur: string; titre: string; badge?: ReactNode; children: ReactNode; guide?: string; ouvertParDefaut?: boolean }) {
-  const cle = `mentorat-espace-${guide ?? titre}`;
-  const [ouvert, setOuvert] = useState(ouvertParDefaut);
+// Cadre « néon » des sections : bordure plus épaisse et lumineuse.
+export function cadreNeon(couleur: string): React.CSSProperties {
+  return { border: `2px solid ${couleur}cc`, boxShadow: `0 0 10px ${couleur}70, 0 0 22px ${couleur}30, inset 0 0 10px ${couleur}26` };
+}
+
+// Clignotement d'un espace à voir (jamais ouvert, ou du nouveau dedans).
+export const STYLE_CLIGNOTE = `
+  @keyframes mpbEspaceClignote { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.9) drop-shadow(0 0 8px var(--neon)); } }
+  .mpb-espace-a-voir { animation: mpbEspaceClignote 1.6s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .mpb-espace-a-voir { animation: none; } }
+`;
+
+// État d'un espace sur l'appareil : ouvert ou non, et ce qu'on a déjà vu.
+// « signature » résume son contenu : si elle change, il y a du nouveau.
+export function useEspace(cle: string, signature = '') {
+  const [ouvert, setOuvert] = useState(false);
+  const [vu, setVu] = useState<string | null>('');
   useEffect(() => {
-    try { const v = localStorage.getItem(cle); if (v === '1' || v === '0') setOuvert(v === '1'); else setOuvert(ouvertParDefaut); } catch { /* stockage indisponible */ }
-  }, [cle, ouvertParDefaut]);
-  const basculer = () => setOuvert((o) => { try { localStorage.setItem(cle, o ? '0' : '1'); } catch { /* idem */ } return !o; });
+    try { setOuvert(localStorage.getItem(`${cle}-ouvert`) === '1'); setVu(localStorage.getItem(`${cle}-vu`)); } catch { /* stockage indisponible */ }
+  }, [cle]);
+  // Ouvert : ce qu'il contient est vu.
+  useEffect(() => {
+    if (!ouvert) return;
+    try { localStorage.setItem(`${cle}-vu`, signature); } catch { /* idem */ }
+    setVu(signature);
+  }, [ouvert, signature, cle]);
+  const basculer = () => setOuvert((o) => { try { localStorage.setItem(`${cle}-ouvert`, o ? '0' : '1'); } catch { /* idem */ } return !o; });
+  const aVoir = !ouvert && (vu === null || vu !== signature);
+  return { ouvert, basculer, aVoir };
+}
+
+// Un espace de l'accueil : fermé d'office, il clignote tant qu'il n'a jamais
+// été ouvert ou qu'il y a du nouveau dedans (Sylvain, 09/12/2026).
+export function Espace({ icone, couleur, titre, badge, children, guide, signature }: { icone: ReactNode; couleur: string; titre: string; badge?: ReactNode; children: ReactNode; guide?: string; signature?: string }) {
+  const { ouvert, basculer, aVoir } = useEspace(`mentorat-espace-${guide ?? titre}`, signature);
   return (
-    <section data-guide={guide} style={{ background: 'rgba(12,32,64,0.55)', border: `1px solid ${couleur}40`, borderRadius: 16, padding: '14px 14px 16px' }}>
-      <button type="button" aria-expanded={ouvert} onClick={basculer} aria-label={`${titre} : ${ouvert ? 'replier' : 'déplier'}`}
+    <section data-guide={guide} className={aVoir ? 'mpb-espace-a-voir' : undefined}
+      style={{ ['--neon' as string]: couleur, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 16px', ...cadreNeon(couleur) }}>
+      <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
+      <button type="button" aria-expanded={ouvert} onClick={basculer} aria-label={`${titre} : ${ouvert ? 'replier' : 'déplier'}${aVoir ? ' (à voir)' : ''}`}
         style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
         <EnTeteEspace icone={icone} couleur={couleur} titre={titre} badge={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{badge}<ChevronDown size={20} color={COULEURS.texteAtt} style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} /></span>} sansMarge={!ouvert} />
       </button>

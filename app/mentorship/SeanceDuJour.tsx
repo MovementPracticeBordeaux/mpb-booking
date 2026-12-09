@@ -28,6 +28,7 @@ import { BoutonBlocage } from './Blocages';
 import { FormatExercice, CircuitSeance, useFormats, Voyants, styleVoyant, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
 import { RoutinesAPiocher } from './RoutinesFondamentales';
+import { cadreNeon } from './Espace';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -295,7 +296,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   // Une section de la séance : un cadre, son titre en majuscules (même police
   // partout), ses infos à droite, tout son contenu à l'intérieur.
   const section = (titre: string, couleur: string, contenu: ReactNode, detail?: string) => (
-    <section aria-label={titre} style={{ border: `1px solid ${couleur}66`, borderRadius: 16, padding: '12px 12px 14px', margin: '14px 0 0' }}>
+    <section aria-label={titre} style={{ ...cadreNeon(couleur), borderRadius: 16, padding: '12px 12px 14px', margin: '16px 0 0' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
         <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: couleur, textTransform: 'uppercase', letterSpacing: 0.5 }}>{titre}</span>
         {detail && <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
@@ -713,7 +714,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const resume = [mode === 'amenagee' ? 'Aménagée' : 'Libre', mode === 'amenagee' && principal ? `★ ${principal.exercice.nom}` : null, resumeFormat ?? null,
       debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`].filter(Boolean).join(' · ');
     return (
-      <section aria-label="Réglage de ma séance" style={{ border: '1px solid #ff00aa66', borderRadius: 16, padding: '12px 12px', margin: '14px 0 0' }}>
+      <section aria-label="Réglage de ma séance" style={{ ...cadreNeon('#ff00aa'), borderRadius: 16, padding: '12px 12px', margin: '16px 0 0' }}>
         <button type="button" aria-expanded={reglageOuvert} onClick={() => setReglageOuvert((o) => !o)}
           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
           <span style={{ minWidth: 0, flexGrow: 1 }}>

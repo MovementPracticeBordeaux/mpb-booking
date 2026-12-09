@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat, ChevronDown } from 'lucide-react';
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
-import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
+import { useEspace, cadreNeon, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -72,6 +72,28 @@ type EntreeBilan = {
   updated_at: string;
 };
 type Niveau = { niveau: number; titre: string; xpDansPalier: number; xpProchainPalier: number };
+
+// Espace Messages : fermé d'office, il clignote s'il y a un message nouveau
+// (ou jamais ouvert), cadre néon comme les autres espaces.
+function EspaceMessages({ postIts }: { postIts: PostItType[] }) {
+  const { ouvert, basculer, aVoir } = useEspace('mentorat-espace-messages', postIts.map((p) => p.id).join('|'));
+  const entete = (badge?: React.ReactNode) => (
+    <button type="button" aria-expanded={ouvert} aria-label={`Messages : ${ouvert ? 'replier' : 'déplier'}${aVoir ? ' (à voir)' : ''}`} onClick={basculer}
+      style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+      <EnTeteEspace icone={<MessagesSquare size={21} />} couleur={COULEUR_ESPACE.messages} titre="Messages" sansMarge={!ouvert}
+        badge={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{badge}<ChevronDown size={20} color={COULEURS.texteAtt} style={{ transform: ouvert ? 'rotate(180deg)' : 'none' }} /></span>} />
+    </button>
+  );
+  return (
+    <section data-guide="messages" className={aVoir ? 'mpb-espace-a-voir' : undefined}
+      style={{ ['--neon' as string]: COULEUR_ESPACE.messages, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 10px', ...cadreNeon(COULEUR_ESPACE.messages) }}>
+      <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
+      {ouvert
+        ? <PostIts items={postIts} entete={(nonLus) => entete(nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined)} />
+        : <div style={{ paddingBottom: 4 }}>{entete(<Pastille couleur={COULEUR_ESPACE.messages}>{postIts.length}</Pastille>)}</div>}
+    </section>
+  );
+}
 
 // Coordonnées en pourcentage (0-100), façon "racine en bas, branches en
 // haut" : le tronc descend jusqu'à la base, les 5 branches partent de son
@@ -740,9 +762,6 @@ export default function ArbreCompetences({
   const { parModule: perfsParModule } = usePerfs();
   const { etats: etatsObjectifs, prioritaires: prioritairesObjectifs } = useFormats();
   const routinesPretes = useRoutinesPretes();
-  const [messagesOuvert, setMessagesOuvert] = useState(true);
-  useEffect(() => { try { const v = localStorage.getItem('mentorat-espace-messages'); if (v === '0') setMessagesOuvert(false); } catch { /* idem */ } }, []);
-  const basculerMessages = () => setMessagesOuvert((o) => { try { localStorage.setItem('mentorat-espace-messages', o ? '0' : '1'); } catch { /* idem */ } return !o; });
   const jourLocal = new Date().toDateString();
   const jourParisAuj = jourParisAujourdhui();
   // Séance terminée sur cet appareil depuis le chargement de la page.
@@ -1494,7 +1513,7 @@ export default function ArbreCompetences({
               ...((qcmFait || avecQcm.length === 0) && atteints.length > 0 ? [{ texte: aEnvoyer ? `Envoyer ma vidéo : ${aEnvoyer.ex.nom}` : 'Vidéo envoyée à Sylvain', fait: !aEnvoyer && videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
             ];
             return (
-              <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route"
+              <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route" signature={lignes.map((l) => `${l.texte}:${l.fait ? 1 : 0}`).join('|')}
                 badge={<Pastille couleur={COULEUR_ESPACE.feuille}>{lignes.filter((l) => l.fait).length}/{lignes.length}</Pastille>}>
                 {lignes.map((l) => (
                   <button key={l.texte} type="button" onClick={l.action}
@@ -1511,12 +1530,12 @@ export default function ArbreCompetences({
             );
           })()}
         {/* ROUTINES FONDAMENTALES : à maîtriser avant l'Armure, puis à piocher pour l'échauffement. */}
-        <Espace guide="routines" icone={<Repeat size={21} />} couleur={COULEUR_ROUTINES} titre="Routines fondamentales" ouvertParDefaut={!routinesPretes}
+        <Espace guide="routines" icone={<Repeat size={21} />} couleur={COULEUR_ROUTINES} titre="Routines fondamentales" signature={routinesPretes ? 'pretes' : 'a-travailler'}
           badge={routinesPretes ? <Pastille couleur="#00FF91">Prêtes</Pastille> : <Pastille couleur={COULEUR_ROUTINES}>Recommandé</Pastille>}>
           <RoutinesFondamentales onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} />
         </Espace>
         {/* ENTRAÎNEMENT : la priorité, la séance du jour, les coups de cœur. */}
-        <Espace guide="seance" icone={<Dumbbell size={21} />} couleur={COULEUR_ESPACE.entrainement} titre="Entraînement">
+        <Espace guide="seance" icone={<Dumbbell size={21} />} couleur={COULEUR_ESPACE.entrainement} titre="Entraînement" signature={new Date().toDateString()}>
           {cyclePlan && !cyclePlan.choisie && (
             <div style={{ marginBottom: 12 }}>
               <p style={{ fontSize: 14, fontWeight: 600, color: COULEURS.texte, margin: '0 0 4px' }}>Ta priorité aujourd'hui ?</p>
@@ -1590,7 +1609,7 @@ export default function ArbreCompetences({
         )}
 
         {/* PROGRESSION : tout ce qui situe l'élève (rang et XP, étape, semaine, retours). */}
-        <Espace guide="progression" icone={<TrendingUp size={21} />} couleur={COULEUR_ESPACE.progression} titre="Progression">
+        <Espace guide="progression" icone={<TrendingUp size={21} />} couleur={COULEUR_ESPACE.progression} titre="Progression" signature={`${niveau.niveau}`}>
           <BandeauXP large xpTotal={xpTotal} niveau={niveau} serie={serie} actif={false} onOuvrir={() => { setVueBranche(null); marquerVu('progression'); setOnglet('progression'); }} />
           <div style={{ display: 'flex', gap: 8, margin: '10px 0 4px' }}>
             {stat('Cette semaine', `${donneesCoach.seancesSemaine}`, 'séance' + (donneesCoach.seancesSemaine > 1 ? 's' : ''), '3 à 5 conseillées', donneesCoach.seancesSemaine >= 3 ? '#00FF91' : undefined)}
@@ -1619,23 +1638,7 @@ export default function ArbreCompetences({
         </Espace>
 
         {/* MESSAGES : QCM à réussir, réponses de Sylvain, mot du coach, phrase du jour… */}
-        {bilanEntree && postIts.length > 0 && (
-          <section data-guide="messages" style={{ background: 'rgba(12,32,64,0.55)', border: `1px solid ${COULEUR_ESPACE.messages}40`, borderRadius: 16, padding: '14px 14px 10px' }}>
-            {(() => {
-              // Enroulable comme les autres espaces.
-              const entete = (badge?: React.ReactNode) => (
-                <button type="button" aria-expanded={messagesOuvert} aria-label={`Messages : ${messagesOuvert ? 'replier' : 'déplier'}`} onClick={basculerMessages}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
-                  <EnTeteEspace icone={<MessagesSquare size={21} />} couleur={COULEUR_ESPACE.messages} titre="Messages" sansMarge={!messagesOuvert}
-                    badge={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{badge}<ChevronDown size={20} color={COULEURS.texteAtt} style={{ transform: messagesOuvert ? 'rotate(180deg)' : 'none' }} /></span>} />
-                </button>
-              );
-              return messagesOuvert
-                ? <PostIts items={postIts} entete={(nonLus) => entete(nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined)} />
-                : <div style={{ paddingBottom: 4 }}>{entete(<Pastille couleur={COULEUR_ESPACE.messages}>{postIts.length}</Pastille>)}</div>;
-            })()}
-          </section>
-        )}
+        {bilanEntree && postIts.length > 0 && <EspaceMessages postIts={postIts} />}
       </div>
       ) : null
     );

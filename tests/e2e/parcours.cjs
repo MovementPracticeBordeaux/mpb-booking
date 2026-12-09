@@ -105,7 +105,7 @@ const attendreEcriture = async (table, op = 'insert') => {
   throw new Error(`aucune écriture ${op} dans ${table}`);
 };
 
-async function ouvrir(s, { guideVu = true } = {}) {
+async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   await scenario(s);
   await ctx.clearCookies();
   await ctx.addCookies([cookie]);
@@ -114,7 +114,11 @@ async function ouvrir(s, { guideVu = true } = {}) {
   page.on('pageerror', (e) => erreurs.push('PAGEERROR ' + e.message.slice(0, 300)));
   page.on('dialog', (d) => d.accept());
   await page.goto(BASE + '/mentorship', { waitUntil: 'domcontentloaded', timeout: 120000 });
-  await page.evaluate((v) => { localStorage.clear(); if (v) localStorage.setItem('mentorat-guide-vu', '1'); }, guideVu);
+  await page.evaluate(([v, fermes]) => {
+    localStorage.clear(); if (v) localStorage.setItem('mentorat-guide-vu', '1');
+    // Espaces de l'accueil : fermés d'office ; ouverts ici pour le reste du parcours.
+    if (!fermes) for (const g of ['feuille', 'routines', 'seance', 'progression', 'messages']) localStorage.setItem(`mentorat-espace-${g}-ouvert`, '1');
+  }, [guideVu, espacesFermes]);
   await page.reload({ waitUntil: 'networkidle', timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
 }
@@ -124,7 +128,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   ctx = await b.newContext({ viewport: { width: W, height: W < 600 ? 844 : 1180 }, deviceScaleFactor: 1, isMobile: W < 600, hasTouch: true });
 
   // ---------- 1. Nouvel élève ----------
-  await ouvrir('nouveau', { guideVu: false });
+  await ouvrir('nouveau', { guideVu: false, espacesFermes: true });
   await etape('Nouvel élève : le bilan d’entrée s’affiche d’abord', async () => {
     await voir('Faisons connaissance');
   });
@@ -151,11 +155,19 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
   await etape('Guide : s’ouvre après le bilan et se parcourt jusqu’au bout', guide);
   await etape('Routines fondamentales : espace sur l’accueil, voyant enregistré, ligne de feuille de route', async () => {
-    await voir('Routines fondamentales'); await voir(/Travailler les 3 routines fondamentales/);
+    // Fermés d'office, et ils clignotent tant qu'on ne les a jamais ouverts.
+    const routines = page.getByRole('button', { name: /^Routines fondamentales : déplier \(à voir\)/ });
+    await routines.waitFor({ timeout: 15000 });
+    if ((await page.locator('.mpb-espace-a-voir').count()) < 3) throw new Error('les espaces jamais ouverts ne clignotent pas');
+    await routines.click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /^Feuille de route : déplier/ }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /^Entraînement : déplier/ }).click(); await page.waitForTimeout(300);
+    await voir(/Travailler les 3 routines fondamentales/);
     if (await page.getByText(/Pour le plaisir/).count()) throw new Error('« Pour le plaisir » encore dans Entraînement');
     // Les espaces s'enroulent et se déroulent.
-    await page.getByRole('button', { name: 'Progression : replier' }).click(); await page.waitForTimeout(300);
-    await page.getByRole('button', { name: 'Progression : déplier' }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /^Progression : déplier/ }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /^Progression : replier/ }).click(); await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /^Progression : déplier/ }).click(); await page.waitForTimeout(300);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (sw > 1) throw new Error(`la page déborde en largeur (${sw}px)`);
     const groupe = page.locator('[data-guide="routines"]').getByRole('group', { name: "Où j'en suis" }).first();
