@@ -21,7 +21,7 @@ export function EnTeteEspace({ icone, couleur, titre, badge }: { icone: ReactNod
         border: `2px solid ${couleur}`, background: `${couleur}22`, color: couleur, boxShadow: `0 0 14px ${couleur}66` }}>
         {icone}
       </span>
-      <h2 style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 'clamp(20px, 5.4vw, 24px)', letterSpacing: 0.6, textTransform: 'uppercase', color: COULEURS.texte, lineHeight: 1.1 }}>{titre}</h2>
+      <h2 style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere', fontFamily: POLICE_DISPLAY, fontSize: 'clamp(20px, 5.4vw, 24px)', letterSpacing: 0.6, textTransform: 'uppercase', color: COULEURS.texte, lineHeight: 1.1 }}>{titre}</h2>
       {badge && <span style={{ marginLeft: 'auto', flexShrink: 0 }}>{badge}</span>}
     </div>
   );

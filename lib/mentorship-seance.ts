@@ -113,6 +113,33 @@ export const ROUTINES_ECHAUFFEMENT = {
   ],
 } as const;
 
+// Les trois routines fondamentales (Sylvain, 09/12/2026) : conditionnement
+// spécifique et échauffement. À travailler isolées et à maîtriser avant
+// d'attaquer l'Armure (3 à 5 fois par semaine), plusieurs heures de pratique :
+// voyant orange recommandé, au mieux vert. Ensuite, on y pioche pour adapter
+// l'échauffement au travail du jour. L'état est gardé comme celui d'un
+// objectif, sous l'identifiant « routines::<id> ».
+export type RoutineFondamentale = { id: 'bas' | 'haut' | 'colonne'; nom: string; role: string; videos: { nom: string; videoUrl: string }[] };
+export const ROUTINES_FONDAMENTALES: RoutineFondamentale[] = [
+  { id: 'bas', nom: 'Routine bas du corps', role: 'Prépare et améliore le squat.', videos: [{ nom: 'Routine bas du corps', videoUrl: 'https://youtu.be/MQcmU9BQAGY' }] },
+  { id: 'haut', nom: 'Routine haut du corps', role: 'Prépare la ceinture scapulaire et les poignets pour la locomotion, les figures et la calisthénie.',
+    videos: [{ nom: 'Routine haut du corps 1', videoUrl: 'https://youtu.be/V6JDf7t7vPQ' }, { nom: 'Routine haut du corps 2', videoUrl: 'https://youtu.be/zO24IbMjuP8' }] },
+  { id: 'colonne', nom: 'Routine colonne vertébrale', role: 'Pour la santé de la colonne vertébrale, très importante.', videos: [{ nom: 'Routine colonne vertébrale', videoUrl: 'https://youtu.be/MYl0f4i7Bm0' }] },
+];
+export const idRoutine = (id: RoutineFondamentale['id']) => `routines::${id}`;
+
+// Routines conseillées pour l'échauffement, d'après les exercices du jour
+// (leur zone et leur nom) ; la colonne l'est toujours.
+export function routinesConseillees(exercices: { nom: string; zone?: string }[]): Set<RoutineFondamentale['id']> {
+  const res = new Set<RoutineFondamentale['id']>(['colonne']);
+  for (const e of exercices) {
+    const t = `${e.zone ?? ''} ${e.nom}`;
+    if (/jambe|squat|cha[iî]ne|adduct|hanche|cheville|mollet|pont|split|cosaque/i.test(t)) res.add('bas');
+    if (/pousser|tirer|[ée]paule|bras|poignet|scap|suspension|traction|push|dips|handstand|planche|support|rowing|muscle up|figure/i.test(t)) res.add('haut');
+  }
+  return res;
+}
+
 export function routineEchauffement(p: { armure: boolean; priorite?: string | null; jour: number }): { nom: string; videoUrl: string } {
   const zone = !p.armure && (p.priorite === 'force' || p.priorite === 'figures') ? 'haut'
     : !p.armure && (p.priorite === 'flexibilite' || p.priorite === 'locomotion') ? 'bas'

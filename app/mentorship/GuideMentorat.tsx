@@ -22,7 +22,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
   return [
     {
       titre: 'Bienvenue dans ton Mentorat',
-      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en quatre espaces : Feuille de route, Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
+      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en cinq espaces : Feuille de route, Routines fondamentales, Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
     },
     {
       cible: 'feuille',
@@ -30,10 +30,15 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       texte: "Ce qu'il y a à faire aujourd'hui : la théorie et le QCM, ta séance, tes performances, ta vidéo. Les cases se cochent toutes seules quand c'est fait. Touche une ligne pour y aller.",
     },
     {
+      cible: 'routines',
+      titre: 'Routines fondamentales',
+      texte: "Trois routines : bas du corps (prépare et améliore le squat), haut du corps (prépare la ceinture scapulaire et les poignets pour la locomotion, les figures et la calisthénie) et colonne vertébrale (pour sa santé). À travailler isolées et à maîtriser avant d'attaquer l'Armure : 3 à 5 fois par semaine, plusieurs heures de pratique ; vise le voyant orange, au mieux le vert. Ensuite, pioches-y pour adapter ton échauffement.",
+    },
+    {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• En Aménagée, allume d'abord un voyant pour chaque exercice : rouge difficile, orange réalisable, vert maîtrisé (touche un voyant pour voir ce qu'il veut dire). Fais pareil pour leurs outils avant le circuit. Puis choisis ton objectif du moment (★) et jusqu'à 2 exercices en complément : ils restent en place jusqu'à ce que tu les changes.\n• La séance se construit autour de ton objectif du moment : difficile, en 40/90 dès que quelques répétitions passent, avec ses outils en circuit ; réalisable, en 40/90 ou en séries, avec tes compléments en circuit (seulement s'ils sont réalisables), en 40/90 ou en séries.\n• Chaque question répondue devient une pastille en haut de ta séance : touche-la pour changer ta réponse.\n• Le chrono de séance démarre tout seul quand tu lances ton premier format ou notes tes premières répétitions.\n• Le circuit se modifie dans sa carte (menu « Modifier le circuit ») : remplacer, retirer, ajouter.\n• Touche un exercice pour l'ouvrir : sa consigne, puis Vidéo, Noter, Détails. Note série par série, ou plusieurs d'un coup.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• En séance libre, « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• En Aménagée, allume d'abord un voyant pour chaque exercice : rouge difficile, orange réalisable, vert maîtrisé (touche un voyant pour voir ce qu'il veut dire). Fais pareil pour leurs outils avant le circuit. Puis choisis ton objectif du moment (★) et jusqu'à 2 exercices en complément : ils restent en place jusqu'à ce que tu les changes.\n• La séance se construit autour de ton objectif du moment : difficile, en 40/90 dès que quelques répétitions passent, avec ses outils en circuit ; réalisable, en 40/90 ou en séries, avec tes compléments en circuit (seulement s'ils sont réalisables), en 40/90 ou en séries.\n• Chaque question répondue devient une pastille en haut de ta séance : touche-la pour changer ta réponse.\n• Le chrono de séance démarre tout seul quand tu lances ton premier format ou notes tes premières répétitions.\n• Le circuit se modifie dans sa carte (menu « Modifier le circuit ») : remplacer, retirer, ajouter.\n• Touche un exercice pour l'ouvrir : sa consigne, puis Vidéo, Noter, Détails. Note série par série, ou plusieurs d'un coup.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
     },
     {
       cible: 'progression',
@@ -59,7 +64,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       titre: 'Par où commencer ?',
       texte: (branchesOuvertes
         ? "1. Choisis ta priorité du jour et ouvre ta séance.\n2. Pense à réussir le QCM de chaque nouveau niveau.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo."
-        : "1. Dans Messages, ouvre « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n2. Lance ta séance du jour et note ce que tu fais.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
+        : "1. Travaille tes 3 routines fondamentales (bas du corps, haut du corps, colonne) : fortement recommandé avant d'attaquer l'Armure, 3 à 5 fois par semaine.\n2. Dans Messages, ouvre « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n3. Lance ta séance du jour et note ce que tu fais.\n4. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
         + "\nPas besoin de tout faire d'un coup : reviens souvent. Le bouton « ? Guide » relance ce guide à tout moment.",
     },
   ];

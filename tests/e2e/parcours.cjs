@@ -141,11 +141,23 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Bilan d’entrée : remplir et enregistrer', async () => {
     const radios = page.locator('form input[type=radio]');
     const noms = [...new Set(await radios.evaluateAll((l) => l.map((r) => r.name)))];
-    for (const n of noms) await page.locator(`form input[type=radio][name="${n}"]`).first().check();
+    for (const n of noms) {
+      const r = page.locator(`form input[type=radio][name="${n}"]`).first();
+      await r.evaluate((e) => e.scrollIntoView({ block: 'center' })); // pas sous la barre du bas
+      await r.check();
+    }
     await page.locator('form button[type=submit]').first().click();
     await attendreEcriture('mentorship_bilan');
   });
   await etape('Guide : s’ouvre après le bilan et se parcourt jusqu’au bout', guide);
+  await etape('Routines fondamentales : espace sur l’accueil, voyant enregistré, ligne de feuille de route', async () => {
+    await voir('Routines fondamentales'); await voir(/Travailler mes 3 routines fondamentales/);
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (sw > 1) throw new Error(`la page déborde en largeur (${sw}px)`);
+    const groupe = page.locator('[data-guide="routines"]').getByRole('group', { name: "Où j'en suis" }).first();
+    await groupe.getByRole('button', { name: 'Réalisable', exact: true }).click();
+    await attendreEcriture('mentorship_objectif_etat');
+  });
 
   // ---------- 2. Armure en cours (bilan rempli) ----------
   await ouvrir('armure');
@@ -332,7 +344,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
       await page.getByRole('button', { name: /^Remplacer / }).first().click(); await page.waitForTimeout(500);
       await cliquer('Revenir au circuit recommandé');
     }
-    if (await page.getByText(/Routine|Floor mobility/).count()) throw new Error('une routine est encore proposée comme outil');
+    if (await page.getByRole('button', { name: /^(Routine|Floor mobility).*vidéo et suivi$/ }).count()) throw new Error('une routine est encore proposée comme outil du circuit');
   });
   await etape('Compléments : format au choix dans le réglage, bi-set seulement s’il est possible', async () => {
     for (const f of ['40/90', 'Libre', 'Séries']) await formatBloc('Format de mes compléments', f);

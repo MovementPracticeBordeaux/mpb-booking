@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks } from 'lucide-react';
+import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat } from 'lucide-react';
+import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
@@ -738,6 +739,7 @@ export default function ArbreCompetences({
   // alternance, puis la branche qu'elles servent une fois validées.
   const { parModule: perfsParModule } = usePerfs();
   const { etats: etatsObjectifs, prioritaires: prioritairesObjectifs } = useFormats();
+  const routinesPretes = useRoutinesPretes();
   const jourLocal = new Date().toDateString();
   const jourParisAuj = jourParisAujourdhui();
   // Séance terminée sur cet appareil depuis le chargement de la page.
@@ -1479,6 +1481,9 @@ export default function ArbreCompetences({
             const atteints = etape.flatMap((n) => exercicesAValider(n).filter((ex) => etatsObjectifs.get(moduleIdExercice(n, ex)) === 'atteint' && statutExercice(n, ex) !== 'acquis').map((ex) => ({ n, ex })));
             const aEnvoyer = atteints.find(({ n, ex }) => statutExercice(n, ex) !== 'en_attente');
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
+              // Routines fondamentales : fortement recommandées avant l'Armure (jamais bloquantes).
+              ...(!routinesPretes ? [{ texte: 'Travailler mes 3 routines fondamentales (voyant orange, au mieux vert)', fait: false,
+                action: () => document.querySelector('[data-guide="routines"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }] : []),
               ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
                 action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
               { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
@@ -1502,6 +1507,11 @@ export default function ArbreCompetences({
               </Espace>
             );
           })()}
+        {/* ROUTINES FONDAMENTALES : à maîtriser avant l'Armure, puis à piocher pour l'échauffement. */}
+        <Espace guide="routines" icone={<Repeat size={21} />} couleur={COULEUR_ROUTINES} titre="Routines fondamentales"
+          badge={routinesPretes ? <Pastille couleur="#00FF91">Prêtes</Pastille> : <Pastille couleur={COULEUR_ROUTINES}>Recommandé</Pastille>}>
+          <RoutinesFondamentales onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} />
+        </Espace>
         {/* ENTRAÎNEMENT : la priorité, la séance du jour, les coups de cœur. */}
         <Espace guide="seance" icone={<Dumbbell size={21} />} couleur={COULEUR_ESPACE.entrainement} titre="Entraînement">
           {cyclePlan && !cyclePlan.choisie && (

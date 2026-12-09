@@ -71,3 +71,12 @@ describe('regleOutil', () => {
     expect(regleOutil('Jefferson curl')).toBe('normal');
   });
 });
+
+import { routinesConseillees } from './mentorship-seance';
+describe('routinesConseillees', () => {
+  it('conseille la colonne toujours, bas ou haut selon les exercices', () => {
+    expect([...routinesConseillees([{ nom: 'Deep squat' }])].sort()).toEqual(['bas', 'colonne']);
+    expect([...routinesConseillees([{ nom: 'Scap push up (protraction) sur support' }])].sort()).toEqual(['colonne', 'haut']);
+    expect([...routinesConseillees([{ nom: 'Hollow hold' }])]).toEqual(['colonne']);
+  });
+});

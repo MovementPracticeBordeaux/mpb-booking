@@ -13,7 +13,7 @@ import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routinesConseillees, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -27,6 +27,7 @@ import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
 import { FormatExercice, CircuitSeance, useFormats, Voyants, styleVoyant, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
+import { RoutinesAPiocher } from './RoutinesFondamentales';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -928,7 +929,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     }
     duree += autres.length * DUREES.exercice;
 
-    const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
     const carteEchauffement = (nom: string, detail: string, url: string | null) => (
       <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
         style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 48, margin: 0, padding: '6px 0', borderRadius: 0, border: 'none', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
@@ -953,8 +953,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {section(aCircuit ? 'Circuit training' : 'Ma séance', '#00FF91', <>
           {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
           {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
-          {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
-          {!enArmure && carteEchauffement(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
+          {/* Routines fondamentales : à piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
+          <RoutinesAPiocher conseillees={routinesConseillees([p, ...secs, ...outilsSeance].map((e) => ({ nom: e.exercice.nom, zone: zones[e.moduleId] })))} onOuvrirVideo={onOuvrirVideo} />
           {mobiliteGenerale.map((t) => <div key={t.nom}>{carteEchauffement(t.nom, 'Mobilité générale : quelques répétitions de chaque exercice de la vidéo', t.videoUrl)}</div>)}
           <div style={{ height: 10 }} />
           {blocObjectif}
