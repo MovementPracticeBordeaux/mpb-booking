@@ -29,9 +29,21 @@ export function EnTeteEspace({ icone, couleur, titre, badge, sansMarge }: { icon
 }
 
 // Cadre « néon » des sections : bordure plus épaisse et lumineuse.
+function adoucir(hex: string, part = 0.35): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const gris = [0x9a, 0xa3, 0xb5];
+  const v = [0, 2, 4].map((i, k) => Math.round(parseInt(m[1].slice(i, i + 2), 16) * (1 - part) + gris[k] * part));
+  return '#' + v.map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
   // fin : cadres des espaces de l'accueil (plus discrets que ceux de la séance).
-  if (fin) return { border: `1px solid ${couleur}bb`, boxShadow: `0 0 8px ${couleur}55, 0 0 16px ${couleur}22, inset 0 0 6px ${couleur}1f` };
+  if (fin) {
+    // Teinte de la charte, adoucie (moins fluo) : mélange avec un gris bleuté.
+    const c = adoucir(couleur);
+    return { border: `1px solid ${c}aa`, boxShadow: `0 0 7px ${c}40, 0 0 14px ${c}1a, inset 0 0 6px ${c}18` };
+  }
   return { border: `2px solid ${couleur}cc`, boxShadow: `0 0 10px ${couleur}70, 0 0 22px ${couleur}30, inset 0 0 10px ${couleur}26` };
 }
 
