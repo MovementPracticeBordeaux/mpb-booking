@@ -165,7 +165,8 @@ export const estEnchainement = (nom: string) => /^routine|floor mobility trainin
 // - normal : en circuit dès qu'ils sont réalisables.
 export type RegleOutil = 'echauffement' | 'isole' | 'maitrise' | 'normal';
 export function regleOutil(nom: string): RegleOutil {
-  if (/renforcement et santé des épaules|mobilité de la colonne vertébrale/i.test(nom)) return 'echauffement';
+  // « Renforcement et santé des épaules » : renforcement global des épaules, outil normal (Sylvain, 09/12/2026).
+  if (/mobilité de la colonne vertébrale/i.test(nom)) return 'echauffement';
   if (/quadrupédie\s*[—-]\s*basic work|brachiation\s*[—-]\s*basic works?/i.test(nom)) return 'isole';
   if (/introduction au qdr|lizard\s*[—-]\s*base reptation/i.test(nom)) return 'maitrise';
   return 'normal';

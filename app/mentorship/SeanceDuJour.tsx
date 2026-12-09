@@ -813,11 +813,18 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     // Orange : séries ou 40/90 d'abord, puis un circuit avec ses outils ; le circuit commun reste possible.
     const realisablesSecs = secs.filter(reussi);
     const autresSecs = secs.filter((s2) => !reussi(s2));
+    // Pour remplir un circuit (3 à 5 exercices) : les autres objectifs du niveau
+    // réalisables ou maîtrisés, puis leurs outils prêts pour le circuit.
+    const autresReussis = actifs.filter((o) => o.moduleId !== p.moduleId && !secs.some((s2) => s2.moduleId === o.moduleId) && reussi(o));
+    const renfort = [...autresReussis, ...trierOutils(autresReussis.flatMap(outilsDe)).prets];
+    const outilsPretsBase = trierOutils([...outilsDe(p), ...secs.flatMap(outilsDe)]).prets;
+    const nbCandidatsCircuit = new Set([p, ...realisablesSecs, ...outilsPretsBase, ...renfort].map((e) => e.moduleId)).size;
+    const circuitPossible = nbCandidatsCircuit >= CIRCUIT_MIN;
     // Bi-set proposé seulement s'il est possible (un complément réalisable qui s'oppose).
     const biSetObjectifPossible = formerBiSets([p, ...realisablesSecs], (e) => zones[e.moduleId]).paires.some(([a, b]) => a.moduleId === p.moduleId || b.moduleId === p.moduleId);
     const permis: FormatObjectif[] = (!reussi(p) ? (repsPossible(p) ? ['quarante', 'test'] : ['test'])
       : ep === 'realisable' ? (repsPossible(p) ? ['quarante', 'series', 'circuit'] : ['series', 'circuit'])
-      : (repsPossible(p) ? ['circuit', 'bisets', 'quarante', 'series'] : ['circuit', 'bisets', 'series'])).filter((f): f is FormatObjectif => f !== 'bisets' || biSetObjectifPossible) as FormatObjectif[];
+      : (repsPossible(p) ? ['circuit', 'bisets', 'quarante', 'series'] : ['circuit', 'bisets', 'series'])).filter((f): f is FormatObjectif => (f !== 'bisets' || biSetObjectifPossible) && (f !== 'circuit' || circuitPossible)) as FormatObjectif[];
     const fmtP: FormatObjectif = fmtObjectif && permis.includes(fmtObjectif) ? fmtObjectif : permis[0];
     if (!reussi(p)) { LIB_FMT.test = "Circuit d'outils, puis test"; LIB_FMT.quarante = "Circuit d'outils, puis 40/90 et test"; }
     // Les formats ne se règlent que dans « Réglage de ma séance ».
@@ -884,7 +891,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     } else if (fmtP === 'circuit') {
       // Orange ou vert : l'objectif rejoint ses outils (et les compléments réalisables) dans un circuit commun.
       const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
-      const c = circuit([p, ...realisablesSecs], t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
+      const c = circuit([p, ...realisablesSecs], [...t.prets, ...renfort], placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
       duree += c.duree; aCircuit = true;
       duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
       blocCircuit = c.rendu;
@@ -909,7 +916,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       const restants = realisablesSecs.filter((s2) => !dansBiSet(s2));
       const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
       if (fmtVolume === 'circuit') {
-        const c = circuit(restants, t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
+        const c = circuit(restants, [...t.prets, ...renfort], placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
         if (restants.length + t.prets.length > 0) { duree += c.duree; aCircuit = true; blocCircuit = c.rendu; }
         duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
         blocSecondaires = (
@@ -940,9 +947,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </span>
       </button>
     );
-    // Mobilité générale (épaules) : une partie de l'échauffement ; la colonne est dans les routines.
-    const mobiliteGenerale = objectifsPlan.flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && regleOutil(t.nom) === 'echauffement' && !/colonne vert/i.test(t.nom)))
-      .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
     const passifs = [p, ...secs].flatMap((o) => (o.exercice.outils ?? []).filter((t) => t.videoUrl && estPassif(t.nom)))
       .filter((t, k, l) => l.findIndex((x) => x.nom === t.nom) === k);
 
@@ -956,7 +960,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
           {/* Routines fondamentales : à piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
           <RoutinesAPiocher conseillees={routinesConseillees([p, ...secs, ...outilsSeance].map((e) => ({ nom: e.exercice.nom, zone: zones[e.moduleId] })))} onOuvrirVideo={onOuvrirVideo} />
-          {mobiliteGenerale.map((t) => <div key={t.nom}>{carteEchauffement(t.nom, 'Mobilité générale : quelques répétitions de chaque exercice de la vidéo', t.videoUrl)}</div>)}
           <div style={{ height: 10 }} />
           {blocObjectif}
           {blocCircuit}
