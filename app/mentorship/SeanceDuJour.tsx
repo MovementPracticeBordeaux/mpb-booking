@@ -25,7 +25,7 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
-import { FormatExercice, CircuitSeance, useFormats, Voyants, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
+import { FormatExercice, CircuitSeance, useFormats, Voyants, styleVoyant, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
@@ -270,14 +270,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [formatBloc, setFormatBloc] = useState<'circuit' | 'bisets' | 'unparun' | null>(null);
   let numero = 0;
-  const ligne = (e: ElementSeance, opts: { dansFormat?: string; retirable?: boolean; isole?: boolean; defaut?: 'quarante' | 'series' } = {}) => {
+  const ligne = (e: ElementSeance, opts: { dansFormat?: string; retirable?: boolean; isole?: boolean; defaut?: 'quarante' | 'series' } = {}, cle?: string) => {
     numero += 1;
+    const id = cle ? `${e.moduleId}#${cle}` : e.moduleId; // la même carte peut revenir (40/90 puis test)
     return (
-      <ExerciceSeance key={e.moduleId}
+      <ExerciceSeance key={id}
         element={e} numero={numero} autres={elements} dansFormat={opts.dansFormat} isole={opts.isole} defaut={opts.defaut}
         fait={!e.recuperation && perfDuJour(e.moduleId).length > 0}
-        ouvert={exerciceOuvert === e.moduleId}
-        onBasculer={() => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
+        ouvert={exerciceOuvert === id}
+        onBasculer={() => setOuvert(exerciceOuvert === id ? null : id)}
         onRetirer={opts.retirable || e.ajoute ? () => perso.retirer(e.moduleId) : undefined}
         onOuvrirVideo={onOuvrirVideo} onTheorie={onTheorie} renderEnvoi={renderEnvoi}
       />
@@ -495,7 +496,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     <p style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
       {(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
         <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{LIBELLES_ETAT[k].court}{k === 'realisable' ? ' (difficulté moyenne)' : ''}
+          <span style={styleVoyant(LIBELLES_ETAT[k].couleur, true, 11)} />{LIBELLES_ETAT[k].court}{k === 'realisable' ? ' (difficulté moyenne)' : ''}
         </span>
       ))}
     </p>
@@ -509,7 +510,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       </div>
       {detailOuvert === o.moduleId && detailExercice(o)}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-        <Voyants moduleId={o.moduleId} taille={22} avecLibelles onMessage={(t) => { setQuestionOuverte(q); setInfoVoyant({ id: o.moduleId, texte: t }); }} />
+        <Voyants moduleId={o.moduleId} taille={26} avecLibelles onMessage={(t) => { setQuestionOuverte(q); setInfoVoyant({ id: o.moduleId, texte: t }); }} />
         {avecDeCote && (
           <button type="button" onClick={() => { setQuestionOuverte(q); changerEtat(o.moduleId, 'pas_encore'); setInfoVoyant({ id: o.moduleId, texte: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.' }); }}
             style={{ ...lienDiscret, marginLeft: 'auto', textDecoration: deCote(o) ? 'none' : 'underline', color: deCote(o) ? COULEURS.texte : COULEURS.texteFaible }}>
@@ -622,7 +623,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
             <button key={o.moduleId} type="button" role="radio" aria-checked={principal?.moduleId === o.moduleId}
               onClick={() => { if (principal?.moduleId !== o.moduleId) basculerPrioritaire(o.moduleId); repondre('objectif', !complementsVus ? 'complements' : undefined); }}
               style={pastille(principal?.moduleId === o.moduleId, '#ff00aa')}>
-              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
+              <span style={{ ...styleVoyant(LIBELLES_ETAT[etatDe(o)].couleur, true, 10), marginRight: 7 }} />{o.exercice.nom}
             </button>
           ))}
         </div>
@@ -635,7 +636,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {actifs.filter((o) => o.moduleId !== principal?.moduleId).map((o) => (
             <button key={o.moduleId} type="button" aria-pressed={secs.some((x) => x.moduleId === o.moduleId)} onClick={() => basculerSecondaire(o.moduleId)}
               style={pastille(secs.some((x) => x.moduleId === o.moduleId), '#029FD6')}>
-              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
+              <span style={{ ...styleVoyant(LIBELLES_ETAT[etatDe(o)].couleur, true, 10), marginRight: 7 }} />{o.exercice.nom}
             </button>
           ))}
         </div>
@@ -706,7 +707,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
         {p('mode', mode === 'amenagee' ? 'Aménagée' : 'Libre', 'Mode de séance : changer')}
         {mode === 'amenagee' && sansEtat.length === 0 && p('etats', <>{(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
-          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{compte(k)}</span>
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><span style={styleVoyant(LIBELLES_ETAT[k].couleur, true, 10)} />{compte(k)}</span>
         ))}</>, "Où j'en suis : modifier")}
         {mode === 'amenagee' && principal && p('objectif', <><span style={{ color: '#FFC24B' }}>★</span>{principal.exercice.nom}</>, `Objectif du moment : ${principal.exercice.nom}`)}
         {mode === 'amenagee' && principal && complementsVus && p('complements', secs.length > 0 ? `+ ${secs.map((x) => x.exercice.nom).join(', ')}` : '+ Compléments', 'Compléments : modifier')}
@@ -722,7 +723,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const enArmure = elements.some((e) => e.essentiel && e.brancheJournal === 'tronc');
     const echauffement = enArmure ? ECHAUFFEMENT_ARMURE_MIN : ECHAUFFEMENT_BRANCHES_MIN;
     const recups = elements.filter((e) => e.recuperation);
-    const autres = elements.filter((e) => !e.essentiel && !e.recuperation);
+    const autres = elements.filter((e) => !e.essentiel && !e.recuperation && !e.ajoute);
     const repsPossible = (e: ElementSeance) => modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps';
     if (!principal) return null;
 
@@ -762,21 +763,23 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const ep = etatDe(p);
     let duree = echauffement;
     const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
-    const LIB_FMT: Record<FormatObjectif, string> = { test: 'Test en fin de séance', circuit: 'Circuit', quarante: '40/90', series: 'Séries', bisets: 'Bi-set' };
-    const permis: FormatObjectif[] = !reussi(p) ? (repsPossible(p) ? ['test', 'quarante'] : ['test'])
-      : ep === 'realisable' ? (repsPossible(p) ? ['circuit', 'quarante', 'series'] : ['circuit', 'series'])
+    const LIB_FMT: Record<FormatObjectif, string> = { test: 'Test seul', circuit: 'Circuit', quarante: '40/90', series: 'Séries', bisets: 'Bi-set' };
+    // Orange : séries ou 40/90 d'abord, puis un circuit avec ses outils ; le circuit commun reste possible.
+    const permis: FormatObjectif[] = !reussi(p) ? (repsPossible(p) ? ['quarante', 'test'] : ['test'])
+      : ep === 'realisable' ? (repsPossible(p) ? ['quarante', 'series', 'circuit'] : ['series', 'circuit'])
       : (repsPossible(p) ? ['circuit', 'bisets', 'quarante', 'series'] : ['circuit', 'bisets', 'series']);
     const fmtP: FormatObjectif = fmtObjectif && permis.includes(fmtObjectif) ? fmtObjectif : permis[0];
+    if (!reussi(p)) LIB_FMT.quarante = '40/90 puis test';
     const EXPLICATION: Record<string, string> = {
       difficile: "Rouge : ses outils en circuit d'abord, puis tu testes ton objectif en fin de séance pour voir où tu en es.",
-      realisable: 'Orange : avec ses outils dans un circuit commun, ou en 40/90, ou en séries.',
+      realisable: 'Orange : en séries ou en 40/90, puis un circuit avec ses outils.',
       atteint: 'Vert : tout est possible — circuit, bi-set avec un autre objectif, 40/90 ou séries.',
     };
     const objectifReglage = (
       <>
         {permis.length > 1 && choix('Format de mon objectif du moment', permis.map((f) => [f, LIB_FMT[f]] as [FormatObjectif, string]), fmtP, setFmtObjectif)}
         <p style={{ margin: 0, fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
-          <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[ep].couleur, marginRight: 6 }} />
+          <span style={{ ...styleVoyant(LIBELLES_ETAT[ep].couleur, true, 11), marginRight: 7, verticalAlign: -1 }} />
           <strong style={{ color: COULEURS.texte }}>{p.exercice.nom}</strong> · {EXPLICATION[ep] ?? ''}
         </p>
       </>
@@ -833,11 +836,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       duree += t.aPart.length * DUREES.exercice;
       blocCircuit = <>{blocCircuit}{lignesAPart(t.aPart)}</>;
       blocSecondaires = complementsAuChoix(aCircuit ? 'En complément, après le circuit' : 'En complément');
-      duree += fmtP === 'quarante' ? DUREES.quaranteNonante : DUREES.outil;
+      // Le test prend très peu de temps : toujours en fin de séance, même après un 40/90.
+      duree += (fmtP === 'quarante' ? DUREES.quaranteNonante : 0) + DUREES.outil;
       blocTest = (
         <>
-          {titreBloc(fmtP === 'quarante' ? 'Pour finir : ton objectif en 40/90' : 'Pour finir : teste ton objectif', '#ff00aa')}
-          {liste([fmtP === 'quarante' ? ligne(p, { isole: true, defaut: 'quarante' }) : ligne(p, { dansFormat: 'test' })])}
+          {fmtP === 'quarante' && <>{titreBloc('Ton objectif en 40/90', '#ff00aa')}{liste([ligne(p, { isole: true, defaut: 'quarante' })])}</>}
+          {titreBloc('Pour finir : teste ton objectif', '#ff00aa')}
+          {liste([ligne(p, { dansFormat: 'test' }, 'test')])}
         </>
       );
     } else if (fmtP === 'circuit') {
@@ -1086,12 +1091,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </div>
       )}
       {modeChoisi && questionActive === null && (mode === 'libre' || cibleReglee) && (<>
-      {ajoutOuvert ? renderAjout() : (
+      {/* Ajouter un exercice : en séance libre seulement (Sylvain, 09/12/2026). */}
+      {mode === 'libre' && (ajoutOuvert ? renderAjout() : (
         <button type="button" onClick={() => setAjoutOuvert(true)}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14, minHeight: 36, padding: 0, border: 'none', background: 'transparent', color: COULEURS.texteAtt, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           <Plus size={17} /> Ajouter un exercice <span style={{ color: COULEURS.texteFaible, fontWeight: 400 }}>({perso.ajouts.length}/{MAX_AJOUTS})</span>
         </button>
-      )}
+      ))}
       {retires.length > 0 && (
         <p style={{ fontSize: 12, color: COULEURS.texteFaible, margin: '8px 0 0' }}>
           Retiré{retires.length > 1 ? 's' : ''} aujourd'hui :{' '}

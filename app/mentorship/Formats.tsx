@@ -7,6 +7,7 @@
 // textes : lib/mentorship-formats.ts. Présentation : ./ui.tsx (charte).
 
 import { demarrerChronoSeance } from './chrono-seance';
+import type { CSSProperties } from 'react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Play, Square, Shuffle, Gauge, RotateCcw, ChevronDown, ChevronRight, Check, Trophy, Repeat } from 'lucide-react';
 import { COULEURS } from '@/lib/theme';
@@ -823,6 +824,20 @@ export const LIBELLES_ETAT: Record<EtatObjectif, { court: string; couleur: strin
 };
 export const VOYANTS: EtatObjectif[] = ['difficile', 'realisable', 'atteint'];
 
+// Un voyant lumineux : allumé, il brille ; éteint, verre teinté sombre.
+export function styleVoyant(couleur: string, allume: boolean, taille: number): CSSProperties {
+  return {
+    display: 'inline-block', flexShrink: 0, width: taille, height: taille, borderRadius: '50%', boxSizing: 'border-box',
+    background: allume
+      ? `radial-gradient(circle at 35% 30%, #ffffffd9 0%, ${couleur} 32%, ${couleur}d0 62%, ${couleur}70 100%)`
+      : `radial-gradient(circle at 35% 30%, ${couleur}66 0%, ${couleur}26 45%, #0b0b0b 100%)`,
+    border: allume ? `1px solid ${couleur}` : '1px solid #ffffff1f',
+    boxShadow: allume
+      ? `0 0 ${Math.round(taille * 0.45)}px ${couleur}, 0 0 ${taille}px ${couleur}80, inset 0 -2px 3px rgba(0,0,0,0.3)`
+      : 'inset 0 1px 3px rgba(0,0,0,0.85)',
+  };
+}
+
 // Les trois voyants d'un exercice : le sien est allumé ; au toucher, il
 // s'allume et son message s'affiche.
 export function Voyants({ moduleId, taille = 26, onMessage, avecLibelles = false }: {
@@ -839,9 +854,7 @@ export function Voyants({ moduleId, taille = 26, onMessage, avecLibelles = false
           <button key={cle} type="button" aria-pressed={allume} aria-label={court} title={court}
             onClick={() => { if (!allume) changerEtat(moduleId, cle); onMessage?.(MESSAGES_ETAT[cle]); }}
             style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 3, background: 'none', border: 'none', padding: avecLibelles ? '2px 0' : 4, minWidth: avecLibelles ? 54 : taille + 8, minHeight: taille + 8, cursor: 'pointer', fontFamily: 'inherit' }}>
-            <span style={{ width: taille, height: taille, borderRadius: '50%', boxSizing: 'border-box',
-              background: allume ? couleur : `${couleur}22`, border: `2px solid ${allume ? couleur : `${couleur}66`}`,
-              boxShadow: allume ? `0 0 10px ${couleur}aa` : 'none' }} />
+            <span style={styleVoyant(couleur, allume, taille)} />
             {avecLibelles && <span style={{ fontSize: 11, color: allume ? COULEURS.texte : COULEURS.texteFaible, fontWeight: allume ? 700 : 500 }}>{court}</span>}
           </button>
         );

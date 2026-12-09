@@ -242,10 +242,15 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await role('button', 'Mode de séance : changer');
     await role('button', /^Aménagée/);
   });
-  await etape('Ajouter un exercice : panneau et limite', async () => {
+  await etape('Ajouter un exercice : en séance libre seulement', async () => {
+    if (await page.getByRole('button', { name: /Ajouter un exercice/ }).count()) throw new Error('ajout encore proposé en aménagée');
+    await role('button', 'Mode de séance : changer');
+    await role('button', /^Libre/);
     await cliquer('Ajouter un exercice');
     await voir(/ajouts? possibles?|déjà dans ta séance|ajouts maximum/);
     await cliquer('Fermer');
+    await role('button', 'Mode de séance : changer');
+    await role('button', /^Aménagée/);
   });
   await etape('Fin de séance : terminer enregistre le journal', async () => {
     await page.getByRole('button', { name: /Terminer la séance/ }).click();
