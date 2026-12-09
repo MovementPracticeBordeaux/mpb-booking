@@ -61,7 +61,7 @@ describe('estEnchainement', () => {
 
 describe('regleOutil', () => {
   it('range les outils selon leur usage', () => {
-    expect(regleOutil('Renforcement et santé des épaules')).toBe('normal');
+    expect(regleOutil('Renforcement et santé des épaules')).toBe('isole');
     expect(regleOutil('Mobilité de la colonne vertébrale 2 — dissociation et rotation')).toBe('echauffement');
     expect(regleOutil('Quadrupédie — basic work')).toBe('isole');
     expect(regleOutil('Quadrupédie - basic work')).toBe('isole');

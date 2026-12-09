@@ -130,12 +130,21 @@ export const idRoutine = (id: RoutineFondamentale['id']) => `routines::${id}`;
 
 // Routines conseillées pour l'échauffement, d'après les exercices du jour
 // (leur zone et leur nom) ; la colonne l'est toujours.
+// Haut du corps / épaules sollicitées (zone ou nom de l'exercice).
+export function sollicitEpaules(texte: string): boolean {
+  return /pousser|tirer|[ée]paule|bras|poignet|scap|suspension|traction|push|dips|handstand|planche|support|rowing|muscle up|figure/i.test(texte);
+}
+
+// Outil commun à tous les objectifs qui sollicitent les épaules : un seul état
+// pour toute la séance (Sylvain, 09/12/2026).
+export const OUTIL_EPAULES = { id: 'commun::outil::renforcement-sante-epaules', nom: 'Renforcement et santé des épaules', videoUrl: 'https://youtu.be/gdIxt_m35VE' };
+
 export function routinesConseillees(exercices: { nom: string; zone?: string }[]): Set<RoutineFondamentale['id']> {
   const res = new Set<RoutineFondamentale['id']>(['colonne']);
   for (const e of exercices) {
     const t = `${e.zone ?? ''} ${e.nom}`;
     if (/jambe|squat|cha[iî]ne|adduct|hanche|cheville|mollet|pont|split|cosaque/i.test(t)) res.add('bas');
-    if (/pousser|tirer|[ée]paule|bras|poignet|scap|suspension|traction|push|dips|handstand|planche|support|rowing|muscle up|figure/i.test(t)) res.add('haut');
+    if (sollicitEpaules(t)) res.add('haut');
   }
   return res;
 }
@@ -165,8 +174,10 @@ export const estEnchainement = (nom: string) => /^routine|floor mobility trainin
 // - normal : en circuit dès qu'ils sont réalisables.
 export type RegleOutil = 'echauffement' | 'isole' | 'maitrise' | 'normal';
 export function regleOutil(nom: string): RegleOutil {
-  // « Renforcement et santé des épaules » : renforcement global des épaules, outil normal (Sylvain, 09/12/2026).
   if (/mobilité de la colonne vertébrale/i.test(nom)) return 'echauffement';
+  // « Renforcement et santé des épaules » : renforcement global, composé de
+  // plusieurs exercices -> jamais en circuit, travaillé à part (Sylvain, 09/12/2026).
+  if (/renforcement et santé des épaules/i.test(nom)) return 'isole';
   if (/quadrupédie\s*[—-]\s*basic work|brachiation\s*[—-]\s*basic works?/i.test(nom)) return 'isole';
   if (/introduction au qdr|lizard\s*[—-]\s*base reptation/i.test(nom)) return 'maitrise';
   return 'normal';

@@ -13,7 +13,7 @@ import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
-import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routinesConseillees, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
+import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routinesConseillees, sollicitEpaules, OUTIL_EPAULES, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
@@ -316,13 +316,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const { regressions } = useBlocages();
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
-      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !estEnchainement(o.nom) && regleOutil(o.nom) !== 'echauffement').map((o) => ({ ...o, type: 'outil' as const })),
+      ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !estEnchainement(o.nom) && regleOutil(o.nom) !== 'echauffement' && o.nom !== OUTIL_EPAULES.nom).map((o) => ({ ...o, type: 'outil' as const })),
       ...(regressions[e.moduleId] ?? []).slice(0, 1).map((r) => ({ ...r, type: 'regression' as const })),
+      // Outil commun à tous les objectifs qui sollicitent les épaules.
+      ...(sollicitEpaules(`${zones[e.moduleId] ?? ''} ${e.exercice.nom}`) ? [{ nom: OUTIL_EPAULES.nom, videoUrl: OUTIL_EPAULES.videoUrl, type: 'outil' as const }] : []),
     ];
     return liste.map((o) => ({
-      moduleId: `${e.moduleId}::${o.type}::${slug(o.nom)}`,
+      moduleId: o.nom === OUTIL_EPAULES.nom ? OUTIL_EPAULES.id : `${e.moduleId}::${o.type}::${slug(o.nom)}`,
       exercice: { id: slug(o.nom), nom: o.nom, videoUrl: o.videoUrl, consigne: 'Les repères sont donnés dans la vidéo.', critereValidation: '' } as unknown as ElementSeance['exercice'],
-      libelleNiveau: `${o.type === 'outil' ? 'Outil' : 'Régression'} · ${e.exercice.nom}`,
+      libelleNiveau: o.nom === OUTIL_EPAULES.nom ? 'Outil · toutes les épaules' : `${o.type === 'outil' ? 'Outil' : 'Régression'} · ${e.exercice.nom}`,
       couleur: e.couleur, brancheJournal: e.brancheJournal, aRetravailler: false, bloc: 'Outils', outilDe: e.moduleId,
     }));
   };
