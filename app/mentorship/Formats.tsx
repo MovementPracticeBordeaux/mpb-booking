@@ -681,7 +681,11 @@ export function SeanceTestMax({ elements }: { elements: ElementSeance[] }) {
 // tous les exercices, puis 3 min de récupération. 3 à 5 tours par défaut.
 const COULEUR_CIRCUIT = '#029FD6';
 
-export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements: ElementSeance[]; edition?: ReactNode; ouvertParDefaut?: boolean }) {
+// detail : contenu d'un exercice du circuit (vidéo, suivi), affiché sous son nom quand on le touche.
+export function CircuitSeance({ elements, edition, ouvertParDefaut, onChoisir, detail, titre = 'Circuit' }: {
+  elements: ElementSeance[]; edition?: ReactNode; ouvertParDefaut?: boolean;
+  onChoisir?: (e: ElementSeance) => void; detail?: (e: ElementSeance) => ReactNode; titre?: string;
+}) {
   const { techniqueOk } = useFormats();
   const { ajouter } = usePerfs();
   const bip = useBip();
@@ -739,8 +743,9 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
         style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 54, padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
         <span aria-hidden style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: `1.5px solid ${COULEUR_CIRCUIT}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COULEUR_CIRCUIT }}><Repeat size={16} /></span>
         <span style={{ flexGrow: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Circuit</span>
-          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{exercices.length} exercices{tours > 0 ? ` · tour ${Math.min(tours + 1, 99)} en cours` : ''}</span>
+          <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{titre}</span>
+          <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{exercices.length} exercices · {objectif} tours{tours > 0 ? ` · tour ${Math.min(tours + 1, 99)} en cours` : ''}</span>
+          {!ouvert && <span style={{ display: 'block', fontSize: 12.5, color: COULEURS.texteAtt, marginTop: 4, lineHeight: 1.45 }}>{exercices.map(({ e }) => e.exercice.nom).join(' · ')}</span>}
         </span>
         {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} /> : <ChevronRight size={18} color={COULEURS.texteFaible} />}
       </button>
@@ -755,13 +760,15 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
           <ol style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {exercices.map(({ e, base, valeur }, i) => (
               <li key={e.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', borderTop: i === 0 ? 'none' : `1px solid ${COULEURS.bordure}`, paddingTop: i === 0 ? 0 : 8 }}>
-                <span style={{ flex: '1 1 140px', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: COULEURS.texte }}>{i + 1}. {e.exercice.nom}</span>
+                <button type="button" disabled={!onChoisir} onClick={() => onChoisir?.(e)} aria-label={onChoisir ? `${e.exercice.nom} : vidéo et suivi` : undefined}
+                  style={{ flex: '1 1 140px', minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: onChoisir ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: COULEURS.texte }}>{i + 1}. {e.exercice.nom}{onChoisir && <Play size={12} color={e.couleur} />}</span>
                   {base.precision && <span style={{ display: 'block', fontSize: 11.5, color: COULEURS.texteFaible }}>{base.precision}</span>}
-                </span>
+                </button>
                 <Compteur valeur={valeur} initial={base.valeur} min={pasCircuit(base.unite)} pas={pasCircuit(base.unite)} unite={base.unite === 'reps' ? 'rép.' : base.unite === 'm' ? 'm' : 's'} couleur={e.couleur}
                   affichage={(v) => formaterValeur(v, base.unite)}
                   onChange={(v) => setAjustes((a) => ({ ...a, [e.moduleId]: v }))} />
+                {detail?.(e) && <div style={{ flexBasis: '100%' }}>{detail(e)}</div>}
               </li>
             ))}
           </ol>

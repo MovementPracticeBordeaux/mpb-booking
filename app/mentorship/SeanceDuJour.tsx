@@ -263,9 +263,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   })();
 
   // Un seul exercice ouvert à la fois : par défaut le premier pas encore noté.
-  const premierANoter = elements.find((e) => !e.recuperation && perfDuJour(e.moduleId).length === 0)?.moduleId ?? null;
   const [ouvert, setOuvert] = useState<string | null | undefined>(undefined);
-  const exerciceOuvert = ouvert === undefined ? premierANoter : ouvert;
+  const exerciceOuvert = ouvert === undefined ? null : ouvert; // rien d'ouvert d'office : lecture claire
   const [prioriteOuverte, setPrioriteOuverte] = useState(false);
 
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
@@ -284,9 +283,10 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       />
     );
   };
-  const titreBloc = (titre: string, couleur: string, detail?: string) => (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 0 6px' }}>
-      <span style={{ fontSize: 11.5, color: couleur, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>{titre}</span>
+  const titreBloc = (titre: string, couleur: string, detail?: string, num?: number) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '18px 0 8px' }}>
+      {num !== undefined && <span style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', background: couleur, color: '#0b0b0b', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>{num}</span>}
+      <span style={{ fontSize: num !== undefined ? 13.5 : 11.5, color: couleur, textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>{titre}</span>
       {detail && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
     </div>
   );
@@ -421,8 +421,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const duree = dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.exercice;
     const rendu = dans.length >= CIRCUIT_MIN ? (
       <>
-        <CircuitSeance elements={dans} edition={edition} ouvertParDefaut />
-        {liste(dans.map((e) => ligne(e, { dansFormat: 'circuit' })))}
+        <CircuitSeance elements={dans} edition={edition}
+          onChoisir={(e) => setOuvert(exerciceOuvert === e.moduleId ? null : e.moduleId)}
+          detail={(e) => (exerciceOuvert === e.moduleId ? ligne(e, { dansFormat: 'circuit' }) : null)} />
       </>
     ) : (
       <>
@@ -667,7 +668,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       <button key={q + (pastilleVive?.q === q ? pastilleVive.n : '')} type="button" aria-label={label} aria-pressed={questionActive === q}
         className={pastilleVive?.q === q ? 'pastille-vive' : undefined}
         onClick={() => setQuestionOuverte(questionActive === q ? null : q)}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, maxWidth: '100%', padding: '4px 11px', borderRadius: 999, border: `1px solid ${questionActive === q ? '#ff00aa' : couleur}`, background: questionActive === q ? 'rgba(255,0,170,0.12)' : 'transparent', color: COULEURS.texte, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 38, maxWidth: '100%', padding: '6px 13px', borderRadius: 999, border: `1px solid ${questionActive === q ? '#ff00aa' : couleur}`, background: questionActive === q ? 'rgba(255,0,170,0.12)' : 'transparent', color: COULEURS.texte, fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
         {contenu}
       </button>
     );
@@ -675,7 +676,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const fini = debutSeance !== null && ecouleSeance >= dureeMax;
     const couleurChrono = debutSeance === null ? COULEURS.texteAtt : fini ? '#00FF91' : dureeMax - ecouleSeance <= 10 ? '#FFC24B' : '#ff00aa';
     return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '2px 0 12px' }}>
+      <div style={{ border: '1px solid #ff00aa66', borderRadius: 14, padding: '10px 12px 12px', margin: '8px 0 6px', background: 'rgba(255,0,170,0.04)' }}>
+        <p style={{ margin: '0 0 8px', fontSize: 12, color: '#ff00aa', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>Réglage de ma séance</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {p('mode', mode === 'amenagee' ? 'Aménagée' : 'Libre', 'Mode de séance : changer')}
         {mode === 'amenagee' && sansEtat.length === 0 && p('etats', <>{(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{compte(k)}</span>
@@ -684,6 +687,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         {mode === 'amenagee' && principal && complementsVus && p('complements', secs.length > 0 ? `+ ${secs.map((x) => x.exercice.nom).join(', ')}` : '+ Compléments', 'Compléments : modifier')}
         {mode === 'amenagee' && principal && outilsSeance.length > 0 && outilsAEvaluer.length === 0 && p('outils', 'Outils', 'Mes outils : modifier')}
         {p('duree', <><Timer size={14} color={couleurChrono} />{debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`}</>, 'Durée et chrono de la séance', debutSeance === null ? COULEURS.bordure : couleurChrono)}
+        </div>
       </div>
     );
   }
@@ -727,6 +731,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     );
     const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => ligne(e, { dansFormat: 'essai' })))}</div>;
 
+    // Étapes numérotées dans l'ordre de la séance : 1 échauffement, 2 objectif…
+    let etapeN = 2;
+    const num = () => ++etapeN;
     // --- Bloc principal ---
     const p = principal!;
     const ep = etatDe(p);
@@ -754,7 +761,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         <>
           {ligneP}
           {evaluation(t.aEvaluer)}
-          {t.prets.length > 0 && <div style={{ marginTop: 8 }}>{c.rendu}</div>}
+          {t.prets.length > 0 && <>{titreBloc(`Ses outils en circuit`, '#00FF91', undefined, num())}{c.rendu}</>}
           {lignesAPart(t.aPart)}
         </>
       );
@@ -799,7 +806,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       }
       if (secs.length > 0 || outilsDe(p).length > 0) blocSecondaires = (
         <>
-          {titreBloc(secs.length > 0 ? 'En complément' : 'Ses outils', '#029FD6')}
+          {titreBloc(secs.length > 0 ? 'En complément' : 'Ses outils', '#029FD6', undefined, num())}
           {secs.length > 0 && choix('Format de mes compléments', [['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']], fmtVolume, setFmtVolume)}
           {corps}
         </>
@@ -827,7 +834,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       }
       blocSecondaires = (
         <>
-          {titreBloc('En complément', '#029FD6')}
+          {titreBloc('En complément', '#029FD6', undefined, num())}
           {choix('Format de mes compléments', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
           {corps}
         </>
@@ -838,13 +845,14 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     return (
       <>
 
-        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min · séance ≈ ${duree} min`)}
+        <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COULEURS.texteFaible }}>Ta séance, dans l'ordre · ≈ {duree} min</p>
+        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`, 1)}
         {(() => {
           const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
           const carte = (nom: string, detail: string, url: string | null) => (
             <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
               style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', minHeight: 48, margin: 0, padding: '6px 0', borderRadius: 0, border: 'none', background: 'transparent', cursor: url ? 'pointer' : 'default', fontFamily: 'inherit' }}>
-              <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ color: '#FFC24B', fontSize: 13, fontWeight: 700 }}>1</span>}</span>
+              <span style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: '1.5px solid #FFC24B', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{url ? <Play size={14} color="#FFC24B" fill="#FFC24B" /> : <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#FFC24B' }} />}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{nom}</span>
                 <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible }}>{detail}</span>
@@ -860,13 +868,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           );
         })()}
 
-        {titreBloc('Objectif du moment', '#ff00aa')}
+        {titreBloc('Objectif du moment', '#ff00aa', undefined, 2)}
         {blocPrincipal}
         {blocSecondaires}
 
         {autres.length > 0 && (
           <>
-            {titreBloc('Ajoutés', COULEURS.texteAtt)}
+            {titreBloc('Ajoutés, si tu as le temps', COULEURS.texteAtt)}
             {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
           </>
         )}
@@ -877,7 +885,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           if (passifs.length === 0 && recups.length === 0) return null;
           return (
             <>
-              {titreBloc('En dehors de ta séance', '#C9A7FF', 'un autre moment · non compté')}
+              {titreBloc('Après ta séance · récupération', '#C9A7FF', 'non compté')}
               {recups.length > 0 && <div style={{ marginBottom: 8 }}>{liste(recups.map((e) => ligne(e)))}</div>}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {passifs.map((t) => (
@@ -973,21 +981,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     <div style={{ maxWidth: 720, marginInline: 'auto' }}>
       <button type="button" onClick={onFermer} style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', fontSize: 13, padding: '6px 0', fontFamily: 'inherit' }}>← Accueil</button>
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 26, letterSpacing: 0.5, margin: '6px 0 2px', color: COULEURS.texte, textTransform: 'uppercase' }}>Séance du jour</h2>
-      <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
-        <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{travail.length > 1 ? 's' : ''} aujourd'hui
-      </p>
-      {progressionEtape && progressionEtape.total > 0 && (
-        <div style={{ margin: '0 0 12px' }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12.5 }}>
-            <span style={{ color: COULEURS.texte, fontWeight: 600 }}>{progressionEtape.titre}</span>
-            <span style={{ marginLeft: 'auto', color: progressionEtape.couleur, fontWeight: 700 }}>{progressionEtape.faits}/{progressionEtape.total} validés</span>
-          </div>
-          <div style={{ height: 4, borderRadius: 2, background: COULEURS.bordure, overflow: 'hidden', marginTop: 5 }}>
-            <div style={{ height: '100%', width: `${Math.max(3, (progressionEtape.faits / progressionEtape.total) * 100)}%`, background: progressionEtape.couleur }} />
-          </div>
-        </div>
-      )}
-
       {essentielFait && (
         <p style={{ border: '1px solid #00FF9166', background: 'rgba(0,255,145,0.07)', color: '#00FF91', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, margin: '0 0 12px' }}>
           ✓ L'essentiel est fait : séance réussie.
@@ -1038,7 +1031,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       {modeChoisi && questionActive === null && (mode === 'libre' || cibleReglee) && (<>
       {ajoutOuvert ? renderAjout() : (
         <button type="button" onClick={() => setAjoutOuvert(true)}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', marginTop: 12, minHeight: 46, borderRadius: 12, border: `1px dashed ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14, minHeight: 36, padding: 0, border: 'none', background: 'transparent', color: COULEURS.texteAtt, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           <Plus size={17} /> Ajouter un exercice <span style={{ color: COULEURS.texteFaible, fontWeight: 400 }}>({perso.ajouts.length}/{MAX_AJOUTS})</span>
         </button>
       )}
@@ -1059,7 +1052,11 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           </>
         ) : (
           <>
-            <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, margin: '0 0 8px', color: COULEURS.texte }}>Fin de séance</p>
+            <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 15, margin: '0 0 4px', color: COULEURS.texte }}>Fin de séance</p>
+            <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
+              <strong style={{ color: faits > 0 ? '#00FF91' : COULEURS.texte }}>{faits}/{travail.length}</strong> exercice{travail.length > 1 ? 's' : ''} noté{faits > 1 ? 's' : ''} aujourd'hui
+              {progressionEtape && progressionEtape.total > 0 && <> · {progressionEtape.titre} : {progressionEtape.faits}/{progressionEtape.total} validés</>}
+            </p>
             <textarea
               value={ressenti} onChange={(ev) => setRessenti(ev.target.value)} rows={2}
               placeholder="Ton ressenti en quelques mots (facultatif)"
@@ -1147,7 +1144,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
       <button type="button" onClick={onBasculer} aria-expanded={ouvert}
         style={{ display: 'flex', alignItems: 'center', gap: 10, flexGrow: 1, minWidth: 0, minHeight: 56, padding: '10px 4px 10px 12px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: COULEURS.texte }}>
         <span style={{ flexShrink: 0, width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${e.couleur}`, background: fait ? e.couleur : 'transparent', color: fait ? '#04121A' : e.couleur, fontSize: 13, fontWeight: 700 }}>
-          {fait ? <Check size={15} strokeWidth={3} /> : numero}
+          {fait ? <Check size={15} strokeWidth={3} /> : null}
         </span>
         <span style={{ flexGrow: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{prio && <span style={{ color: '#FFC24B' }} aria-label="Ma priorité">★ </span>}{e.exercice.nom}</span>

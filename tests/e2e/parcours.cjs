@@ -79,6 +79,11 @@ const formatBloc = async (label, f) => {
   if (!(await groupe.count())) { await page.getByRole('button', { name: new RegExp('^' + label + ' :') }).first().click(); await page.waitForTimeout(250); }
   await page.getByRole('radiogroup', { name: label }).getByRole('radio', { name: f }).click(); await page.waitForTimeout(350);
 };
+// Carte du circuit : fermée d'office ; l'ouvrir si besoin.
+const ouvrirCircuit = async () => {
+  const b = page.getByRole('button', { name: /^Circuit \d+ exercices/ }).first();
+  if ((await b.getAttribute('aria-expanded')) !== 'true') { await b.click(); await page.waitForTimeout(400); }
+};
 const role = async (r, nom) => { await page.getByRole(r, { name: nom }).first().click(); await page.waitForTimeout(600); };
 const attendreEcriture = async (table, op = 'insert') => {
   for (let i = 0; i < 20; i++) { if ((await journal()).some((j) => j.table === table && j.op === op)) return; await page.waitForTimeout(300); }
@@ -168,10 +173,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
   });
   await etape('Cible : voyants, objectif du moment réalisable, 2 compléments', async () => {
     await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Difficile', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
-    await voir(/Objectif du moment/i); await voir('Modifier le circuit');
+    await voir(/Objectif du moment/i); await voir(/\d+ exercices · \d tours/);
     if (await page.getByRole('dialog').count()) throw new Error('une question reste ouverte');
     for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format de mes compléments', f);
-    await voir('Modifier le circuit');
+    await voir(/\d+ exercices · \d tours/);
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Principal réalisable en 40/90 : on trouve son maximum dans le format', async () => {
@@ -184,7 +189,8 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await voir(/toutes les 90 s/);
   });
   await etape('Noter série par série : chaque série s’ajoute', async () => {
-    await page.getByRole('button', { name: /Hollow hold.*Dans le circuit/ }).first().click(); await page.waitForTimeout(500);
+    await ouvrirCircuit();
+    await page.getByRole('button', { name: 'Hollow hold : vidéo et suivi' }).first().click(); await page.waitForTimeout(500);
     const champs = page.locator('input[inputmode]:visible');
     await champs.nth(0).fill('1'); await champs.nth(1).fill('30');
     await page.getByRole('button', { name: /^Noter$/ }).last().click(); await page.waitForTimeout(600);
@@ -287,9 +293,10 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await choisirAmenagee();
     await regler({ 'Deep squat': 'Difficile' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
-    await voir(/Aujourd'hui : séries/); await voir('Modifier le circuit');
+    await voir(/Aujourd'hui : séries/); await voir(/\d+ exercices · \d tours/);
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
+    await ouvrirCircuit();
     await page.getByRole('button', { name: 'Modifier le circuit' }).first().click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Retirer .* du circuit$/ }).first().click(); await page.waitForTimeout(500);
     await cliquer('Revenir au circuit recommandé');
