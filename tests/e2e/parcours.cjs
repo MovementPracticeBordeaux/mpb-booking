@@ -175,7 +175,9 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Difficile', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
     await voir(/Objectif du moment/i); await voir(/\d+ exercices · \d tours/);
     if (await page.getByRole('dialog').count()) throw new Error('une question reste ouverte');
-    for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format de mes compléments', f);
+    // Orange : circuit commun d'office, puis 40/90 au choix ; la suite au format choisi.
+    await formatBloc('Format de mon objectif du moment', '40/90');
+    for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format de la suite', f);
     await voir(/\d+ exercices · \d tours/);
     await attendreEcriture('mentorship_objectif_etat');
   });
@@ -280,6 +282,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
   await etape('Vidéo de validation : choisir une vidéo l’envoie à Sylvain', async () => {
     await cliquer('Séance du jour', { exact: true });
     await fixerCible('Maîtrisé');
+    await formatBloc('Format de mon objectif du moment', 'Séries');
     const ligneP = page.getByRole('button', { name: /Aujourd'hui : séries/ }).first();
     if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
     await page.getByRole('tab', { name: 'Détails' }).first().click(); await page.waitForTimeout(500);
@@ -299,6 +302,7 @@ async function ouvrir(s, { guideVu = true } = {}) {
     await choisirAmenagee();
     await regler({ 'Deep squat': 'Difficile' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
     await voir(/Aujourd'hui : séries/); await voir(/\d+ exercices · \d tours/);
+    await voir(/Pour finir : teste ton objectif/);
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
     await ouvrirCircuit();

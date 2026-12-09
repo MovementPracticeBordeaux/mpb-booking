@@ -325,8 +325,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   };
   // Formats choisis par bloc, gardés sur l'appareil.
   type FormatPrincipal = 'quarante' | 'series';
+  // Format de l'objectif du moment (Sylvain, 09/12/2026) : rouge → ses outils
+  // en circuit d'abord, puis un test en fin de séance ; orange → circuit commun
+  // avec ses outils, 40/90 ou séries ; vert → tout est possible (circuit,
+  // bi-set avec un autre objectif, 40/90, séries).
+  type FormatObjectif = 'test' | 'circuit' | 'quarante' | 'series' | 'bisets';
+  const [fmtObjectif, setFmtObjectifEtat] = useState<FormatObjectif | null>(null);
+  useEffect(() => { try { const v = localStorage.getItem('mentorat-format-objectif'); if (v === 'test' || v === 'circuit' || v === 'quarante' || v === 'series' || v === 'bisets') setFmtObjectifEtat(v); } catch { /* idem */ } }, []);
+  const setFmtObjectif = (f: FormatObjectif) => { setFmtObjectifEtat(f); try { localStorage.setItem('mentorat-format-objectif', f); } catch { /* idem */ } };
   type FormatSecondaires = 'series' | 'quarante' | 'bisets' | 'libre';
-  const [fmtPrincipal, setFmtPrincipalEtat] = useState<FormatPrincipal | null>(null);
   const [fmtSecondaires, setFmtSecondairesEtat] = useState<FormatSecondaires>('series');
   // Principal réalisable : secondaires en circuit (volume sans trop de fatigue) ou en 40/90, ou en séries.
   type FormatSecondairesVolume = 'circuit' | 'quarante' | 'series';
@@ -335,11 +342,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const setFmtVolume = (f: FormatSecondairesVolume) => { setFmtVolumeEtat(f); try { localStorage.setItem('mentorat-format-secondaires-volume', f); } catch { /* idem */ } };
   useEffect(() => {
     try {
-      const a = localStorage.getItem('mentorat-format-principal'); if (a === 'quarante' || a === 'series') setFmtPrincipalEtat(a);
       const b = localStorage.getItem('mentorat-format-secondaires'); if (b === 'series' || b === 'quarante' || b === 'bisets' || b === 'libre') setFmtSecondairesEtat(b);
     } catch { /* idem */ }
   }, []);
-  const setFmtPrincipal = (f: FormatPrincipal) => { setFmtPrincipalEtat(f); try { localStorage.setItem('mentorat-format-principal', f); } catch { /* idem */ } };
   const setFmtSecondaires = (f: FormatSecondaires) => { setFmtSecondairesEtat(f); try { localStorage.setItem('mentorat-format-secondaires', f); } catch { /* idem */ } };
 
   const [detailOuvert, setDetailOuvert] = useState<string | null>(null);
@@ -752,84 +757,49 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     );
     const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => ligne(e, { dansFormat: 'essai' })))}</div>;
 
-    // --- Objectif du moment : dans « Réglage de ma séance » ---
+    // --- Objectif du moment : son format se règle dans « Réglage de ma séance » ---
     const p = principal!;
     const ep = etatDe(p);
     let duree = echauffement;
-    const tempsSecondaires = secs.length * DUREES.exercice + autres.length * DUREES.exercice;
     const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
-    let objectifReglage: ReactNode;
-    let circuitPrincipal: ReactNode = null;
-    let aPartPrincipal: ReactNode = null;
-    let aCircuit = false;
-    if (!reussi(p)) {
-      // Difficile (Sylvain, 09/12/2026) : le 40/90 est recommandé dès que
-      // quelques répétitions passent — un très faible volume qui crée peu à peu
-      // les connexions neuromusculaires et du volume. Ses outils réalisables en circuit.
-      const fmtDifficile: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? 'quarante') : 'series';
-      objectifReglage = ep === 'difficile'
-        ? <>
-            {repsPossible(p) && choix('Format de mon objectif du moment', [['quarante', '40/90'], ['series', 'Séries']], fmtDifficile, setFmtPrincipal)}
-            {liste([ligne(p, { isole: true, defaut: fmtDifficile })])}
-          </>
-        : liste([ligne(p, { dansFormat: outilsDe(p).length > 0 ? 'outils' : 'essai' })]);
-      duree += ep === 'difficile' && fmtDifficile === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
-      const t = trierOutils(outilsDe(p));
-      const c = circuit([], t.prets, placeCircuit(dureeChoisie - duree - tempsSecondaires));
-      if (t.prets.length > 0) { duree += c.duree; circuitPrincipal = c.rendu; aCircuit = true; }
-      duree += t.aPart.length * DUREES.exercice;
-      aPartPrincipal = lignesAPart(t.aPart);
-    } else {
-      const fmt: FormatPrincipal = repsPossible(p) ? (fmtPrincipal ?? (ep === 'realisable' ? 'quarante' : 'series')) : 'series';
-      duree += fmt === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
-      objectifReglage = (
-        <>
-          {repsPossible(p) && choix('Format de mon objectif du moment', [['quarante', '40/90'], ['series', 'Séries']], fmt, setFmtPrincipal)}
-          {liste([ligne(p, { isole: true, defaut: fmt })])}
-        </>
-      );
-    }
+    const LIB_FMT: Record<FormatObjectif, string> = { test: 'Test en fin de séance', circuit: 'Circuit', quarante: '40/90', series: 'Séries', bisets: 'Bi-set' };
+    const permis: FormatObjectif[] = !reussi(p) ? (repsPossible(p) ? ['test', 'quarante'] : ['test'])
+      : ep === 'realisable' ? (repsPossible(p) ? ['circuit', 'quarante', 'series'] : ['circuit', 'series'])
+      : (repsPossible(p) ? ['circuit', 'bisets', 'quarante', 'series'] : ['circuit', 'bisets', 'series']);
+    const fmtP: FormatObjectif = fmtObjectif && permis.includes(fmtObjectif) ? fmtObjectif : permis[0];
+    const EXPLICATION: Record<string, string> = {
+      difficile: "Rouge : ses outils en circuit d'abord, puis tu testes ton objectif en fin de séance pour voir où tu en es.",
+      realisable: 'Orange : avec ses outils dans un circuit commun, ou en 40/90, ou en séries.',
+      atteint: 'Vert : tout est possible — circuit, bi-set avec un autre objectif, 40/90 ou séries.',
+    };
+    const objectifReglage = (
+      <>
+        {permis.length > 1 && choix('Format de mon objectif du moment', permis.map((f) => [f, LIB_FMT[f]] as [FormatObjectif, string]), fmtP, setFmtObjectif)}
+        <p style={{ margin: 0, fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
+          <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[ep].couleur, marginRight: 6 }} />
+          <strong style={{ color: COULEURS.texte }}>{p.exercice.nom}</strong> · {EXPLICATION[ep] ?? ''}
+        </p>
+      </>
+    );
 
-    // --- Compléments ---
-    // En circuit, seulement des exercices réalisables. Difficile : isolé en
-    // séries ; mis de côté : hors séance.
+    const realisablesSecs = secs.filter(reussi);
+    const autresSecs = secs.filter((s2) => !reussi(s2));
     const ligneSec = (s2: ElementSeance, f: 'quarante' | 'series') => etatDe(s2) === 'pas_encore' ? ligne(s2, { dansFormat: 'essai' })
       : ligne(s2, { isole: true, defaut: f === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' });
     const dureeSec = (l: ElementSeance[], f: 'quarante' | 'series') => l.reduce((t2, s2) => t2 + (f === 'quarante' && repsPossible(s2) && etatDe(s2) !== 'pas_encore' ? DUREES.quaranteNonante : DUREES.exercice), 0);
+    let aCircuit = false;
+    let blocObjectif: ReactNode = null;   // l'objectif isolé (40/90, séries, bi-set), avant le reste
+    let blocCircuit: ReactNode = null;    // le circuit training
     let blocSecondaires: ReactNode = null;
-    if (reussi(p)) {
-      // Objectif maîtrisé ou réalisable : les compléments font le circuit training.
-      const realisables = secs.filter(reussi);
-      const autresSecs = secs.filter((s2) => !reussi(s2));
-      let corps: ReactNode = null;
-      if (fmtVolume === 'circuit') {
-        const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
-        const c = circuit(realisables, t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
-        if (realisables.length + t.prets.length > 0) { duree += c.duree; aCircuit = true; }
-        duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
-        corps = (
-          <>
-            {realisables.length + t.prets.length > 0 && c.rendu}
-            {autresSecs.length > 0 && <div style={{ marginTop: 8 }}>{liste(autresSecs.map((s2) => ligneSec(s2, 'series')))}</div>}
-            {lignesAPart(t.aPart)}
-          </>
-        );
-      } else {
-        corps = <>{titreBloc('En complément', '#029FD6')}{liste(secs.map((s2) => ligneSec(s2, fmtVolume)))}</>;
-        duree += dureeSec(secs, fmtVolume);
-      }
-      if (secs.length > 0 || outilsDe(p).length > 0) blocSecondaires = (
-        <>
-          {secs.length > 0 && choix('Format de mes compléments', [['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']], fmtVolume, setFmtVolume)}
-          {corps}
-        </>
-      );
-    } else if (secs.length > 0) {
-      // Objectif difficile : son circuit d'abord, puis les compléments, au format choisi.
+    let blocTest: ReactNode = null;       // rouge : le test de fin de séance
+
+    // Compléments au format choisi (quand ils ne sont pas dans le circuit).
+    const complementsAuChoix = (titre: string) => {
+      if (secs.length === 0) return null;
       let corps: ReactNode;
       if (fmtSecondaires === 'bisets') {
-        const { paires, seuls } = formerBiSets(secs.filter(reussi), (e) => zones[e.moduleId]);
-        const restants = [...seuls, ...secs.filter((s2) => !reussi(s2))];
+        const { paires, seuls } = formerBiSets(realisablesSecs, (e) => zones[e.moduleId]);
+        const restants = [...seuls, ...autresSecs];
         corps = (
           <>
             {paires.length === 0 && <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>Pas de bi-set possible : il faut deux compléments réalisables qui s'opposent (pousser / tirer, chaîne avant / arrière).</p>}
@@ -845,13 +815,84 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         corps = liste(secs.map((s2) => ligneSec(s2, fmtSecondaires)));
         duree += dureeSec(secs, fmtSecondaires);
       }
-      blocSecondaires = (
+      return (
         <>
-          {titreBloc(aCircuit ? 'En complément, après le circuit' : 'En complément', '#029FD6')}
+          {titreBloc(titre, '#029FD6')}
           {choix('Format de mes compléments', [['series', 'Séries'], ['quarante', '40/90'], ['bisets', 'Bi-set'], ['libre', 'Libre']], fmtSecondaires, setFmtSecondaires)}
           {corps}
         </>
       );
+    };
+
+    if (!reussi(p)) {
+      // Rouge : le circuit de ses outils en premier ; les compléments après ;
+      // en fin de séance, un test de l'objectif (le maintien reste en séries).
+      const t = trierOutils(outilsDe(p));
+      const c = circuit([], t.prets, placeCircuit(dureeChoisie - duree - (secs.length + 1) * DUREES.exercice));
+      if (t.prets.length > 0) { duree += c.duree; aCircuit = true; blocCircuit = c.rendu; }
+      duree += t.aPart.length * DUREES.exercice;
+      blocCircuit = <>{blocCircuit}{lignesAPart(t.aPart)}</>;
+      blocSecondaires = complementsAuChoix(aCircuit ? 'En complément, après le circuit' : 'En complément');
+      duree += fmtP === 'quarante' ? DUREES.quaranteNonante : DUREES.outil;
+      blocTest = (
+        <>
+          {titreBloc(fmtP === 'quarante' ? 'Pour finir : ton objectif en 40/90' : 'Pour finir : teste ton objectif', '#ff00aa')}
+          {liste([fmtP === 'quarante' ? ligne(p, { isole: true, defaut: 'quarante' }) : ligne(p, { dansFormat: 'test' })])}
+        </>
+      );
+    } else if (fmtP === 'circuit') {
+      // Orange ou vert : l'objectif rejoint ses outils (et les compléments réalisables) dans un circuit commun.
+      const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
+      const c = circuit([p, ...realisablesSecs], t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
+      duree += c.duree; aCircuit = true;
+      duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
+      blocCircuit = c.rendu;
+      blocSecondaires = (
+        <>
+          {autresSecs.length > 0 && <>{titreBloc('En complément, après le circuit', '#029FD6')}{liste(autresSecs.map((s2) => ligneSec(s2, 'series')))}</>}
+          {lignesAPart(t.aPart)}
+        </>
+      );
+    } else {
+      // 40/90, séries ou bi-set : l'objectif d'abord ; ses outils et les compléments ensuite.
+      if (fmtP === 'bisets') {
+        const { paires } = formerBiSets([p, ...realisablesSecs], (e) => zones[e.moduleId]);
+        const paire = paires.find(([a, b]) => a.moduleId === p.moduleId || b.moduleId === p.moduleId);
+        if (paire) {
+          duree += DUREES.biSet;
+          blocObjectif = <>{titreBloc('Bi-set', '#ff00aa', 'une série de chaque, en alternance')}{liste([ligne(paire[0], { dansFormat: 'bi-set' }), ligne(paire[1], { dansFormat: 'bi-set' })])}</>;
+        } else {
+          duree += DUREES.exercice;
+          blocObjectif = <>
+            <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '0 0 8px' }}>Pas de bi-set possible : il faut un complément réalisable qui s'oppose à ton objectif (pousser / tirer, chaîne avant / arrière). Ton objectif passe en séries.</p>
+            {liste([ligne(p, { isole: true, defaut: 'series' })])}
+          </>;
+        }
+      } else {
+        duree += fmtP === 'quarante' ? DUREES.quaranteNonante : DUREES.exercice;
+        blocObjectif = <>{titreBloc('Ton objectif', '#ff00aa')}{liste([ligne(p, { isole: true, defaut: fmtP === 'quarante' ? 'quarante' : 'series' })])}</>;
+      }
+      const dansBiSet = (e: ElementSeance) => fmtP === 'bisets' && formerBiSets([p, ...realisablesSecs], (x) => zones[x.moduleId]).paires.some(([a, b]) => (a.moduleId === p.moduleId || b.moduleId === p.moduleId) && (a.moduleId === e.moduleId || b.moduleId === e.moduleId));
+      const restants = realisablesSecs.filter((s2) => !dansBiSet(s2));
+      const t = trierOutils([...outilsDe(p), ...autresSecs.flatMap(outilsDe)]);
+      if (fmtVolume === 'circuit') {
+        const c = circuit(restants, t.prets, placeCircuit(dureeChoisie - duree - (autres.length + autresSecs.length + t.aPart.length) * DUREES.exercice));
+        if (restants.length + t.prets.length > 0) { duree += c.duree; aCircuit = true; blocCircuit = c.rendu; }
+        duree += (autresSecs.length + t.aPart.length) * DUREES.exercice;
+        blocSecondaires = (
+          <>
+            {autresSecs.length > 0 && <>{titreBloc('En complément', '#029FD6')}{liste(autresSecs.map((s2) => ligneSec(s2, 'series')))}</>}
+            {lignesAPart(t.aPart)}
+          </>
+        );
+      } else {
+        blocSecondaires = restants.length + autresSecs.length > 0 ? <>{titreBloc('En complément', '#029FD6')}{liste([...restants, ...autresSecs].map((s2) => ligneSec(s2, fmtVolume)))}</> : null;
+        duree += dureeSec([...restants, ...autresSecs], fmtVolume);
+      }
+      if (restants.length + autresSecs.length + t.prets.length > 0) {
+        blocSecondaires = <>{choix('Format de la suite', [['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']], fmtVolume, setFmtVolume)}{blocCircuit}{blocSecondaires}</>;
+        blocCircuit = null;
+      }
     }
     duree += autres.length * DUREES.exercice;
 
@@ -885,8 +926,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {/* Armure : échauffement articulaire de base seulement ; les routines servent aux branches. */}
           {!enArmure && carteEchauffement(r.nom, `Puis la routine du jour · au moins ${ECHAUFFEMENT_BRANCHES_MIN} minutes en tout`, r.videoUrl)}
           <div style={{ height: 10 }} />
-          {circuitPrincipal}
-          {aPartPrincipal}
+          {blocObjectif}
+          {blocCircuit}
           {blocSecondaires}
           {autres.length > 0 && (
             <>
@@ -894,6 +935,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
               {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
             </>
           )}
+          {blocTest}
         </>, `≈ ${duree} min`)}
 
         {(passifs.length > 0 || recups.length > 0) && section('Récupération', '#C9A7FF', (
@@ -1122,6 +1164,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : dansFormat === 'circuit' ? (e.outilDe ? `Dans le circuit · ${pour}` : 'Dans le circuit')
     : dansFormat === 'bi-set' ? 'Dans le bi-set'
     : dansFormat === 'libre' ? 'À ton rythme'
+    : dansFormat === 'test' ? 'Test : fais-le au mieux et note où tu en es'
     : dansFormat === 'essai' ? (etatLigne === 'difficile' ? 'Difficile : à part, à ton rythme' : 'Pas encore : à part, à ton rythme')
     : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
       ? (max ? `Aujourd'hui : 40/90 · ${repsQuaranteNonante(max.valeur)} rép. toutes les 90 s` : "Aujourd'hui : 40/90")
