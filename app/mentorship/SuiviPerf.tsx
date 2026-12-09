@@ -11,6 +11,7 @@ import { Timer } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { lireObjectif } from '@/lib/mentorship-chrono';
 import Chrono, { type ResultatChrono } from './Chrono';
+import { demarrerChronoSeance } from './chrono-seance';
 
 export type Perf = {
   id: string;
@@ -153,6 +154,7 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
   const valide = s >= 1 && s <= 50 && v > 0 && !Number.isNaN(v) && (c === null || (!Number.isNaN(c) && c >= 0));
 
   async function noter() {
+    demarrerChronoSeance();
     if (!valide || envoi) return;
     setEnvoi(true);
     await ajouter({
@@ -235,7 +237,7 @@ export default function SuiviPerf({ moduleId, couleur, critere, compact }: { mod
           {duJour.length > 0 ? '+ Ajouter' : 'Noter'}
         </button>
         {!chrono && (
-          <button type="button" onClick={() => setChrono(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '8px 14px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <button type="button" onClick={() => { demarrerChronoSeance(); setChrono(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '8px 14px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', fontFamily: 'inherit' }}>
             <Timer size={15} /> Chrono
           </button>
         )}

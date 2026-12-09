@@ -6,6 +6,7 @@
 // une fois l'exercice essayé, puis 3 séances plus tard (deux fois). Règles et
 // textes : lib/mentorship-formats.ts. Présentation : ./ui.tsx (charte).
 
+import { demarrerChronoSeance } from './chrono-seance';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Play, Square, Shuffle, Gauge, RotateCcw, ChevronDown, ChevronRight, Check, Trophy, Repeat } from 'lucide-react';
 import { COULEURS } from '@/lib/theme';
@@ -239,7 +240,7 @@ function Chrono4090({ reps, setReps, repsInitial, max, unSurDeux, couleur, onNot
   }, [ecoule, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reinitialiser = () => { setPhase('pret'); setFaites([]); setNoteOk(null); };
-  const lancer = () => { setFaites([]); setNoteOk(null); setDebut(Date.now()); setPhase('effort'); };
+  const lancer = () => { demarrerChronoSeance(); setFaites([]); setNoteOk(null); setDebut(Date.now()); setPhase('effort'); };
 
   if (phase === 'pret') {
     return <RangeeBoutons><BoutonPrincipal onClick={lancer}><Play size={15} /> Lancer le 40/90</BoutonPrincipal></RangeeBoutons>;
@@ -309,7 +310,7 @@ function BlocLocomotion({ couleur }: { couleur: string }) {
     if (phase === 'recup' && ecoule === RECUP_FIN_FORMAT_SEC) bip('fin');
   }, [ecoule, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lancer = () => { setDebut(Date.now()); setPhase('bloc'); bip(); };
+  const lancer = () => { demarrerChronoSeance(); setDebut(Date.now()); setPhase('bloc'); bip(); };
   if (phase === 'pret') {
     return (
       <div style={{ borderTop: `1px solid ${CHARTE.bleuInterface}`, paddingTop: 10, marginTop: 6 }}>
@@ -600,6 +601,7 @@ function TrouverMax({ moduleId, couleur, onNoter }: { moduleId: string; couleur:
         <BoutonSecondaire couleur={couleur} onClick={async () => {
           const v = Math.round(parseFloat(valeur.replace(',', '.')));
           if (!(v >= 1 && v <= 500)) return;
+          demarrerChronoSeance();
           await onNoter({ module_id: moduleId, series: 1, valeur: v, unite: 'reps', charge_kg: null, test_max: true });
         }}>Noter mon maximum</BoutonSecondaire>
       </span>
@@ -713,6 +715,7 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
   const nbObjectif = Number(objectif);
 
   function tourTermine() {
+    demarrerChronoSeance();
     setTours((t) => t + 1);
     setEnregistre(null);
     setMaintenant(Date.now());
@@ -744,7 +747,7 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut }: { elements
 
       {ouvert && (
         <div style={{ padding: '0 12px 12px' }}>
-          <p style={{ ...texteDiscret, margin: '0 0 10px' }}>Enchaîne ces exercices dans l'ordre, puis {RECUP_TOUR_SEC / 60} min de récupération : c'est un tour. Le circuit ne remplace pas leurs formats.</p>
+          <p style={{ ...texteDiscret, margin: '0 0 10px' }}>Enchaîne ces exercices dans l'ordre, puis {RECUP_TOUR_SEC / 60} min de récupération : c'est un tour.</p>
           <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 6px' }}>Nombre de tours</p>
           <Puces options={Array.from({ length: TOURS_MAX - TOURS_MIN + 1 }, (_, i) => String(TOURS_MIN + i) as '3' | '4' | '5').map((t) => ({ cle: t, label: `${t} tours` }))}
             valeur={objectif} onChange={setObjectif} couleur={COULEUR_CIRCUIT} />

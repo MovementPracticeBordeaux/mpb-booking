@@ -11,6 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
+import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, routineEchauffement, estPassif, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
@@ -24,7 +25,7 @@ import { COULEURS, GRADIENT, POLICE_DISPLAY } from '@/lib/theme';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
-import { FormatExercice, CircuitSeance, useFormats, ControleEtat, Voyants, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
+import { FormatExercice, CircuitSeance, useFormats, Voyants, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
@@ -329,25 +330,38 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   }, []);
   const setFmtPrincipal = (f: FormatPrincipal) => { setFmtPrincipalEtat(f); try { localStorage.setItem('mentorat-format-principal', f); } catch { /* idem */ } };
   const setFmtSecondaires = (f: FormatSecondaires) => { setFmtSecondairesEtat(f); try { localStorage.setItem('mentorat-format-secondaires', f); } catch { /* idem */ } };
-  // Réglage de la cible : étape 1 « Où en es-tu ? », étape 2 « Ton objectif du moment ».
-  const [cibleOuverte, setCibleOuverte] = useState<false | 1 | 2>(false);
+
   const [detailOuvert, setDetailOuvert] = useState<string | null>(null);
   const [infoVoyant, setInfoVoyant] = useState<{ id: string; texte: string } | null>(null);
 
-  const choix = <T extends string>(label: string, options: [T, string][], valeur: T, onChange: (v: T) => void) => (
-    <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '0 0 8px' }}>
-      {options.map(([cle, lib]) => (
-        <button key={cle} type="button" role="radio" aria-checked={valeur === cle} onClick={() => onChange(cle)}
-          style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-            border: `1px solid ${valeur === cle ? '#ff00aa' : COULEURS.bordure}`, background: valeur === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: valeur === cle ? COULEURS.texte : COULEURS.texteAtt }}>
-          {lib}
+  // Choix d'un format : une pastille « Format : 40/90 ▾ » qui déplie les options.
+  const [menuFormat, setMenuFormat] = useState<string | null>(null);
+  const choix = <T extends string>(label: string, options: [T, string][], valeur: T, onChange: (v: T) => void) => {
+    const ouvert = menuFormat === label;
+    return (
+      <div style={{ margin: '0 0 8px' }}>
+        <button type="button" aria-expanded={ouvert} aria-label={`${label} : ${options.find(([c]) => c === valeur)?.[1] ?? ''}`} onClick={() => setMenuFormat(ouvert ? null : label)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 30, padding: '4px 10px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          Format : <span style={{ color: COULEURS.texte }}>{options.find(([c]) => c === valeur)?.[1]}</span> <ChevronDown size={13} style={{ transform: ouvert ? 'rotate(180deg)' : 'none' }} />
         </button>
-      ))}
-    </div>
-  );
+        {ouvert && (
+          <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {options.map(([cle, lib]) => (
+              <button key={cle} type="button" role="radio" aria-checked={valeur === cle} onClick={() => { onChange(cle); setMenuFormat(null); }}
+                style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                  border: `1px solid ${valeur === cle ? '#ff00aa' : COULEURS.bordure}`, background: valeur === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: valeur === cle ? COULEURS.texte : COULEURS.texteAtt }}>
+                {lib}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Circuit proposé (3 à 5 exercices) et modifiable dans sa carte : remplacer,
   // retirer, ajouter, revenir à la proposition recommandée.
+  const [editionCircuit, setEditionCircuit] = useState<string | null>(null);
   function circuit(base: ElementSeance[], pool: ElementSeance[], place: number) {
     const sansDoublon = (l: ElementSeance[]) => l.filter((e, i) => l.findIndex((x) => x.moduleId === e.moduleId) === i);
     const candidats = sansDoublon([...base, ...pool]);
@@ -361,9 +375,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const personnalise = candidats.some((e) => perso.retraits.includes(e.moduleId) || perso.outilsChoisis.includes(e.moduleId));
     const plein = dans.length >= CIRCUIT_MAX;
     const bouton: React.CSSProperties = { flexShrink: 0, minWidth: 36, minHeight: 36, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' };
+    const cleEdition = candidats.map((c) => c.moduleId).join('|');
+    const editionOuverte = editionCircuit === cleEdition;
     const edition = (
-      <div style={{ borderTop: `1px dashed ${COULEURS.bordure}`, padding: '10px 0 0', margin: '0 0 12px' }}>
-        <p style={{ fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 6px', fontWeight: 600 }}>Modifier le circuit</p>
+      <div style={{ borderTop: `1px dashed ${COULEURS.bordure}`, padding: '8px 0 0', margin: '0 0 12px' }}>
+        <button type="button" aria-expanded={editionOuverte} onClick={() => setEditionCircuit(editionOuverte ? null : cleEdition)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteAtt, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          Modifier le circuit <ChevronDown size={14} style={{ transform: editionOuverte ? 'rotate(180deg)' : 'none' }} />
+        </button>
+        {editionOuverte && <div style={{ marginTop: 6 }}>
         {dans.map((e) => {
           const suivant = hors.find((h) => !perso.retraits.includes(h.moduleId)) ?? hors[0];
           return (
@@ -394,6 +414,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
             Revenir au circuit recommandé
           </button>
         )}
+        </div>}
       </div>
     );
     const duree = dans.length >= CIRCUIT_MIN ? dureeCircuit(dans.length, 3) + DUREES.finFormat : dans.length * DUREES.exercice;
@@ -419,129 +440,260 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   //    format au choix (séries, 40/90, bi-set) ou en libre ;
   //  - réalisable ou atteint : isolé (40/90 ou séries) ; les secondaires en
   //    circuit, complétés par ses outils.
+  // --- Cible : données communes aux questions et à la séance ---
+  const objectifsPlan = objectifsDuPlan;
+  const etatDe = (e: ElementSeance) => etats.get(e.moduleId) ?? 'pas_encore';
+  // « pas_encore » en base = mis de côté : hors séance aménagée.
+  const deCote = (o: ElementSeance) => renseignes.has(o.moduleId) && etatDe(o) === 'pas_encore';
+  const actifs = objectifsPlan.filter((o) => !deCote(o));
+  const principal = actifs.find((o) => prioritaires.has(o.moduleId)) ?? null;
+  const secs = actifs.filter((o) => secondaires.has(o.moduleId) && o.moduleId !== principal?.moduleId).slice(0, 2);
+  const sansEtat = objectifsPlan.filter((o) => !renseignes.has(o.moduleId));
+  const outilsSeance = principal ? [...outilsDe(principal), ...secs.flatMap(outilsDe)].filter((o, k, l) => l.findIndex((x) => x.moduleId === o.moduleId) === k) : [];
+  const outilsAEvaluer = outilsSeance.filter((o) => !renseignes.has(o.moduleId));
+
+  const pastille = (actif: boolean, couleur: string): React.CSSProperties => ({ minHeight: 36, padding: '6px 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+    border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}2e` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt });
+  const lienDiscret: React.CSSProperties = { background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteAtt, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' };
+  const detailExercice = (o: ElementSeance) => (
+    <div style={{ margin: '8px 0 4px', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {o.exercice.videoUrl && (
+        <button type="button" onClick={() => onOuvrirVideo(o.exercice.videoUrl, o.exercice.nom)}
+          style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '6px 14px 6px 10px', borderRadius: 999, border: `1px solid ${o.couleur}`, background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <Play size={14} color={o.couleur} fill={o.couleur} /> Regarder la vidéo
+        </button>
+      )}
+      {o.exercice.critereValidation && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5 }}><strong style={{ color: o.couleur }}>Objectif à valider :</strong> {o.exercice.critereValidation}</p>}
+      {o.exercice.consigne && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55 }}>{o.exercice.consigne}</p>}
+    </div>
+  );
+  const voirExercice = (o: ElementSeance) => (
+    <button type="button" aria-expanded={detailOuvert === o.moduleId} onClick={() => setDetailOuvert((d) => (d === o.moduleId ? null : o.moduleId))}
+      style={{ ...lienDiscret, color: o.couleur, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      <Play size={13} /> {detailOuvert === o.moduleId ? 'Fermer' : 'Voir l\'exercice'}
+    </button>
+  );
+  const legende = (
+    <p style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
+      {(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
+        <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: 10, height: 10, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{LIBELLES_ETAT[k].court}{k === 'realisable' ? ' (difficulté moyenne)' : ''}
+        </span>
+      ))}
+    </p>
+  );
+  // Répondre ne fait pas sauter la question : elle reste ouverte jusqu'à « Valider ».
+  const listeVoyants = (liste: ElementSeance[], avecDeCote: boolean, q: 'etats' | 'outils') => liste.map((o) => (
+    <div key={o.moduleId} style={{ padding: '10px 0', borderTop: `1px solid ${COULEURS.bordure}`, opacity: deCote(o) ? 0.6 : 1 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ flexGrow: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{o.exercice.nom}</span>
+        {voirExercice(o)}
+      </div>
+      {detailOuvert === o.moduleId && detailExercice(o)}
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        <Voyants moduleId={o.moduleId} taille={22} avecLibelles onMessage={(t) => { setQuestionOuverte(q); setInfoVoyant({ id: o.moduleId, texte: t }); }} />
+        {avecDeCote && (
+          <button type="button" onClick={() => { setQuestionOuverte(q); changerEtat(o.moduleId, 'pas_encore'); setInfoVoyant({ id: o.moduleId, texte: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.' }); }}
+            style={{ ...lienDiscret, marginLeft: 'auto', textDecoration: deCote(o) ? 'none' : 'underline', color: deCote(o) ? COULEURS.texte : COULEURS.texteFaible }}>
+            {deCote(o) ? 'Mis de côté' : 'Mettre de côté'}
+          </button>
+        )}
+      </div>
+      {infoVoyant?.id === o.moduleId && <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{infoVoyant.texte}</p>}
+    </div>
+  ));
+
+  // --- Questions posées à l'élève, une à la fois, en boîte de dialogue
+  // (Sylvain, 09/12/2026). Une fois répondue, la question est « aspirée »
+  // vers sa pastille, en haut ; toucher la pastille la rouvre.
+  type Question = 'mode' | 'etats' | 'objectif' | 'complements' | 'outils' | 'retour' | 'duree';
+  const jourJ = new Date().toDateString();
+  const [complementsVus, setComplementsVusEtat] = useState<boolean | null>(null);
+  const [retourVu, setRetourVuEtat] = useState<string | null>(null);
+  useEffect(() => {
+    try { setComplementsVusEtat(localStorage.getItem('mentorat-complements-vus') === '1'); setRetourVuEtat(localStorage.getItem('mentorat-retour-vu') ?? ''); }
+    catch { setComplementsVusEtat(true); setRetourVuEtat(jourJ); }
+  }, [jourJ]);
+  const marquerComplementsVus = () => { setComplementsVusEtat(true); try { localStorage.setItem('mentorat-complements-vus', '1'); } catch { /* idem */ } };
+  const marquerRetourVu = () => { setRetourVuEtat(jourJ); try { localStorage.setItem('mentorat-retour-vu', jourJ); } catch { /* idem */ } };
+  const [questionOuverte, setQuestionOuverte] = useState<Question | null>(null);
+  const [aspiree, setAspiree] = useState<Question | null>(null);
+  const [pastilleVive, setPastilleVive] = useState<{ q: Question; n: number } | null>(null);
+  // Réglage fait aujourd'hui : pas de « Comme la dernière fois ? » en plus.
+  const [regleAujourdhui, setRegleAujourdhui] = useState(false);
+  const questionAuto: Question | null = modeChoisi === null || complementsVus === null || retourVu === null ? null
+    : modeChoisi === false ? 'mode'
+    : mode === 'libre' ? null
+    : sansEtat.length > 0 ? 'etats'
+    : !principal ? 'objectif'
+    : !complementsVus ? 'complements'
+    : outilsAEvaluer.length > 0 ? 'outils'
+    : retourVu !== jourJ && !regleAujourdhui ? 'retour'
+    : null;
+  const questionActive: Question | null = aspiree ?? questionOuverte ?? questionAuto;
+  function repondre(q: Question, ensuite?: Question) {
+    if (q !== 'retour' && q !== 'duree' && q !== 'mode') setRegleAujourdhui(true);
+    setAspiree(q);
+    setTimeout(() => {
+      setAspiree(null); setQuestionOuverte(ensuite ?? null);
+      setPastilleVive((v) => ({ q, n: (v?.n ?? 0) + 1 }));
+    }, 380);
+  }
+
+  // Chrono global : démarre au premier geste d'entraînement.
+  const debutSeance = useDebutSeance();
+  const [dureeMax, setDureeMax] = useDureeSeance();
+  const [, setTicChrono] = useState(0);
+  useEffect(() => {
+    if (debutSeance === null) return;
+    const id = setInterval(() => setTicChrono((n) => n + 1), 15000);
+    return () => clearInterval(id);
+  }, [debutSeance]);
+  const ecouleSeance = debutSeance === null ? 0 : Math.floor((Date.now() - debutSeance) / 60000);
+
+  const boiteQuestion = (q: Question, titre: string, contenu: ReactNode, detail?: string) => (
+    <div key={q} role="dialog" aria-label={titre} className={aspiree === q ? 'question-aspiree' : 'question-arrivee'}
+      style={{ border: '1px solid #ff00aa88', borderRadius: 16, padding: '14px 14px 16px', margin: '4px 0 12px', background: 'rgba(255,0,170,0.05)', transformOrigin: 'top left' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: COULEURS.texte, lineHeight: 1.35 }}>{titre}</p>
+        {detail && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
+      </div>
+      {contenu}
+    </div>
+  );
+
+  function renderQuestion(q: Question) {
+    if (q === 'mode') return boiteQuestion(q, "Comment veux-tu t'entraîner aujourd'hui ?", (
+      <>
+        {([['amenagee', 'Aménagée', 'Construite autour de ton objectif du moment, avec des formats.'], ['libre', 'Libre', 'Tous les exercices de ton niveau, sans structure.']] as const).map(([m, titre, texte]) => (
+          <button key={m} type="button" onClick={() => { setMode(m); repondre('mode'); }}
+            style={{ display: 'block', width: '100%', textAlign: 'left', margin: '0 0 8px', padding: '12px 14px', borderRadius: 12, border: `1px solid ${mode === m && modeChoisi ? '#ff00aa' : COULEURS.bordure}`, background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <span style={{ display: 'block', fontSize: 15.5, fontWeight: 700, color: COULEURS.texte }}>{titre}</span>
+            <span style={{ display: 'block', fontSize: 13, color: COULEURS.texteAtt, marginTop: 2 }}>{texte}</span>
+          </button>
+        ))}
+      </>
+    ));
+    if (q === 'etats') return boiteQuestion(q, 'Où en es-tu sur chaque exercice ?', (
+      <>
+        <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 6px', lineHeight: 1.5 }}>Allume le voyant qui te correspond. Touche-le pour voir ce qu'il veut dire.</p>
+        {legende}
+        {listeVoyants(objectifsPlan, true, 'etats')}
+        <div style={{ marginTop: 10 }}>
+          {sansEtat.length > 0
+            ? <p style={{ fontSize: 12.5, color: COULEURS.texteFaible, margin: 0 }}>Encore {sansEtat.length} exercice{sansEtat.length > 1 ? 's' : ''} à régler.</p>
+            : <BoutonPrincipal onClick={() => repondre('etats', !principal ? 'objectif' : undefined)}>Valider</BoutonPrincipal>}
+        </div>
+      </>
+    ));
+    if (q === 'objectif') return boiteQuestion(q, 'Sur quel exercice veux-tu progresser en priorité ?', (
+      <>
+        <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 8px', lineHeight: 1.5 }}>Ton objectif du moment : il reste choisi jusqu'à ce que tu le changes.</p>
+        <div role="radiogroup" aria-label="Mon objectif du moment" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {actifs.map((o) => (
+            <button key={o.moduleId} type="button" role="radio" aria-checked={principal?.moduleId === o.moduleId}
+              onClick={() => { if (principal?.moduleId !== o.moduleId) basculerPrioritaire(o.moduleId); repondre('objectif', !complementsVus ? 'complements' : undefined); }}
+              style={pastille(principal?.moduleId === o.moduleId, '#ff00aa')}>
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setQuestionOuverte('etats')} style={{ ...lienDiscret, marginTop: 10 }}>Revoir où j'en suis</button>
+      </>
+    ));
+    if (q === 'complements') return boiteQuestion(q, 'Tu veux en travailler 1 ou 2 autres en complément ?', (
+      <>
+        <div role="group" aria-label="En complément" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {actifs.filter((o) => o.moduleId !== principal?.moduleId).map((o) => (
+            <button key={o.moduleId} type="button" aria-pressed={secs.some((x) => x.moduleId === o.moduleId)} onClick={() => basculerSecondaire(o.moduleId)}
+              style={pastille(secs.some((x) => x.moduleId === o.moduleId), '#029FD6')}>
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
+            </button>
+          ))}
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <BoutonPrincipal onClick={() => { marquerComplementsVus(); repondre('complements'); }}>{secs.length > 0 ? 'Valider' : 'Non merci'}</BoutonPrincipal>
+        </div>
+      </>
+    ));
+    if (q === 'outils') return boiteQuestion(q, 'Et sur les outils de ta séance ?', (
+      <>
+        <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 6px', lineHeight: 1.5 }}>Seuls les outils réalisables ou maîtrisés vont dans le circuit ; les autres se travaillent à part, à ton rythme.</p>
+        {listeVoyants([...outilsAEvaluer, ...outilsSeance.filter((o) => !outilsAEvaluer.includes(o))], false, 'outils')}
+        <div style={{ marginTop: 10 }}>
+          {outilsAEvaluer.length > 0
+            ? <p style={{ fontSize: 12.5, color: COULEURS.texteFaible, margin: 0 }}>Encore {outilsAEvaluer.length} outil{outilsAEvaluer.length > 1 ? 's' : ''} à régler.</p>
+            : <BoutonPrincipal onClick={() => repondre('outils')}>Valider</BoutonPrincipal>}
+        </div>
+      </>
+    ), outilsSeance.length > 0 ? `${outilsSeance.length - outilsAEvaluer.length}/${outilsSeance.length}` : undefined);
+    if (q === 'retour') return boiteQuestion(q, 'On repart comme la dernière fois ?', (
+      <>
+        <p style={{ fontSize: 13.5, color: COULEURS.texteAtt, margin: '0 0 12px', lineHeight: 1.6 }}>
+          Objectif du moment : <strong style={{ color: COULEURS.texte }}>{principal?.exercice.nom}</strong>
+          {secs.length > 0 && <><br />En complément : <span style={{ color: COULEURS.texte }}>{secs.map((x) => x.exercice.nom).join(', ')}</span></>}
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <BoutonPrincipal onClick={() => { marquerRetourVu(); repondre('retour'); }}>Oui, c'est parti</BoutonPrincipal>
+          <button type="button" onClick={() => { marquerRetourVu(); repondre('retour', 'objectif'); }} style={pastille(false, '#ff00aa')}>Changer d'objectif</button>
+          <button type="button" onClick={() => { marquerRetourVu(); repondre('retour', 'complements'); }} style={pastille(false, '#029FD6')}>Changer les compléments</button>
+        </div>
+      </>
+    ));
+    // Durée et chrono
+    return boiteQuestion(q, 'Durée de ta séance', (
+      <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button type="button" aria-label="Raccourcir la séance" onClick={() => setDureeMax(dureeMax - PAS_DUREE_MIN)} style={boutonRond}>−</button>
+          <strong style={{ minWidth: 64, textAlign: 'center', fontSize: 17, color: COULEURS.texte }}>{formaterDuree(dureeMax)}</strong>
+          <button type="button" aria-label="Allonger la séance" onClick={() => setDureeMax(dureeMax + PAS_DUREE_MIN)} style={boutonRond}>+</button>
+          <span style={{ fontSize: 12, color: COULEURS.texteFaible }}>récup incluse</span>
+        </div>
+        <p style={{ fontSize: 12.5, color: COULEURS.texteAtt, margin: '10px 0 0', lineHeight: 1.5 }}>
+          {debutSeance === null ? 'Le chrono démarre tout seul quand tu lances ton premier format ou que tu notes tes premières répétitions.' : `Commencée il y a ${ecouleSeance} min.`}
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 12 }}>
+          <BoutonPrincipal onClick={() => repondre('duree')}>OK</BoutonPrincipal>
+          {debutSeance !== null && <button type="button" onClick={() => remettreChronoSeance()} style={lienDiscret}>Remettre le chrono à zéro</button>}
+        </div>
+      </>
+    ));
+  }
+
+  // Pastilles des réponses : toucher une pastille rouvre sa question.
+  function renderPastilles() {
+    const p = (q: Question, contenu: ReactNode, label: string, couleur = COULEURS.bordure) => (
+      <button key={q + (pastilleVive?.q === q ? pastilleVive.n : '')} type="button" aria-label={label} aria-pressed={questionActive === q}
+        className={pastilleVive?.q === q ? 'pastille-vive' : undefined}
+        onClick={() => setQuestionOuverte(questionActive === q ? null : q)}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minHeight: 32, maxWidth: '100%', padding: '4px 11px', borderRadius: 999, border: `1px solid ${questionActive === q ? '#ff00aa' : couleur}`, background: questionActive === q ? 'rgba(255,0,170,0.12)' : 'transparent', color: COULEURS.texte, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+        {contenu}
+      </button>
+    );
+    const compte = (k: EtatObjectif) => objectifsPlan.filter((o) => renseignes.has(o.moduleId) && etatDe(o) === k).length;
+    const fini = debutSeance !== null && ecouleSeance >= dureeMax;
+    const couleurChrono = debutSeance === null ? COULEURS.texteAtt : fini ? '#00FF91' : dureeMax - ecouleSeance <= 10 ? '#FFC24B' : '#ff00aa';
+    return (
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '2px 0 12px' }}>
+        {p('mode', mode === 'amenagee' ? 'Aménagée' : 'Libre', 'Mode de séance : changer')}
+        {mode === 'amenagee' && sansEtat.length === 0 && p('etats', <>{(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{compte(k)}</span>
+        ))}</>, "Où j'en suis : modifier")}
+        {mode === 'amenagee' && principal && p('objectif', <><span style={{ color: '#FFC24B' }}>★</span>{principal.exercice.nom}</>, `Objectif du moment : ${principal.exercice.nom}`)}
+        {mode === 'amenagee' && principal && complementsVus && p('complements', secs.length > 0 ? `+ ${secs.map((x) => x.exercice.nom).join(', ')}` : '+ Compléments', 'Compléments : modifier')}
+        {mode === 'amenagee' && principal && outilsSeance.length > 0 && outilsAEvaluer.length === 0 && p('outils', 'Outils', 'Mes outils : modifier')}
+        {p('duree', <><Timer size={14} color={couleurChrono} />{debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`}</>, 'Durée et chrono de la séance', debutSeance === null ? COULEURS.bordure : couleurChrono)}
+      </div>
+    );
+  }
+
   function renderAmenagee() {
     const enArmure = elements.some((e) => e.essentiel && e.brancheJournal === 'tronc');
     const echauffement = enArmure ? ECHAUFFEMENT_ARMURE_MIN : ECHAUFFEMENT_BRANCHES_MIN;
     const recups = elements.filter((e) => e.recuperation);
-    const objectifsPlan = elementsPlan.filter((e) => e.essentiel && !e.recuperation);
     const autres = elements.filter((e) => !e.essentiel && !e.recuperation);
-    const etatDe = (e: ElementSeance) => etats.get(e.moduleId) ?? 'pas_encore';
     const repsPossible = (e: ElementSeance) => modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps';
-    // « pas_encore » en base = mis de côté : hors séance aménagée.
-    const deCote = (o: ElementSeance) => renseignes.has(o.moduleId) && etatDe(o) === 'pas_encore';
-    const actifs = objectifsPlan.filter((o) => !deCote(o));
-    const principal = actifs.find((o) => prioritaires.has(o.moduleId)) ?? null;
-    const secs = actifs.filter((o) => secondaires.has(o.moduleId) && o.moduleId !== principal?.moduleId).slice(0, 2);
-    const sansEtat = objectifsPlan.filter((o) => !renseignes.has(o.moduleId));
-    const pret = !!principal && sansEtat.length === 0;
-
-    // --- Cible de la séance, en deux étapes ---
-    const pastille = (actif: boolean, couleur: string): React.CSSProperties => ({ minHeight: 34, padding: '6px 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-      border: `1px solid ${actif ? couleur : COULEURS.bordure}`, background: actif ? `${couleur}2e` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt });
-    const lienDiscret: React.CSSProperties = { background: 'none', border: 'none', padding: '4px 0', color: COULEURS.texteAtt, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' };
-    const etape = sansEtat.length > 0 ? 1 : !principal ? (cibleOuverte === 1 ? 1 : 2) : cibleOuverte;
-    const detailExercice = (o: ElementSeance) => (
-      <div style={{ margin: '8px 0 4px', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {o.exercice.videoUrl && (
-          <button type="button" onClick={() => onOuvrirVideo(o.exercice.videoUrl, o.exercice.nom)}
-            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '6px 14px 6px 10px', borderRadius: 999, border: `1px solid ${o.couleur}`, background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-            <Play size={14} color={o.couleur} fill={o.couleur} /> Regarder la vidéo
-          </button>
-        )}
-        {o.exercice.critereValidation && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5 }}><strong style={{ color: o.couleur }}>Objectif à valider :</strong> {o.exercice.critereValidation}</p>}
-        {o.exercice.consigne && <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55 }}>{o.exercice.consigne}</p>}
-      </div>
-    );
-    const voirExercice = (o: ElementSeance) => (
-      <button type="button" aria-expanded={detailOuvert === o.moduleId} onClick={() => setDetailOuvert((d) => (d === o.moduleId ? null : o.moduleId))}
-        style={{ ...lienDiscret, color: o.couleur, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-        <Play size={13} /> {detailOuvert === o.moduleId ? 'Fermer' : 'Voir l\'exercice'}
-      </button>
-    );
-    const legende = (
-      <p style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12, color: COULEURS.texteAtt, margin: '0 0 8px' }}>
-        {(['difficile', 'realisable', 'atteint'] as EtatObjectif[]).map((k) => (
-          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: LIBELLES_ETAT[k].couleur }} />{LIBELLES_ETAT[k].court}{k === 'realisable' ? ' (difficulté moyenne)' : ''}
-          </span>
-        ))}
-      </p>
-    );
-
-    if (etape === 1) {
-      return (
-        <>
-          {titreBloc('Où en es-tu ?', '#ff00aa', 'étape 1/2')}
-          <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 6px', lineHeight: 1.5 }}>Pour chaque exercice de ton niveau, allume le voyant qui te correspond. Touche un voyant pour voir ce qu'il veut dire.</p>
-          {legende}
-          {objectifsPlan.map((o) => (
-            <div key={o.moduleId} style={{ padding: '10px 0', borderTop: `1px solid ${COULEURS.bordure}`, opacity: deCote(o) ? 0.6 : 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ flexGrow: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{o.exercice.nom}</span>
-                {voirExercice(o)}
-              </div>
-              {detailOuvert === o.moduleId && detailExercice(o)}
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                <Voyants moduleId={o.moduleId} taille={22} avecLibelles onMessage={(t) => { setCibleOuverte(1); setInfoVoyant({ id: o.moduleId, texte: t }); }} />
-                <button type="button" onClick={() => { setCibleOuverte(1); changerEtat(o.moduleId, 'pas_encore'); setInfoVoyant({ id: o.moduleId, texte: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.' }); }}
-                  style={{ ...lienDiscret, marginLeft: 'auto', textDecoration: deCote(o) ? 'none' : 'underline', color: deCote(o) ? COULEURS.texte : COULEURS.texteFaible }}>
-                  {deCote(o) ? 'Mis de côté' : 'Mettre de côté'}
-                </button>
-              </div>
-              {infoVoyant?.id === o.moduleId && <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{infoVoyant.texte}</p>}
-            </div>
-          ))}
-          <div style={{ marginTop: 12 }}>
-            {sansEtat.length > 0
-              ? <p style={{ fontSize: 12.5, color: COULEURS.texteFaible, margin: 0 }}>Encore {sansEtat.length} exercice{sansEtat.length > 1 ? 's' : ''} à régler.</p>
-              : <BoutonPrincipal onClick={() => setCibleOuverte(2)}>Continuer</BoutonPrincipal>}
-          </div>
-        </>
-      );
-    }
-
-    if (etape === 2) {
-      return (
-        <>
-          {titreBloc('Ton objectif du moment', '#ff00aa', 'étape 2/2')}
-          <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 8px', lineHeight: 1.5 }}>Celui sur lequel tu veux progresser en priorité. Il reste choisi jusqu'à ce que tu le changes.</p>
-          <div role="radiogroup" aria-label="Mon objectif du moment" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-            {actifs.map((o) => (
-              <button key={o.moduleId} type="button" role="radio" aria-checked={principal?.moduleId === o.moduleId}
-                onClick={() => { if (principal?.moduleId !== o.moduleId) basculerPrioritaire(o.moduleId); }}
-                style={pastille(principal?.moduleId === o.moduleId, '#ff00aa')}>
-                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
-              </button>
-            ))}
-          </div>
-          <p style={{ fontSize: 13, color: COULEURS.texteAtt, margin: '0 0 8px', lineHeight: 1.5 }}>Tu peux en ajouter 2 autres, travaillés en complément (facultatif).</p>
-          <div role="group" aria-label="En complément" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {actifs.filter((o) => o.moduleId !== principal?.moduleId).map((o) => (
-              <button key={o.moduleId} type="button" aria-pressed={secs.some((x) => x.moduleId === o.moduleId)} onClick={() => basculerSecondaire(o.moduleId)}
-                style={pastille(secs.some((x) => x.moduleId === o.moduleId), '#029FD6')}>
-                <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: LIBELLES_ETAT[etatDe(o)].couleur, marginRight: 6 }} />{o.exercice.nom}
-              </button>
-            ))}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginTop: 14 }}>
-            {principal
-              ? <BoutonPrincipal onClick={() => setCibleOuverte(false)}>Construire ma séance</BoutonPrincipal>
-              : <p style={{ fontSize: 12.5, color: COULEURS.texteFaible, margin: 0 }}>Choisis ton objectif du moment pour construire ta séance.</p>}
-            <button type="button" onClick={() => setCibleOuverte(1)} style={lienDiscret}>Revoir où j'en suis</button>
-          </div>
-        </>
-      );
-    }
-
-    const resumeCible = principal && (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-        <div style={{ flexGrow: 1, minWidth: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.6 }}>
-          Objectif du moment : <strong style={{ color: COULEURS.texte }}>{principal.exercice.nom}</strong>
-          {secs.length > 0 && <><br />En complément : <span style={{ color: COULEURS.texte }}>{secs.map((x) => x.exercice.nom).join(', ')}</span></>}
-        </div>
-        <button type="button" onClick={() => setCibleOuverte(2)} style={{ flexShrink: 0, background: 'none', border: 'none', padding: '2px 0', color: '#ff00aa', fontSize: 12.5, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>Changer</button>
-      </div>
-    );
+    if (!principal) return null;
 
     // --- Outils : évalués avant tout (décision de Sylvain, 08/12/2026). En
     // circuit seulement s'ils sont réalisables ; difficiles ou pas encore
@@ -555,7 +707,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         aPart: uniques.filter((o) => renseignes.has(o.moduleId) && !reussi(o)),
       };
     };
-    const evaluation = (l: ElementSeance[]) => l.length > 0 && (
+    const evaluation = (l: ElementSeance[]) => false && l.length > 0 && (
       <div style={{ border: `1px dashed ${COULEURS.bordure}`, borderRadius: 12, padding: '10px 12px', margin: '8px 0' }}>
         <p style={{ fontSize: 12.5, color: COULEURS.texte, margin: '0 0 6px', fontWeight: 600 }}>Avant ton circuit : où en es-tu sur ces outils ?</p>
         {l.map((o) => (
@@ -684,11 +836,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
     return (
       <>
-        <MinuteurSeance />
-        {titreBloc('Ta cible', '#ff00aa', `≈ ${duree} min`)}
-        {resumeCible}
 
-        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
+        {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min · séance ≈ ${duree} min`)}
         {(() => {
           const r = routineEchauffement({ armure: enArmure, priorite: cycle?.axe ?? null, jour: Math.floor(Date.now() / 86400000) });
           const carte = (nom: string, detail: string, url: string | null) => (
@@ -750,7 +899,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const travailLibre = elements.filter((e) => !e.recuperation);
     return (
       <>
-        <MinuteurSeance />
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {travailLibre.map((e) => (
             <div key={e.moduleId} style={{ position: 'relative' }}>
@@ -874,34 +1022,19 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </div>
       )}
 
-      {modeChoisi === false ? (
-        // Arrivée : d'abord le type de séance ; le chrono vient ensuite.
-        <>
-          <p style={{ fontSize: 15, color: COULEURS.texte, margin: '8px 0 10px', fontWeight: 600 }}>Comment veux-tu t'entraîner aujourd'hui ?</p>
-          {([['amenagee', 'Aménagée', 'Construite autour de ton objectif du moment, avec des formats.'], ['libre', 'Libre', 'Tous les exercices de ton niveau, sans structure.']] as const).map(([m, titre, texte]) => (
-            <button key={m} type="button" onClick={() => setMode(m)}
-              style={{ display: 'block', width: '100%', textAlign: 'left', margin: '0 0 10px', padding: '14px 16px', borderRadius: 14, border: `1px solid ${m === 'amenagee' ? '#ff00aa' : COULEURS.bordure}`, background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}>
-              <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: COULEURS.texte }}>{titre}</span>
-              <span style={{ display: 'block', fontSize: 13, color: COULEURS.texteAtt, marginTop: 3 }}>{texte}</span>
-            </button>
-          ))}
-        </>
-      ) : modeChoisi === null ? null : (
-        <>
-          <div role="tablist" aria-label="Mode de séance" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, marginBottom: 12 }}>
-            {(['amenagee', 'libre'] as const).map((m) => (
-              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                style={{ flex: 1, minHeight: 40, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700,
-                  background: mode === m ? GRADIENT : 'transparent', color: mode === m ? 'white' : COULEURS.texteAtt }}>
-                {m === 'amenagee' ? 'Aménagée' : 'Libre'}
-              </button>
-            ))}
-          </div>
-          {mode === 'amenagee' ? renderAmenagee() : renderModeLibre()}
-        </>
-      )}
-
-      {modeChoisi && (mode === 'libre' || (cibleReglee && !cibleOuverte)) && (<>
+      <style dangerouslySetInnerHTML={{ __html: `
+        .question-arrivee { animation: question-arrivee 260ms ease-out; }
+        .question-aspiree { animation: question-aspiree 380ms ease-in forwards; pointer-events: none; }
+        .pastille-vive { animation: pastille-vive 700ms ease-out; }
+        @keyframes question-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        @keyframes question-aspiree { to { opacity: 0; transform: translateY(-40px) scale(0.12); } }
+        @keyframes pastille-vive { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,0,170,0.7); } 40% { transform: scale(1.12); } 100% { transform: scale(1); box-shadow: 0 0 0 12px rgba(255,0,170,0); } }
+        @media (prefers-reduced-motion: reduce) { .question-arrivee, .question-aspiree, .pastille-vive { animation-duration: 1ms; } }
+      ` }} />
+      {modeChoisi && renderPastilles()}
+      {questionActive && renderQuestion(questionActive)}
+      {modeChoisi && questionActive === null && (mode === 'amenagee' ? renderAmenagee() : renderModeLibre())}
+      {modeChoisi && questionActive === null && (mode === 'libre' || cibleReglee) && (<>
       {ajoutOuvert ? renderAjout() : (
         <button type="button" onClick={() => setAjoutOuvert(true)}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', marginTop: 12, minHeight: 46, borderRadius: 12, border: `1px dashed ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -1015,11 +1148,6 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
         </span>
         {fait && !ouvert && <span style={{ flexShrink: 0, fontSize: 12, color: '#00FF91', fontWeight: 600 }}>noté</span>}
       </button>
-      {!e.recuperation && (
-        <span style={{ marginRight: 2 }}>
-          <ControleEtat moduleId={e.moduleId} avecPriorite={!e.outilDe} taille={32} onMessage={(t) => setMessage((m) => ({ texte: t, n: (m?.n ?? 0) + 1 }))} />
-        </span>
-      )}
       <button type="button" onClick={onBasculer} aria-label={ouvert ? 'Fermer' : 'Ouvrir'} style={{ flexShrink: 0, background: 'none', border: 'none', padding: '10px 12px 10px 4px', cursor: 'pointer', lineHeight: 0 }}>
         {ouvert ? <ChevronDown size={18} color={COULEURS.texteFaible} /> : <ChevronRight size={18} color={COULEURS.texteFaible} />}
       </button>
@@ -1031,6 +1159,12 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
       {ouvert && (
         <div style={{ padding: '0 12px 12px' }}>
           {consigneVisible && <div style={{ marginBottom: 10 }}><FormatExercice element={e} autres={autres} isole={isole} defaut={defaut} /></div>}
+          {!e.recuperation && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}>
+              <span style={{ fontSize: 12, color: COULEURS.texteFaible }}>Où j'en suis</span>
+              <Voyants moduleId={e.moduleId} taille={18} onMessage={(t) => setMessage((m) => ({ texte: t, n: (m?.n ?? 0) + 1 }))} />
+            </div>
+          )}
           <div role="tablist" style={{ display: 'flex', gap: 6 }}>
             {onglets.map((o) => {
               const actif = o.id === panneau;
