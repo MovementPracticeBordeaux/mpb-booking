@@ -2980,11 +2980,15 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   const [enLecture, setEnLecture] = useState(false);
   const [avancement, setAvancement] = useState(0);
   const [pleinEcran, setPleinEcran] = useState(false);
-  // YouTube affiche un bandeau titre/chaîne quelques secondes après le
-  // début de la lecture, même avec controls=0 — on garde le cache maison
-  // visible un peu après le démarrage pour couvrir cette fenêtre, en plus
-  // de l'afficher systématiquement en pause.
+  // YouTube affiche un bandeau titre/chaîne au début de la lecture et en
+  // pause, même avec controls=0. Plutôt qu'un cache noir (Sylvain,
+  // 10/12/2026) : la vidéo démarre zoomée, ce qui sort le bandeau et le logo
+  // du cadre, puis se dézoome doucement après quelques secondes pour rendre
+  // toute l'image (les textes incrustés compris). En pause, elle se rezoome.
+  // Avant la première lecture : l'image d'aperçu de la vidéo et un bouton.
   const [cacheVisible, setCacheVisible] = useState(true);
+  const [dejaLue, setDejaLue] = useState(false);
+  const [zoome, setZoome] = useState(true);
   // Secours : si la lecture ne démarre pas après un appui (certains navigateurs
   // mobiles bloquent la lecture pilotée), on rend la main au lecteur YouTube
   // lui-même, pour qu'un appui direct sur la vidéo la lance.
@@ -2992,11 +2996,12 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   const attenteLecture = useRef<number | null>(null);
   useEffect(() => {
     if (enLecture && attenteLecture.current) { window.clearTimeout(attenteLecture.current); attenteLecture.current = null; }
-    if (natif) { setCacheVisible(false); return; }
-    if (!enLecture) { setCacheVisible(true); return; }
-    const t = window.setTimeout(() => setCacheVisible(false), 4200);
+    if (natif) { setCacheVisible(false); setZoome(false); return; }
+    if (!enLecture) { setZoome(true); return; }
+    setDejaLue(true); setCacheVisible(false);
+    const t = window.setTimeout(() => setZoome(false), 4200);
     return () => window.clearTimeout(t);
-  }, [enLecture]);
+  }, [enLecture, natif]);
 
   useEffect(() => {
     const onChange = () => setPleinEcran(document.fullscreenElement === boiteRef.current);
@@ -3077,18 +3082,17 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
         <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
           {id ? (
             <>
-              <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} onClick={basculerLecture} />
-              {/* Cache l'écran "pause" natif de YouTube (logo + icône
-                  partage) qui reste visible malgré pointer-events:none —
-                  affiché au chargement et à chaque pause, masqué dès que
-                  la lecture démarre réellement. */}
-              {cacheVisible && (
+              <div style={{ position: 'absolute', inset: 0, transform: zoome && !natif ? 'scale(1.25)' : 'none', transition: zoome ? 'transform 0.25s ease-out' : 'transform 1.4s ease-in-out' }}>
+                <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} onClick={basculerLecture} />
+              </div>
+              {/* Avant la première lecture : aperçu de la vidéo + bouton. */}
+              {cacheVisible && !dejaLue && (
                 <button
                   onClick={basculerLecture}
                   aria-label="Lecture"
-                  style={{ position: 'absolute', inset: 0, background: COULEURS.fond, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ position: 'absolute', inset: 0, background: `#000 url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center / cover no-repeat`, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
                   </span>
                 </button>
