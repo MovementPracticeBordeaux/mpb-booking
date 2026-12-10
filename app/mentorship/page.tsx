@@ -296,6 +296,10 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
 
   return (
     <main style={{ maxWidth: 900, margin: '0 auto', padding: 20 }}>
+      {/* Fond du Mentorat (Sylvain, 10/12/2026) : nuit sobre, léger halo violet
+          en haut et bleuté en bas, à la place du béton. */}
+      <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none',
+        background: 'radial-gradient(ellipse 90% 45% at 50% 0%, rgba(124,92,246,0.16), transparent 70%), radial-gradient(ellipse 80% 40% at 80% 100%, rgba(59,91,219,0.10), transparent 70%), #07080e' }} />
       <h1 style={{ fontFamily: POLICE_DISPLAY, fontSize: 'clamp(28px, 7vw, 40px)', letterSpacing: 0.5, marginBottom: 16 }}>
         LE <span style={GRADIENT_TEXTE}>MENTORAT</span>
       </h1>

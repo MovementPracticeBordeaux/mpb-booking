@@ -86,7 +86,7 @@ function EspaceMessages({ postIts }: { postIts: PostItType[] }) {
   );
   return (
     <section data-guide="messages" className={aVoir ? `${CLASSE_FLUX} mpb-espace-a-voir` : CLASSE_FLUX}
-      style={{ ['--neon' as string]: '#FF2D78', background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 10px', ...cadreNeon(COULEUR_ESPACE.messages, true) }}>
+      style={{ ['--neon' as string]: '#8B5CF6', borderRadius: 16, padding: '14px 14px 10px', ...cadreNeon(COULEUR_ESPACE.messages, true) }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
       {ouvert
         ? <PostIts items={postIts} entete={(nonLus) => entete(nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined)} />
