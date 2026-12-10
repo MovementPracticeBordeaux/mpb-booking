@@ -1509,7 +1509,8 @@ export default function ArbreCompetences({
                 action: () => document.querySelector('[data-guide="routines"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }] : []),
               ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
                 action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
-              { texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) },
+              // Pas de séance du jour tant que les routines ne sont pas travaillées (Sylvain, 10/12/2026).
+              ...(routinesPretes ? [{ texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) }] : []),
               { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
               ...((qcmFait || avecQcm.length === 0) && atteints.length > 0 ? [{ texte: aEnvoyer ? `Envoyer ma vidéo : ${aEnvoyer.ex.nom}` : 'Vidéo envoyée à Sylvain', fait: !aEnvoyer && videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
             ];

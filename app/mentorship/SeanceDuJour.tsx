@@ -9,7 +9,7 @@
 // s'il est fait, la séance est réussie.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X } from 'lucide-react';
+import { Timer, ChevronDown, ChevronRight, Play, PencilLine, Repeat, Info, Check, Plus, X, RotateCcw } from 'lucide-react';
 import { useSeancePerso, useModeSeance } from './ajouts-seance';
 import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
@@ -295,15 +295,22 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   );
   // Une section de la séance : un cadre, son titre en majuscules (même police
   // partout), ses infos à droite, tout son contenu à l'intérieur.
-  const section = (titre: string, couleur: string, contenu: ReactNode, detail?: string) => (
-    <section aria-label={titre} className={CLASSE_FLUX} style={{ ...cadreNeon(couleur), borderRadius: 16, padding: '12px 12px 14px', margin: '16px 0 0' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-        <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: couleur, textTransform: 'uppercase', letterSpacing: 0.5 }}>{titre}</span>
-        {detail && <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
-      </div>
-      {contenu}
-    </section>
-  );
+  // Chaque section se replie en touchant son titre (Sylvain, 10/12/2026).
+  const [replies, setReplies] = useState<Record<string, boolean>>({});
+  const section = (titre: string, couleur: string, contenu: ReactNode, detail?: string) => {
+    const replie = !!replies[titre];
+    return (
+      <section aria-label={titre} className={CLASSE_FLUX} style={{ ...cadreNeon(couleur), borderRadius: 16, padding: replie ? '12px' : '12px 12px 14px', margin: '16px 0 0' }}>
+        <button type="button" aria-expanded={!replie} aria-label={`${titre} : ${replie ? 'déplier' : 'replier'}`} onClick={() => setReplies((r) => ({ ...r, [titre]: !replie }))}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: replie ? 0 : 6, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+          <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: couleur, textTransform: 'uppercase', letterSpacing: 0.5 }}>{titre}</span>
+          {detail && <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
+          <ChevronDown size={18} color={COULEURS.texteAtt} style={{ flexShrink: 0, marginLeft: detail ? 0 : 'auto', transform: replie ? 'none' : 'rotate(180deg)' }} />
+        </button>
+        {!replie && contenu}
+      </section>
+    );
+  };
   const liste = (items: ReactNode[]) => <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{items}</div>;
 
   // Mode Aménagé (méthode de Sylvain, 06/12/2026) :
@@ -727,7 +734,13 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         </button>
         {reglageOuvert && (
           <div style={{ marginTop: 10 }}>
-            {rangee('Type de séance', <span style={{ fontSize: 14.5, color: COULEURS.texte, fontWeight: 600 }}>{mode === 'amenagee' ? 'Aménagée' : 'Libre'}</span>, lien('Changer', 'mode'))}
+            {rangee('Type de séance', (
+              <div role="radiogroup" aria-label="Type de séance" style={{ display: 'flex', gap: 6 }}>
+                {([['amenagee', 'Aménagée'], ['libre', 'Libre']] as const).map(([m, t]) => (
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} style={pastille(mode === m, '#ff00aa')}>{t}</button>
+                ))}
+              </div>
+            ))}
             {formats.map((f) => <div key={f.label}>{rangee(f.label, f.choix)}</div>)}
             {mode === 'amenagee' && rangee('Objectif et niveaux de compétences', (
               <>
@@ -737,26 +750,36 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
                   return (
                     <div key={o.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', opacity: deCote(o) ? 0.55 : 1 }}>
                       <Voyants moduleId={o.moduleId} taille={16} onMessage={(t) => setInfoVoyant({ id: o.moduleId, texte: t })} />
+                      <button type="button" aria-pressed={estP} aria-label={estP ? `${o.exercice.nom} : objectif du moment` : `Faire de ${o.exercice.nom} mon objectif du moment`}
+                        onClick={() => { if (!estP && !deCote(o)) basculerPrioritaire(o.moduleId); }}
+                        style={{ flexShrink: 0, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', cursor: deCote(o) ? 'default' : 'pointer', fontSize: 19, lineHeight: 1, color: estP ? '#FFC24B' : 'rgba(255,255,255,0.28)', padding: 0 }}>★</button>
                       <span style={{ minWidth: 0, flexGrow: 1, fontSize: 14, color: COULEURS.texte, fontWeight: estP ? 700 : 500 }}>
-                        {estP && <span style={{ color: '#FFC24B' }}>★ </span>}{o.exercice.nom}
-                        <span style={{ display: 'block', fontSize: 11.5, color: COULEURS.texteFaible, fontWeight: 500 }}>{estP ? 'Objectif du moment' : estC ? 'En complément' : deCote(o) ? 'Mis de côté' : ''}</span>
+                        {o.exercice.nom}
+                        {(estC || deCote(o)) && <span style={{ display: 'block', fontSize: 11.5, color: COULEURS.texteFaible, fontWeight: 500 }}>{estC ? 'En complément' : 'Mis de côté'}</span>}
                       </span>
                     </div>
                   );
                 })}
                 {infoVoyant && objectifsPlan.some((o) => o.moduleId === infoVoyant.id) && <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{infoVoyant.texte}</p>}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 16px', marginTop: 4 }}>
-                  {lien("Changer d'objectif", 'objectif')}
                   {lien('Compléments', 'complements')}
                   {outilsSeance.length > 0 && lien('Mes outils', 'outils')}
                 </div>
               </>
             ))}
             {rangee('Durée', (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14.5, color: COULEURS.texte, fontWeight: 600 }}>
-                <Timer size={15} color={couleurChrono} />{debutSeance === null ? `${formaterDuree(dureeMax)} · le chrono démarre à ton premier exercice` : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`}
-              </span>
-            ), lien('Régler', 'duree'))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" aria-label="Raccourcir la séance" onClick={() => setDureeMax(dureeMax - PAS_DUREE_MIN)} style={boutonRond}>−</button>
+                <strong style={{ minWidth: 56, textAlign: 'center', fontSize: 16, color: COULEURS.texte }}>{formaterDuree(dureeMax)}</strong>
+                <button type="button" aria-label="Allonger la séance" onClick={() => setDureeMax(dureeMax + PAS_DUREE_MIN)} style={boutonRond}>+</button>
+                {debutSeance !== null && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto', fontSize: 13.5, color: COULEURS.texte }}>
+                    <Timer size={15} color={couleurChrono} />{Math.min(ecouleSeance, 999)} min écoulées
+                    <button type="button" aria-label="Remettre le chrono à zéro" onClick={() => remettreChronoSeance()} style={{ ...boutonRond, width: 30, height: 30, minWidth: 30, minHeight: 30 }}><RotateCcw size={13} /></button>
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </section>

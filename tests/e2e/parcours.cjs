@@ -84,8 +84,7 @@ const fermerReglage = async () => {
 };
 const changerMode = async (m) => {
   await ouvrirReglage();
-  await page.getByRole('button', { name: 'Changer', exact: true }).first().click(); await page.waitForTimeout(400);
-  await page.getByRole('button', { name: new RegExp('^' + m) }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole('radiogroup', { name: 'Type de séance' }).getByRole('radio', { name: new RegExp('^' + m) }).click(); await page.waitForTimeout(600);
 };
 // Format : réglé dans « Réglage de ma séance » (pastille « Format : … » qui se déplie).
 const formatBloc = async (label, f) => {
@@ -248,7 +247,7 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.locator('input[inputmode]:visible').nth(1).fill('25');
     await page.getByRole('button', { name: '+ Ajouter' }).last().click(); await page.waitForTimeout(600);
     await voir(/Aujourd'hui · 2 séries/);
-    await voir(/\d+ \/ \d+ min/); // le chrono de séance a démarré tout seul
+    await voir(/\d+ \/ \d+ min|\d+ min écoulées/); // le chrono de séance a démarré tout seul
   });
   await etape('Retour de l’élève : « On repart comme la dernière fois ? »', async () => {
     await cliquer('← Accueil');
@@ -259,8 +258,16 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await voir(/Objectif du moment/i);
     // Revenir sur une réponse, puis toucher en dehors : la boîte se referme.
     await ouvrirReglage();
-    await page.getByRole('button', { name: 'Régler', exact: true }).click(); await page.waitForTimeout(400);
-    await voir('Durée de ta séance');
+    // Durée réglée directement dans sa ligne.
+    const avant = await page.getByRole('region', { name: 'Réglage de ma séance' }).innerText().catch(() => '');
+    await page.getByRole('button', { name: 'Allonger la séance' }).first().click(); await page.waitForTimeout(300);
+    const apres = await page.getByRole('region', { name: 'Réglage de ma séance' }).innerText().catch(() => '');
+    if (avant === apres) throw new Error('la durée ne change pas');
+    await page.getByRole('button', { name: 'Raccourcir la séance' }).first().click(); await page.waitForTimeout(300);
+    // Étoile : l'objectif du moment se choisit dans le réglage.
+    if (!(await page.getByRole('button', { name: /: objectif du moment$/ }).count())) throw new Error("pas d'étoile sur l'objectif du moment");
+    await page.getByRole('button', { name: 'Compléments', exact: true }).click(); await page.waitForTimeout(400);
+    await voir(/en complément/);
     await page.mouse.click(5, 300); await page.waitForTimeout(500);
     if (await page.getByRole('dialog').count()) throw new Error('la boîte ne se referme pas en touchant à côté');
   });
@@ -305,7 +312,12 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   });
   await etape('Feuille de route : séance et performances cochées', async () => {
     await page.getByRole('button', { name: /Accueil/ }).first().click(); await page.waitForTimeout(800);
-    await voir(/Fait : Faire ma séance du jour/); await voir(/Fait : Noter mes performances/);
+    await voir(/Fait : Noter mes performances/);
+    // Routines pas encore prêtes : pas de ligne « séance du jour ».
+    const routinesAFaire = await page.getByText(/Travailler les 3 routines fondamentales/).count();
+    const seance = await page.getByText(/Faire ma séance du jour/).count();
+    if (routinesAFaire && seance) throw new Error('séance du jour dans la feuille de route avant les routines');
+    if (!routinesAFaire) await voir(/Fait : Faire ma séance du jour/);
   });
 
   await ouvrir('armure');
@@ -392,6 +404,10 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.getByRole('group', { name: 'Échauffement' }).waitFor({ timeout: 15000 });
     await voir(/Routines fondamentales, au choix/i);
     await page.getByRole('button', { name: /Vidéo : Routine haut du corps 2/ }).waitFor({ timeout: 5000 });
+    // La section se replie en touchant son titre.
+    await page.getByRole('button', { name: /^(Circuit training|Ma séance) : replier/ }).first().click(); await page.waitForTimeout(300);
+    if (await page.getByRole('group', { name: 'Échauffement' }).count()) throw new Error('la section ne se replie pas');
+    await page.getByRole('button', { name: /^(Circuit training|Ma séance) : déplier/ }).first().click(); await page.waitForTimeout(300);
   });
   await etape('Arbre : niveau suivant flouté, non cliquable', async () => {
     await page.goto(BASE + '/mentorship', { waitUntil: 'networkidle' });
