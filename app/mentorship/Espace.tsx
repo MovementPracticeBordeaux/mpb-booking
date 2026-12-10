@@ -38,6 +38,17 @@ export const STYLE_CLIGNOTE = STYLE_CHARTE;
 
 // État d'un espace sur l'appareil : ouvert ou non, et ce qu'on a déjà vu.
 // « signature » résume son contenu : si elle change, il y a du nouveau.
+// Ouvre un espace de l'accueil et amène la page en face de lui (sous la barre du haut).
+export function ouvrirEspace(guide: string) {
+  window.dispatchEvent(new CustomEvent('mpb-ouvrir-espace', { detail: `mentorat-espace-${guide}` }));
+  window.setTimeout(() => {
+    const el = document.querySelector(`section[data-guide="${guide}"]`);
+    if (!el) return;
+    const haut = el.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: Math.max(0, haut), behavior: 'smooth' });
+  }, 80);
+}
+
 export function useEspace(cle: string, signature = '') {
   const [ouvert, setOuvert] = useState(false);
   const [vu, setVu] = useState<string | null>(null);
@@ -57,6 +68,16 @@ export function useEspace(cle: string, signature = '') {
     setVu(signature);
   }, [ouvert, signature, cle]);
   const basculer = () => setOuvert((o) => { try { localStorage.setItem(`${cle}-ouvert`, o ? '0' : '1'); } catch { /* idem */ } return !o; });
+  // Ouverture demandée d'ailleurs (feuille de route) : ouvrirEspace(cle).
+  useEffect(() => {
+    const surDemande = (ev: Event) => {
+      if ((ev as CustomEvent<string>).detail !== cle) return;
+      setOuvert(true);
+      try { localStorage.setItem(`${cle}-ouvert`, '1'); } catch { /* idem */ }
+    };
+    window.addEventListener('mpb-ouvrir-espace', surDemande);
+    return () => window.removeEventListener('mpb-ouvrir-espace', surDemande);
+  }, [cle]);
   // Clignote seulement s'il y a du nouveau depuis la dernière ouverture
   // (Sylvain, 10/12/2026) ; une signature vide = rien à signaler.
   const aVoir = !ouvert && vu !== null && signature !== '' && vu !== signature;

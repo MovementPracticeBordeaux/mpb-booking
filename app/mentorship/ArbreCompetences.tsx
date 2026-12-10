@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat, ChevronDown } from 'lucide-react';
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
-import { useEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
+import { useEspace, ouvrirEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { CADRE_VERRE_OPAQUE } from './charte';
 import { objectifCourt, type DetailsVideo } from './SeanceDuJour';
 import { useSeancePerso } from './ajouts-seance';
@@ -1509,7 +1509,7 @@ export default function ArbreCompetences({
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
               // Routines fondamentales : fortement recommandées avant l'Armure (jamais bloquantes).
               ...(!routinesPretes ? [{ texte: 'Travailler les 3 routines fondamentales', fait: false,
-                action: () => document.querySelector('[data-guide="routines"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }] : []),
+                action: () => ouvrirEspace('routines') }] : []),
               ...(avecQcm.length > 0 ? [{ texte: qcmFait ? 'Théorie lue et QCM réussi' : `Lire la théorie et réussir le QCM (${labelNoeud(qcmsEnAttente[0] ?? avecQcm[0])} niveau ${(qcmsEnAttente[0] ?? avecQcm[0]).niveau})`, fait: qcmFait,
                 action: () => { const n = qcmsEnAttente[0] ?? avecQcm[0]; entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); } }] : []),
               // Pas de séance du jour tant que les routines ne sont pas travaillées (Sylvain, 10/12/2026).
