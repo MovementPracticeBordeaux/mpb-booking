@@ -2980,28 +2980,18 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   const [enLecture, setEnLecture] = useState(false);
   const [avancement, setAvancement] = useState(0);
   const [pleinEcran, setPleinEcran] = useState(false);
-  // YouTube affiche un bandeau titre/chaîne au début de la lecture et en
-  // pause, même avec controls=0. Plutôt qu'un cache noir (Sylvain,
-  // 10/12/2026) : la vidéo démarre zoomée, ce qui sort le bandeau et le logo
-  // du cadre, puis se dézoome doucement après quelques secondes pour rendre
-  // toute l'image (les textes incrustés compris). En pause, elle se rezoome.
-  // Avant la première lecture : l'image d'aperçu de la vidéo et un bouton.
+  // YouTube affiche son habillage (titre, chaîne, logo, boutons) quelques
+  // secondes au démarrage et à chaque pause, même avec controls=0 ; le zoom
+  // ne suffisait pas à le cacher sur téléphone (Sylvain, 10/12/2026). On
+  // garde donc un cache, mais avec l'image d'aperçu de la vidéo (pas un écran
+  // noir) : bouton lecture en pause, anneau de chargement pendant les
+  // premières secondes de lecture, puis le cache s'efface en fondu.
   const [cacheVisible, setCacheVisible] = useState(true);
-  const [dejaLue, setDejaLue] = useState(false);
-  const [zoome, setZoome] = useState(true);
-  // Secours : si la lecture ne démarre pas après un appui (certains navigateurs
-  // mobiles bloquent la lecture pilotée), on rend la main au lecteur YouTube
-  // lui-même, pour qu'un appui direct sur la vidéo la lance.
-  const [natif, setNatif] = useState(false);
-  const attenteLecture = useRef<number | null>(null);
   useEffect(() => {
-    if (enLecture && attenteLecture.current) { window.clearTimeout(attenteLecture.current); attenteLecture.current = null; }
-    if (natif) { setCacheVisible(false); setZoome(false); return; }
-    if (!enLecture) { setZoome(true); return; }
-    setDejaLue(true); setCacheVisible(false);
-    const t = window.setTimeout(() => setZoome(false), 4200);
+    if (!enLecture) { setCacheVisible(true); return; }
+    const t = window.setTimeout(() => setCacheVisible(false), 3500);
     return () => window.clearTimeout(t);
-  }, [enLecture, natif]);
+  }, [enLecture]);
 
   useEffect(() => {
     const onChange = () => {
@@ -3073,7 +3063,6 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
     return () => {
       annule = true;
       window.clearInterval(intervalle);
-      if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
       try { playerRef.current?.destroy?.(); } catch {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3082,20 +3071,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   function basculerLecture() {
     const p = playerRef.current;
     if (!p) return;
-    if (enLecture) { p.pauseVideo(); return; }
-    p.playVideo();
-    if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
-    attenteLecture.current = window.setTimeout(() => {
-      attenteLecture.current = null;
-      // Seulement si la vidéo n'a vraiment pas démarré (ni en lecture, ni en
-      // chargement, ni en pause) : un chargement un peu long ne doit pas
-      // déclencher le secours, qui affiche l'habillage YouTube.
-      const etat = p.getPlayerState?.();
-      if (etat === -1 || etat === 5) {
-        try { p.getIframe().style.pointerEvents = 'auto'; } catch {}
-        setNatif(true);
-      }
-    }, 4000);
+    if (enLecture) p.pauseVideo(); else p.playVideo();
   }
 
   function chercher(e: React.MouseEvent<HTMLDivElement>) {
@@ -3117,31 +3093,28 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
           ...(pleinEcran ? { width: '100%', height: '100%', aspectRatio: 'auto', borderRadius: 0 } : {}), ...styleSimule }}>
           {id ? (
             <>
-              <div style={{ position: 'absolute', inset: 0, transform: zoome && !natif ? 'scale(1.25)' : 'none', transition: zoome ? 'transform 0.25s ease-out' : 'transform 1.4s ease-in-out' }}>
-                <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} onClick={basculerLecture} />
-              </div>
-              {/* Toucher la vidéo : lecture / pause (Sylvain, 10/12/2026). Un
-                  repère s'affiche brièvement au centre. */}
-              {!natif && dejaLue && (
-                <button type="button" onClick={basculerLecture} aria-label={enLecture ? 'Mettre la vidéo en pause' : 'Reprendre la vidéo'}
-                  style={{ position: 'absolute', inset: 0, bottom: 44, background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
-                  {!enLecture && (
-                    <span style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  )}
-                </button>
+              <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} />
+              {/* Toucher la vidéo : lecture / pause (Sylvain, 10/12/2026). */}
+              {!cacheVisible && (
+                <button type="button" onClick={basculerLecture} aria-label="Mettre la vidéo en pause"
+                  style={{ position: 'absolute', inset: 0, bottom: 44, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }} />
               )}
-              {/* Avant la première lecture : aperçu de la vidéo + bouton. */}
-              {cacheVisible && !dejaLue && (
+              {/* Cache : aperçu de la vidéo, bouton lecture en pause, anneau
+                  pendant le démarrage. */}
+              {cacheVisible && (
                 <button
                   onClick={basculerLecture}
                   aria-label="Lecture"
                   style={{ position: 'absolute', inset: 0, background: `#000 url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center / cover no-repeat`, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
-                  </span>
+                  {enLecture ? (
+                    <span aria-hidden style={{ width: 46, height: 46, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.25)', borderTopColor: '#fff', animation: 'mpbTourne 0.9s linear infinite' }} />
+                  ) : (
+                    <span style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+                    </span>
+                  )}
+                  <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbTourne { to { transform: rotate(360deg); } }' }} />
                 </button>
               )}
               <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '8px 10px', background: 'linear-gradient(transparent, rgba(0,0,0,0.8))', display: 'flex', alignItems: 'center', gap: 10 }}>
