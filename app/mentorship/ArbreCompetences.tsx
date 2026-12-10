@@ -3116,6 +3116,18 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
               <div style={{ position: 'absolute', inset: 0, transform: zoome && !natif ? 'scale(1.25)' : 'none', transition: zoome ? 'transform 0.25s ease-out' : 'transform 1.4s ease-in-out' }}>
                 <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} onClick={basculerLecture} />
               </div>
+              {/* Toucher la vidéo : lecture / pause (Sylvain, 10/12/2026). Un
+                  repère s'affiche brièvement au centre. */}
+              {!natif && dejaLue && (
+                <button type="button" onClick={basculerLecture} aria-label={enLecture ? 'Mettre la vidéo en pause' : 'Reprendre la vidéo'}
+                  style={{ position: 'absolute', inset: 0, bottom: 44, background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+                  {!enLecture && (
+                    <span style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+                    </span>
+                  )}
+                </button>
+              )}
               {/* Avant la première lecture : aperçu de la vidéo + bouton. */}
               {cacheVisible && !dejaLue && (
                 <button
