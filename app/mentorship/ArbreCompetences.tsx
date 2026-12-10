@@ -46,6 +46,7 @@ import PostIts, { type PostIt as PostItType } from './PostIts';
 import { motsDuCoach, brancheDelaissee, MOTS_DU_COACH_VALIDES, type DonneesCoach } from '@/lib/mentorship-coach';
 import { profilSolide, type BilanEntree, type Qualite } from '@/lib/mentorship-bilan-entree';
 import { jourParisAujourdhui, jourParis, XP_PRIORITE_TENUE } from '@/lib/mentorship-engagement';
+import { resultatsSemblentOk } from '@/lib/mentorship-validation';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { phraseDuJour } from '@/lib/mentorship-phrases';
 import { BIBLIOGRAPHIE, INTRO_BIBLIOGRAPHIE } from '@/lib/mentorship-bibliographie';
@@ -1499,6 +1500,10 @@ export default function ArbreCompetences({
             const auj = jourParisAujourdhui();
             const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
             const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
+            const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
+            const aEnvoyer = etape.flatMap((n) => exercicesAValider(n).map((ex) => ({ n, ex })))
+              .find(({ n, ex }) => statutExercice(n, ex) !== 'acquis' && statutExercice(n, ex) !== 'en_attente'
+                && resultatsSemblentOk(ex.critereValidation, perfsParModule.get(moduleIdExercice(n, ex)) ?? [], jourParis));
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
               // Routines fondamentales : fortement recommandées avant l'Armure (jamais bloquantes).
               ...(!routinesPretes ? [{ texte: 'Travailler les 3 routines fondamentales', fait: false,
@@ -1508,7 +1513,10 @@ export default function ArbreCompetences({
               // Pas de séance du jour tant que les routines ne sont pas travaillées (Sylvain, 10/12/2026).
               ...(routinesPretes ? [{ texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) }] : []),
               { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
-              // Envoyer sa vidéo : c'est l'élève qui décide quand (Sylvain, 10/12/2026), pas de ligne imposée.
+              // Envoyer sa vidéo (Sylvain, 10/12/2026) : proposé quand les résultats notés semblent
+              // atteindre le critère de validation ; c'est l'élève qui décide d'envoyer.
+              ...(aEnvoyer ? [{ texte: `Envoyer ma vidéo : ${aEnvoyer.ex.nom}`, fait: false, action: () => setSeanceOuverte(true) }]
+                : videoEnvoyee ? [{ texte: 'Vidéo envoyée à Sylvain', fait: true, action: () => setSeanceOuverte(true) }] : []),
             ];
             return (
               <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route" signature={lignes.some((l) => !l.fait) ? `${new Date().toDateString()}|${lignes.filter((l) => !l.fait).map((l) => l.texte).join('|')}` : ''}
