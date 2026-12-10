@@ -2980,59 +2980,39 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   const [enLecture, setEnLecture] = useState(false);
   const [avancement, setAvancement] = useState(0);
   const [pleinEcran, setPleinEcran] = useState(false);
-  // YouTube affiche son habillage (titre, chaîne, logo, boutons) quelques
-  // secondes au démarrage et à chaque pause, même avec controls=0 ; le zoom
-  // ne suffisait pas à le cacher sur téléphone (Sylvain, 10/12/2026). On
-  // garde donc un cache, mais avec l'image d'aperçu de la vidéo (pas un écran
-  // noir) : bouton lecture en pause, anneau de chargement pendant les
-  // premières secondes de lecture, puis le cache s'efface en fondu.
+  // YouTube affiche un bandeau titre/chaîne au début de la lecture et en
+  // pause, même avec controls=0. Plutôt qu'un cache noir (Sylvain,
+  // 10/12/2026) : la vidéo démarre zoomée, ce qui sort le bandeau et le logo
+  // du cadre, puis se dézoome doucement après quelques secondes pour rendre
+  // toute l'image (les textes incrustés compris). En pause, elle se rezoome.
+  // Avant la première lecture : l'image d'aperçu de la vidéo et un bouton.
   const [cacheVisible, setCacheVisible] = useState(true);
+  const [dejaLue, setDejaLue] = useState(false);
+  const [zoome, setZoome] = useState(true);
+  // Secours : si la lecture ne démarre pas après un appui (certains navigateurs
+  // mobiles bloquent la lecture pilotée), on rend la main au lecteur YouTube
+  // lui-même, pour qu'un appui direct sur la vidéo la lance.
+  const [natif, setNatif] = useState(false);
+  const attenteLecture = useRef<number | null>(null);
   useEffect(() => {
-    if (!enLecture) { setCacheVisible(true); return; }
-    const t = window.setTimeout(() => setCacheVisible(false), 3500);
+    if (enLecture && attenteLecture.current) { window.clearTimeout(attenteLecture.current); attenteLecture.current = null; }
+    if (natif) { setCacheVisible(false); setZoome(false); return; }
+    if (!enLecture) { setZoome(true); return; }
+    setDejaLue(true); setCacheVisible(false);
+    const t = window.setTimeout(() => setZoome(false), 4200);
     return () => window.clearTimeout(t);
-  }, [enLecture]);
+  }, [enLecture, natif]);
 
   useEffect(() => {
-    const onChange = () => {
-      const actif = document.fullscreenElement === boiteRef.current;
-      setPleinEcran(actif);
-      if (!actif) { try { (screen.orientation as ScreenOrientation & { unlock?: () => void }).unlock?.(); } catch {} }
-    };
+    const onChange = () => setPleinEcran(document.fullscreenElement === boiteRef.current);
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  // Plein écran en paysage (Sylvain, 10/12/2026) : plein écran du cadre puis
-  // verrouillage de l'orientation en paysage (Android). Là où le plein écran
-  // d'un élément n'existe pas (iPhone), plein écran simulé, tourné en
-  // paysage si le téléphone est tenu droit.
-  const [simule, setSimule] = useState(false);
-  const orientation = () => (typeof screen !== 'undefined' ? (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }) : undefined);
-  async function basculerPleinEcran() {
-    if (simule) { setSimule(false); return; }
-    if (document.fullscreenElement) {
-      try { orientation()?.unlock?.(); } catch {}
-      await document.exitFullscreen().catch(() => {});
-      return;
-    }
-    const boite = boiteRef.current;
-    if (boite?.requestFullscreen) {
-      try {
-        await boite.requestFullscreen({ navigationUI: 'hide' });
-        await orientation()?.lock?.('landscape').catch(() => {});
-        return;
-      } catch { /* on tente le plein écran simulé */ }
-    }
-    setSimule(true);
+  function basculerPleinEcran() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else boiteRef.current?.requestFullscreen();
   }
-  const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
-  const styleSimule: React.CSSProperties = simule
-    ? (portrait
-      ? { position: 'fixed', top: '50%', left: '50%', width: '100vh', height: '100vw', aspectRatio: 'auto', transform: 'translate(-50%, -50%) rotate(90deg)', zIndex: 60, borderRadius: 0 }
-      : { position: 'fixed', inset: 0, width: '100vw', height: '100vh', aspectRatio: 'auto', zIndex: 60, borderRadius: 0 })
-    : {};
-  const enPleinEcran = pleinEcran || simule;
 
   useEffect(() => {
     if (!id) return;
@@ -3063,6 +3043,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
     return () => {
       annule = true;
       window.clearInterval(intervalle);
+      if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
       try { playerRef.current?.destroy?.(); } catch {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3071,7 +3052,16 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   function basculerLecture() {
     const p = playerRef.current;
     if (!p) return;
-    if (enLecture) p.pauseVideo(); else p.playVideo();
+    if (enLecture) { p.pauseVideo(); return; }
+    p.playVideo();
+    if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
+    attenteLecture.current = window.setTimeout(() => {
+      attenteLecture.current = null;
+      if (p.getPlayerState?.() !== 1) {
+        try { p.getIframe().style.pointerEvents = 'auto'; } catch {}
+        setNatif(true);
+      }
+    }, 2500);
   }
 
   function chercher(e: React.MouseEvent<HTMLDivElement>) {
@@ -3089,32 +3079,22 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
           <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, fontWeight: 600 }}>{titre}</p>
           <button onClick={onFermer} aria-label="Fermer" style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, fontSize: 22, lineHeight: 1, cursor: 'pointer', padding: 4 }}>×</button>
         </div>
-        <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000',
-          ...(pleinEcran ? { width: '100%', height: '100%', aspectRatio: 'auto', borderRadius: 0 } : {}), ...styleSimule }}>
+        <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
           {id ? (
             <>
-              <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} />
-              {/* Toucher la vidéo : lecture / pause (Sylvain, 10/12/2026). */}
-              {!cacheVisible && (
-                <button type="button" onClick={basculerLecture} aria-label="Mettre la vidéo en pause"
-                  style={{ position: 'absolute', inset: 0, bottom: 44, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }} />
-              )}
-              {/* Cache : aperçu de la vidéo, bouton lecture en pause, anneau
-                  pendant le démarrage. */}
-              {cacheVisible && (
+              <div style={{ position: 'absolute', inset: 0, transform: zoome && !natif ? 'scale(1.25)' : 'none', transition: zoome ? 'transform 0.25s ease-out' : 'transform 1.4s ease-in-out' }}>
+                <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} onClick={basculerLecture} />
+              </div>
+              {/* Avant la première lecture : aperçu de la vidéo + bouton. */}
+              {cacheVisible && !dejaLue && (
                 <button
                   onClick={basculerLecture}
                   aria-label="Lecture"
                   style={{ position: 'absolute', inset: 0, background: `#000 url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center / cover no-repeat`, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  {enLecture ? (
-                    <span aria-hidden style={{ width: 46, height: 46, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.25)', borderTopColor: '#fff', animation: 'mpbTourne 0.9s linear infinite' }} />
-                  ) : (
-                    <span style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  )}
-                  <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbTourne { to { transform: rotate(360deg); } }' }} />
+                  <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+                  </span>
                 </button>
               )}
               <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '8px 10px', background: 'linear-gradient(transparent, rgba(0,0,0,0.8))', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -3128,8 +3108,8 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
                 <div onClick={chercher} style={{ flexGrow: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}>
                   <div style={{ height: '100%', width: `${avancement * 100}%`, borderRadius: 2, background: '#f0a' }} />
                 </div>
-                <button onClick={() => void basculerPleinEcran()} aria-label={enPleinEcran ? 'Quitter le plein écran' : 'Plein écran'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
-                  {enPleinEcran ? (
+                <button onClick={basculerPleinEcran} aria-label={pleinEcran ? 'Quitter le plein écran' : 'Plein écran'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
+                  {pleinEcran ? (
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                       <path d="M9 4v3a2 2 0 01-2 2H4M20 9h-3a2 2 0 01-2-2V4M15 20v-3a2 2 0 012-2h3M4 15h3a2 2 0 012 2v3" />
                     </svg>
