@@ -45,7 +45,7 @@ export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
     // CLASSE_FLUX pour l'animation). Les symboles gardent leur couleur.
     void adoucir;
     return {
-      border: '1.5px solid transparent',
+      border: '1px solid transparent',
       background: `linear-gradient(${FOND_ESPACE}, ${FOND_ESPACE}) padding-box, linear-gradient(120deg, #FF2D78, #8B5CF6, #FF00BE, #8B5CF6, #FF2D78) border-box`,
       backgroundSize: '100% 100%, 300% 300%',
       boxShadow: '0 0 10px #8B5CF62e, 0 0 18px #FF2D781c',
