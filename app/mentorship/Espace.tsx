@@ -40,15 +40,31 @@ function adoucir(hex: string, part = 0.35): string {
 export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
   // fin : cadres des espaces de l'accueil (plus discrets que ceux de la séance).
   if (fin) {
-    // Teinte de la charte, adoucie (moins fluo) : mélange avec un gris bleuté.
-    const c = adoucir(couleur);
-    return { border: `1px solid ${c}aa`, boxShadow: `0 0 7px ${c}40, 0 0 14px ${c}1a, inset 0 0 6px ${c}18` };
+    // Accueil (Sylvain, 10/12/2026) : même cadre pour toutes les sections, un
+    // dégradé rose -> violet de la charte qui fluctue lentement (classe
+    // CLASSE_FLUX pour l'animation). Les symboles gardent leur couleur.
+    void adoucir;
+    return {
+      border: '1.5px solid transparent',
+      background: `linear-gradient(${FOND_ESPACE}, ${FOND_ESPACE}) padding-box, linear-gradient(120deg, #FF2D78, #8B5CF6, #FF00BE, #8B5CF6, #FF2D78) border-box`,
+      backgroundSize: '100% 100%, 300% 300%',
+      boxShadow: '0 0 10px #8B5CF62e, 0 0 18px #FF2D781c',
+    };
   }
   return { border: `2px solid ${couleur}cc`, boxShadow: `0 0 10px ${couleur}70, 0 0 22px ${couleur}30, inset 0 0 10px ${couleur}26` };
 }
 
-// Clignotement d'un espace à voir (jamais ouvert, ou du nouveau dedans).
+// Fond opaque des espaces (le bleu nuit translucide posé sur le fond de page).
+const FOND_ESPACE = '#0c1729';
+export const CLASSE_FLUX = 'mpb-cadre-flux';
+
+// Clignotement d'un espace à voir (jamais ouvert, ou du nouveau dedans) et
+// dégradé mouvant des cadres de l'accueil.
 export const STYLE_CLIGNOTE = `
+  @keyframes mpbCadreFlux { 0%, 100% { background-position: 0 0, 0% 50%; } 50% { background-position: 0 0, 100% 50%; } }
+  .mpb-cadre-flux { animation: mpbCadreFlux 9s ease-in-out infinite; }
+  .mpb-cadre-flux.mpb-espace-a-voir { animation: mpbCadreFlux 9s ease-in-out infinite, mpbEspaceClignote 1.6s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .mpb-cadre-flux, .mpb-cadre-flux.mpb-espace-a-voir { animation: none; } }
   @keyframes mpbEspaceClignote { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.9) drop-shadow(0 0 8px var(--neon)); } }
   .mpb-espace-a-voir { animation: mpbEspaceClignote 1.6s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .mpb-espace-a-voir { animation: none; } }
@@ -78,8 +94,8 @@ export function useEspace(cle: string, signature = '') {
 export function Espace({ icone, couleur, titre, badge, children, guide, signature }: { icone: ReactNode; couleur: string; titre: string; badge?: ReactNode; children: ReactNode; guide?: string; signature?: string }) {
   const { ouvert, basculer, aVoir } = useEspace(`mentorat-espace-${guide ?? titre}`, signature);
   return (
-    <section data-guide={guide} className={aVoir ? 'mpb-espace-a-voir' : undefined}
-      style={{ ['--neon' as string]: couleur, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 16px', ...cadreNeon(couleur, true) }}>
+    <section data-guide={guide} className={aVoir ? `${CLASSE_FLUX} mpb-espace-a-voir` : CLASSE_FLUX}
+      style={{ ['--neon' as string]: '#FF2D78', background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 16px', ...cadreNeon(couleur, true) }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
       <button type="button" aria-expanded={ouvert} onClick={basculer} aria-label={`${titre} : ${ouvert ? 'replier' : 'déplier'}${aVoir ? ' (à voir)' : ''}`}
         style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>

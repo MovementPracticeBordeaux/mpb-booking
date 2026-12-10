@@ -4,7 +4,7 @@ import { useState, useMemo, useRef, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat, ChevronDown } from 'lucide-react';
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
-import { useEspace, cadreNeon, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
+import { useEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -85,8 +85,8 @@ function EspaceMessages({ postIts }: { postIts: PostItType[] }) {
     </button>
   );
   return (
-    <section data-guide="messages" className={aVoir ? 'mpb-espace-a-voir' : undefined}
-      style={{ ['--neon' as string]: COULEUR_ESPACE.messages, background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 10px', ...cadreNeon(COULEUR_ESPACE.messages, true) }}>
+    <section data-guide="messages" className={aVoir ? `${CLASSE_FLUX} mpb-espace-a-voir` : CLASSE_FLUX}
+      style={{ ['--neon' as string]: '#FF2D78', background: 'rgba(12,32,64,0.55)', borderRadius: 16, padding: '14px 14px 10px', ...cadreNeon(COULEUR_ESPACE.messages, true) }}>
       <style dangerouslySetInnerHTML={{ __html: STYLE_CLIGNOTE }} />
       {ouvert
         ? <PostIts items={postIts} entete={(nonLus) => entete(nonLus > 0 ? <Pastille couleur={COULEUR_ESPACE.messages}>{nonLus} nouveau{nonLus > 1 ? 'x' : ''}</Pastille> : undefined)} />
