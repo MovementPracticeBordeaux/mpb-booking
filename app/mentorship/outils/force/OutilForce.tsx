@@ -1,4 +1,5 @@
 'use client';
+import { CADRE_VERRE, CLASSE_VERRE } from '../../charte';
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
@@ -152,7 +153,7 @@ function MinuteurEMOM() {
   );
 
   return (
-    <section style={{ marginBottom: 32, border: `1px solid ${COULEURS.bordure}`, borderRadius: 14, padding: 20, background: COULEURS.surface }}>
+    <section className={CLASSE_VERRE} style={{ marginBottom: 32, ...CADRE_VERRE, borderRadius: 14, padding: 20 }}>
       <h2 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 16px' }}>Minuteur EMOM / intervalles</h2>
 
       {!enCours && !termine ? (

@@ -2,8 +2,8 @@
 
 // Petits éléments d'interface partagés par les interactions de l'élève dans la
 // séance (format, ressenti, chrono 40/90, blocage, test des maximums), pour
-// une présentation homogène avec la charte du Mentorat : cadres bleu nuit
-// (#0C2040, bordure #0C3561), magenta #FF00BE, cyan #029FD6, vert #00FF91,
+// une présentation homogène avec la charte du Mentorat : cadres nuit sobres
+// (surface #12131b, trait argenté translucide — Sylvain, 10/12/2026), magenta #FF00BE, cyan #029FD6, vert #00FF91,
 // dégradé du site pour l'action principale, icônes lucide.
 
 import type { CSSProperties, ReactNode } from 'react';
@@ -11,8 +11,8 @@ import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { COULEURS, GRADIENT } from '@/lib/theme';
 
 export const CHARTE = {
-  bleuNuit: '#0C2040',
-  bleuInterface: '#0C3561',
+  bleuNuit: '#12131b',
+  bleuInterface: 'rgba(220,215,255,0.16)',
   magenta: '#FF00BE',
   cyan: '#029FD6',
   vert: '#00FF91',

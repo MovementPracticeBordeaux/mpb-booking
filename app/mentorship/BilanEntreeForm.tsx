@@ -1,4 +1,5 @@
 'use client';
+import { CADRE_VERRE, CLASSE_VERRE } from './charte';
 
 // Bilan d'entrée : quelques questions à la première ouverture du Mentorat
 // (modifiable ensuite). Il oriente les priorités proposées et informe Sylvain.
@@ -29,7 +30,7 @@ export default function BilanEntreeForm({ initial, onAnnuler }: { initial?: Bila
   );
 
   return (
-    <form action={enregistrerBilan} style={{ background: '#0C2040', border: '1px solid #029FD6', borderRadius: 16, padding: '18px 18px 20px' }}>
+    <form action={enregistrerBilan} className={CLASSE_VERRE} style={{ ...CADRE_VERRE, borderRadius: 16, padding: '18px 18px 20px' }}>
       <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, letterSpacing: 0.3, margin: '0 0 4px', color: COULEURS.texte }}>{initial ? 'Mon bilan' : 'Faisons connaissance'}</p>
       <p style={{ fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.55, margin: 0 }}>
         Quelques questions, une minute. Tes réponses servent à te proposer le travail adapté à ton niveau, et Sylvain les lit pour mieux t'accompagner. Tu pourras les modifier plus tard.

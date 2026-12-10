@@ -3,7 +3,7 @@
 // isolées et à maîtriser avant d'attaquer l'Armure, puis à piocher pour
 // adapter l'échauffement. Fortement recommandées, jamais bloquantes.
 import { useState } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Repeat } from 'lucide-react';
 import { COULEURS } from '@/lib/theme';
 import { Voyants, useFormats, estReussi } from './Formats';
 import { ROUTINES_FONDAMENTALES, idRoutine } from '@/lib/mentorship-seance';
@@ -49,21 +49,32 @@ export function RoutinesFondamentales({ onOuvrirVideo }: { onOuvrirVideo: (url: 
   );
 }
 
-// Échauffement : les routines à piocher. Aucune n'est conseillée : c'est
-// l'élève qui choisit (Sylvain, 09/12/2026).
+// Échauffement : les routines à piocher, rangées routine par routine (une
+// ligne chacune, ses parties en boutons). Aucune n'est conseillée : c'est
+// l'élève qui choisit (Sylvain, 09-10/12/2026).
 export function RoutinesAPiocher({ onOuvrirVideo }: { onOuvrirVideo: (url: string, titre: string) => void }) {
   return (
-    <div style={{ margin: '6px 0 2px' }}>
-      <p style={{ margin: '0 0 6px', fontSize: 12.5, color: COULEURS.texteAtt }}>Puis pioche dans tes routines selon le travail du jour :</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {ROUTINES_FONDAMENTALES.flatMap((r) => r.videos.map((v) => (
-          <button key={v.videoUrl} type="button" onClick={() => onOuvrirVideo(v.videoUrl, v.nom)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '6px 12px 6px 9px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
-              border: `1px solid ${COULEUR_ROUTINES}66`, background: 'transparent', color: COULEURS.texte }}>
-            <Play size={13} color={COULEUR_ROUTINES} /> {v.nom}
-          </button>
-        )))}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      {ROUTINES_FONDAMENTALES.map((r, k) => (
+        <div key={r.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: k === 0 ? 'none' : `1px solid ${COULEURS.bordure}` }}>
+          <span aria-hidden style={{ flexShrink: 0, width: 30, height: 30, borderRadius: '50%', border: `1.5px solid ${COULEUR_ROUTINES}`, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+            <Repeat size={14} color={COULEUR_ROUTINES} />
+          </span>
+          <div style={{ minWidth: 0, flexGrow: 1 }}>
+            <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: COULEURS.texte }}>{r.nom.replace(/^Routine /, '').replace(/^./, (c) => c.toUpperCase())}</span>
+            <span style={{ display: 'block', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.4 }}>{r.role}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {r.videos.map((v, n) => (
+                <button key={v.videoUrl} type="button" onClick={() => onOuvrirVideo(v.videoUrl, v.nom)} aria-label={`Vidéo : ${v.nom}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '4px 12px 4px 9px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
+                    border: `1px solid ${COULEUR_ROUTINES}66`, background: 'transparent', color: COULEURS.texte }}>
+                  <Play size={12} color={COULEUR_ROUTINES} fill={COULEUR_ROUTINES} /> {r.videos.length > 1 ? `Partie ${n + 1}` : 'Vidéo'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

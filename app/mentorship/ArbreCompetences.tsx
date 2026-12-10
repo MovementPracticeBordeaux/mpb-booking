@@ -310,9 +310,10 @@ const MAGENTA = '#E51CBA';
 const MAGENTA_NEON = '#FF00BE';
 const CYAN = '#029FD6';
 const VERT_VALIDATION = '#00FF91';
-const BLEU_NUIT = '#0C2040';
-const BLEU_INTERFACE = '#0C3561';
-const BORDURE_PANNEAU = '#0C3561';
+// Charte sobre (Sylvain, 10/12/2026) : surfaces nuit, traits argentés translucides.
+const BLEU_NUIT = '#12131b';
+const BLEU_INTERFACE = 'rgba(220,215,255,0.16)';
+const BORDURE_PANNEAU = 'rgba(220,215,255,0.14)';
 
 const PALIER_LABEL: Record<PalierFlamme, string> = {
   aucune: '', normal: 'Normal', epique: 'Épique', legendaire: 'Légendaire', mythique: 'Mythique',
@@ -2000,7 +2001,7 @@ export default function ArbreCompetences({
                                   {qcmABloquer && (
                                     <BandeauQCMRequis couleur={couleur} onPasserQCM={() => setOngletNoeud('theorie')} />
                                   )}
-                                  <div style={{ background: 'transparent', border: `1px solid ${BORDURE_PANNEAU}`, borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                                  <div className={CLASSE_FLUX} style={{ ...cadreNeon(), borderRadius: 14, padding: 14, marginBottom: 14 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                         <span style={{
@@ -2059,7 +2060,7 @@ export default function ArbreCompetences({
                                   </div>
 
                                   {exercicesRecupCumules.length > 0 && (
-                                    <div style={{ background: 'transparent', border: `1px solid #029FD666`, borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                                    <div className={CLASSE_FLUX} style={{ ...cadreNeon(), borderRadius: 14, padding: 14, marginBottom: 14 }}>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                                         <span style={{
                                           flexShrink: 0, width: 44, height: 44, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -2090,7 +2091,7 @@ export default function ArbreCompetences({
                               </div>
                             )}
 
-                            <div style={{ background: 'transparent', border: `1px solid ${BORDURE_PANNEAU}`, borderRadius: 14, padding: 14, marginTop: 14 }}>
+                            <div className={CLASSE_FLUX} style={{ ...cadreNeon(), borderRadius: 14, padding: 14, marginTop: 14 }}>
                               <button
                                 type="button" onClick={() => setAvantApresOuvert((o) => !o)}
                                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
@@ -3110,7 +3111,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
 // l'onglet Théorie.
 function BandeauQCMRequis({ couleur, onPasserQCM }: { couleur: string; onPasserQCM: () => void }) {
   return (
-    <div style={{ border: `1px solid ${couleur}66`, background: `${couleur}12`, borderRadius: 14, padding: '12px 14px', marginBottom: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+    <div className={CLASSE_FLUX} style={{ ...cadreNeon(), borderRadius: 14, padding: '12px 14px', marginBottom: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
       <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, lineHeight: 1.5, flex: '1 1 220px' }}>
         🔒 <strong>Envoi des vidéos verrouillé.</strong> Lis la théorie puis réussis le QCM de ce niveau pour pouvoir soumettre tes exercices.
       </p>
@@ -3177,7 +3178,7 @@ function BlocQCM({
     );
   }
   return (
-    <form onSubmit={valider} style={{ marginTop: 22, border: `1px solid ${couleur}66`, borderRadius: 14, padding: '16px 16px 14px' }}>
+    <form onSubmit={valider} className={CLASSE_FLUX} style={{ marginTop: 22, ...cadreNeon(), borderRadius: 14, padding: '16px 16px 14px' }}>
       <p style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: couleur }}>QCM du niveau</p>
       <p style={{ margin: '0 0 14px', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.5 }}>
         Toutes les réponses se trouvent dans la théorie. Il faut au moins 80 % de bonnes réponses pour débloquer l'envoi de tes vidéos. Tu peux retenter autant de fois que tu veux.

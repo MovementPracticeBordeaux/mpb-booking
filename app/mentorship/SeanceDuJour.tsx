@@ -28,7 +28,7 @@ import { BoutonBlocage } from './Blocages';
 import { FormatExercice, CircuitSeance, useFormats, Voyants, styleVoyant, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
 import { RoutinesAPiocher } from './RoutinesFondamentales';
-import { cadreNeon } from './Espace';
+import { cadreNeon, CLASSE_FLUX } from './Espace';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
 // lisible, l'élève les ouvre quand il en a besoin.
@@ -296,7 +296,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   // Une section de la séance : un cadre, son titre en majuscules (même police
   // partout), ses infos à droite, tout son contenu à l'intérieur.
   const section = (titre: string, couleur: string, contenu: ReactNode, detail?: string) => (
-    <section aria-label={titre} style={{ ...cadreNeon(couleur), borderRadius: 16, padding: '12px 12px 14px', margin: '16px 0 0' }}>
+    <section aria-label={titre} className={CLASSE_FLUX} style={{ ...cadreNeon(couleur), borderRadius: 16, padding: '12px 12px 14px', margin: '16px 0 0' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
         <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, color: couleur, textTransform: 'uppercase', letterSpacing: 0.5 }}>{titre}</span>
         {detail && <span style={{ marginLeft: 'auto', fontSize: 12, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
@@ -585,8 +585,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     return () => { clearTimeout(t); document.removeEventListener('pointerdown', fermer); };
   }, [modification]);
   const boiteQuestion = (q: Question, titre: string, contenu: ReactNode, detail?: string) => (
-    <div key={q} ref={refQuestion} role="dialog" aria-label={titre} className={aspiree === q ? 'question-aspiree' : 'question-arrivee'}
-      style={{ border: '1px solid #ff00aa88', borderRadius: 16, padding: '14px 14px 16px', margin: '4px 0 12px', background: 'rgba(255,0,170,0.05)', transformOrigin: 'top left' }}>
+    <div key={q} ref={refQuestion} role="dialog" aria-label={titre} className={`${CLASSE_FLUX} ${aspiree === q ? 'question-aspiree' : 'question-arrivee'}`}
+      style={{ ...cadreNeon(), borderRadius: 16, padding: '14px 14px 16px', margin: '4px 0 12px', transformOrigin: 'top left' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
         <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: COULEURS.texte, lineHeight: 1.35 }}>{titre}</p>
         {detail && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COULEURS.texteFaible, whiteSpace: 'nowrap' }}>{detail}</span>}
@@ -716,7 +716,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const resume = [mode === 'amenagee' ? 'Aménagée' : 'Libre', mode === 'amenagee' && principal ? `★ ${principal.exercice.nom}` : null, resumeFormat ?? null,
       debutSeance === null ? formaterDuree(dureeMax) : `${Math.min(ecouleSeance, 999)} / ${dureeMax} min`].filter(Boolean).join(' · ');
     return (
-      <section aria-label="Réglage de ma séance" style={{ ...cadreNeon('#ff00aa'), borderRadius: 16, padding: '12px 12px', margin: '16px 0 0' }}>
+      <section aria-label="Réglage de ma séance" className={CLASSE_FLUX} style={{ ...cadreNeon('#ff00aa'), borderRadius: 16, padding: '12px 12px', margin: '16px 0 0' }}>
         <button type="button" aria-expanded={reglageOuvert} onClick={() => setReglageOuvert((o) => !o)}
           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
           <span style={{ minWidth: 0, flexGrow: 1 }}>
@@ -958,11 +958,16 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
         {/* La séance proposée : échauffement, circuit training, compléments. */}
         {section(aCircuit ? 'Circuit training' : 'Ma séance', '#00FF91', <>
-          {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
-          {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? "D'abord : articulations et corps entier" : "D'abord : articulations et corps entier (vidéo bientôt disponible)", ECHAUFFEMENT_GENERAL.videoUrl)}
-          {/* Routines fondamentales : à piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
-          <RoutinesAPiocher onOuvrirVideo={onOuvrirVideo} />
-          <div style={{ height: 10 }} />
+          {/* Sous-section Échauffement (Sylvain, 10/12/2026) : 1. général, 2. routines
+              fondamentales au choix, rangées routine par routine. */}
+          <div role="group" aria-label="Échauffement" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.025)', borderRadius: 12, padding: '0 12px 6px', margin: '12px 0 8px' }}>
+            {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
+            <p style={{ margin: '0 0 2px', fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>1 · Général</p>
+            {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? 'Articulations et corps entier' : 'Articulations et corps entier (vidéo bientôt disponible)', ECHAUFFEMENT_GENERAL.videoUrl)}
+            <p style={{ margin: '10px 0 2px', fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>2 · Routines fondamentales, au choix</p>
+            {/* À piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
+            <RoutinesAPiocher onOuvrirVideo={onOuvrirVideo} />
+          </div>
           {blocObjectif}
           {blocCircuit}
           {blocSecondaires}

@@ -389,7 +389,9 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   await etape('Séance branches : échauffement routine et blocs', async () => {
     await cliquer('Séance du jour', { exact: true });
     await fixerCible();
-    await voir(/Routine (haut|bas) du corps|Routine matinale/);
+    await page.getByRole('group', { name: 'Échauffement' }).waitFor({ timeout: 15000 });
+    await voir(/Routines fondamentales, au choix/i);
+    await page.getByRole('button', { name: /Vidéo : Routine haut du corps 2/ }).waitFor({ timeout: 5000 });
   });
   await etape('Arbre : niveau suivant flouté, non cliquable', async () => {
     await page.goto(BASE + '/mentorship', { waitUntil: 'networkidle' });

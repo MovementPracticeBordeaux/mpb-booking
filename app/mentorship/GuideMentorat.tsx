@@ -1,4 +1,5 @@
 'use client';
+import { CADRE_VERRE_OPAQUE } from './charte';
 
 // Visite guidée du Mentorat : affichée automatiquement à la première
 // ouverture (mémorisée sur l'appareil), relançable avec le bouton « Guide ».
@@ -14,58 +15,63 @@ export const CLE_GUIDE_VU = 'mentorat-guide-vu';
 
 type Etape = { cible?: string; titre: string; texte: string };
 
-// Écrit pour quelqu'un qui découvre tout : chaque mot propre au Mentorat
-// (niveau, Armure, branche, QCM, essentiel, XP) est expliqué la première fois.
-// Les étapes suivent l'écran d'accueil de haut en bas, puis la barre du bas,
-// et se terminent par les trois premières choses à faire.
+// Écrit pour quelqu'un qui ne connaît rien à la plateforme (Sylvain,
+// 10/12/2026) : à quoi sert chaque endroit et dans quel ordre s'en servir.
+// Le guide explique la plateforme, pas la méthode : le détail des formats
+// d'entraînement est dans la Théorie. Les étapes suivent l'accueil de haut en
+// bas, puis la barre du bas, et finissent par les premières choses à faire.
 function etapes(branchesOuvertes: boolean): Etape[] {
   return [
     {
       titre: 'Bienvenue dans ton Mentorat',
-      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme. Tu avances étape par étape, et Sylvain valide chaque étape en regardant une vidéo de toi. L'accueil est rangé en cinq espaces : Feuille de route, Routines fondamentales, Entraînement, Progression et Messages. Ce guide t'en fait faire le tour.",
+      texte: "Le Mentorat est ton programme d'entraînement guidé, à suivre à ton rythme, niveau par niveau. Ce guide te montre où se trouve chaque chose et comment t'en servir. Tu peux le relancer à tout moment avec le bouton « ? Guide ».",
+    },
+    {
+      titre: 'Comment on avance',
+      texte: "Chaque niveau contient quelques exercices, chacun avec un objectif à atteindre, plus une théorie et un QCM. Pour valider un niveau :\n1. Lis sa théorie et réussis son QCM (80 %, autant d'essais que tu veux).\n2. Entraîne-toi avec ta séance du jour jusqu'à atteindre l'objectif de chaque exercice.\n3. Envoie ta vidéo depuis l'exercice. Sylvain te répond : validé, ou à retravailler.",
     },
     {
       cible: 'feuille',
-      titre: 'Feuille de route',
-      texte: "Ce qu'il y a à faire aujourd'hui : la théorie et le QCM, ta séance, tes performances, ta vidéo. Les cases se cochent toutes seules quand c'est fait. Touche une ligne pour y aller.",
+      titre: "L'accueil",
+      texte: "L'accueil est rangé en sections. Touche le titre d'une section pour l'ouvrir ou la refermer. Une section qui clignote a quelque chose de nouveau à te montrer.\nLa première, la Feuille de route, liste ce qu'il te reste à faire. Les lignes se cochent toutes seules ; touche une ligne pour y aller.",
     },
     {
       cible: 'routines',
       titre: 'Routines fondamentales',
-      texte: "Trois routines : bas du corps (prépare et améliore le squat), haut du corps (prépare la ceinture scapulaire et les poignets pour la locomotion, les figures et la calisthénie) et colonne vertébrale (pour sa santé). À travailler isolées et à maîtriser avant d'attaquer l'Armure : 3 à 5 fois par semaine, plusieurs heures de pratique ; vise le voyant orange, au mieux le vert. Ensuite, pioches-y pour adapter ton échauffement.",
+      texte: "Trois routines de préparation : bas du corps, haut du corps et colonne vertébrale. Il est fortement recommandé de les travailler et de les maîtriser avant d'attaquer l'Armure Organique. Indique où tu en es avec les voyants. Tu les retrouves ensuite dans l'échauffement de chaque séance.",
     },
     {
       cible: 'seance',
       titre: 'Entraînement',
-      texte: (branchesOuvertes ? "Chaque jour, choisis d'abord ta priorité : la branche sur laquelle tu mets l'accent. Puis " : '')
-        + "touche « Séance du jour » : le site te prépare une séance avec les exercices de ton étape.\n• Deux modes : Aménagée (organisée pour ton objectif, avec des formats) ou Libre (sans structure, comme dans l'arbre).\n• En séance libre, « + » ajoute jusqu'à 3 exercices de tes niveaux ouverts.\n• En Aménagée, allume d'abord un voyant pour chaque exercice : rouge difficile, orange réalisable, vert maîtrisé (touche un voyant pour voir ce qu'il veut dire). Fais pareil pour leurs outils avant le circuit. Puis choisis ton objectif du moment (★) et jusqu'à 2 exercices en complément : ils restent en place jusqu'à ce que tu les changes.\n• La séance se construit autour de ton objectif du moment : difficile, en 40/90 dès que quelques répétitions passent, avec ses outils en circuit ; réalisable, en 40/90 ou en séries, avec tes compléments en circuit (seulement s'ils sont réalisables), en 40/90 ou en séries.\n• Chaque question répondue devient une pastille en haut de ta séance : touche-la pour changer ta réponse.\n• Le chrono de séance démarre tout seul quand tu lances ton premier format ou notes tes premières répétitions.\n• Le circuit se modifie dans sa carte (menu « Modifier le circuit ») : remplacer, retirer, ajouter.\n• Touche un exercice pour l'ouvrir : sa consigne, puis Vidéo, Noter, Détails. Note série par série, ou plusieurs d'un coup.\n« Pour le plaisir » regroupe les exercices que tu as aimés (♥).",
+      texte: (branchesOuvertes ? "Choisis d'abord ta priorité du jour. Puis touche « Séance du jour ». " : "Touche « Séance du jour ». ")
+        + "Quelques questions courtes règlent ta séance :\n• Aménagée (construite autour de ton objectif) ou Libre (tu pratiques comme tu veux).\n• Où tu en es sur chaque exercice, avec trois voyants : rouge difficile, orange réalisable, vert maîtrisé.\n• Ton objectif du moment (★).\nTes réponses restent en place d'une séance à l'autre ; tu les modifies dans « Réglage de ma séance ».\nEnsuite, suis la séance de haut en bas : échauffement, exercices, récupération. Touche un exercice pour voir sa vidéo et noter ce que tu as fait. Les formats d'entraînement sont expliqués dans la Théorie.",
     },
     {
       cible: 'progression',
       titre: 'Progression',
-      texte: "Tout ce qui te situe :\n• Tes XP et ton rang. Tu gagnes des XP en validant des exercices, mais aussi simplement en venant t'entraîner.\n• Ta semaine : 3 à 5 séances conseillées.\n• Ton étape : le niveau sur lequel tu travailles. Pour le valider : lis sa théorie, réussis son QCM (80 %, autant d'essais que tu veux), entraîne-toi jusqu'à l'objectif de chaque exercice, puis envoie ta vidéo depuis l'exercice. Sylvain te répond : validé, ou à retravailler.",
+      texte: "Où tu en es : tes XP et ton rang (tu en gagnes en validant, mais aussi simplement en venant t'entraîner), tes séances de la semaine et le niveau sur lequel tu travailles.",
     },
     {
       cible: 'messages',
       titre: 'Messages',
-      texte: "Les messages du moment, les plus importants en haut : le QCM qui t'attend, une réponse de Sylvain, le mot du coach, la phrase du jour… Touche une ligne pour l'ouvrir. Un point de couleur veut dire qu'elle n'est pas encore lue.",
+      texte: "Ce qui t'attend, le plus important en haut : un QCM à réussir, une réponse de Sylvain… Touche un message pour l'ouvrir. Un point de couleur veut dire qu'il n'est pas encore lu.",
     },
     {
       cible: 'arbre',
       titre: 'Ton arbre de compétences',
-      texte: "Il dessine tout ton parcours. Chaque rond est un niveau. En bas, l'Armure Organique : 3 niveaux qui préparent ton corps. Au-dessus, 5 branches qui s'ouvrent toutes ensemble une fois l'Armure validée. La suite est floutée pour que tu restes concentré sur ton étape. Touche un niveau ouvert pour voir sa fiche : ses objectifs, leur validation, sa théorie et son QCM.",
+      texte: "Il dessine ton parcours. Chaque rond est un niveau. En bas, l'Armure Organique : 3 niveaux qui préparent ton corps. Au-dessus, des branches qui s'ouvrent une fois l'Armure validée. La suite reste floutée pour que tu restes concentré sur ton étape. Touche un niveau ouvert pour voir sa fiche : ses objectifs, leur validation, sa théorie et son QCM.",
     },
     {
       cible: 'onglets',
       titre: 'La barre du bas',
-      texte: "Quatre espaces :\n• Accueil : cet écran.\n• Parcours : ton arbre, puis la validation de tes vidéos et les outils.\n• Théorie : les textes et les QCM de tes niveaux. Un point rose veut dire qu'un QCM t'attend.\n• Bilan : ta progression, puis ton journal et tes séances.\nPour ne pas tout découvrir d'un coup, certains contenus apparaissent au fil de ta progression, avec la mention « Nouveau ».",
+      texte: "• Accueil : cet écran.\n• Parcours : ton arbre, la validation de tes vidéos et les outils.\n• Théorie : les textes et les QCM de tes niveaux. Un point rose veut dire qu'un QCM t'attend.\n• Bilan : ta progression, ton journal et tes séances.\nCertains contenus apparaissent au fil de ta progression, avec la mention « Nouveau ».",
     },
     {
       titre: 'Par où commencer ?',
       texte: (branchesOuvertes
-        ? "1. Choisis ta priorité du jour et ouvre ta séance.\n2. Pense à réussir le QCM de chaque nouveau niveau.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo."
-        : "1. Travaille tes 3 routines fondamentales (bas du corps, haut du corps, colonne) : fortement recommandé avant d'attaquer l'Armure, 3 à 5 fois par semaine.\n2. Dans Messages, ouvre « QCM à réussir » : lis le premier niveau de l'Armure Organique et réponds à son QCM.\n3. Lance ta séance du jour et note ce que tu fais.\n4. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
-        + "\nPas besoin de tout faire d'un coup : reviens souvent. Le bouton « ? Guide » relance ce guide à tout moment.",
+        ? "1. Choisis ta priorité du jour et ouvre ta séance.\n2. Réussis le QCM de chaque nouveau niveau.\n3. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo."
+        : "1. Travaille tes 3 routines fondamentales.\n2. Lis la théorie du premier niveau de l'Armure Organique et réussis son QCM.\n3. Lance ta séance du jour et note ce que tu fais.\n4. Quand tu atteins l'objectif d'un exercice, envoie ta vidéo.")
+        + "\nPas besoin de tout faire d'un coup : reviens souvent.",
     },
   ];
 }
@@ -102,9 +108,9 @@ export default function GuideMentorat({ ouvert, onFermer, avantEtape, branchesOu
         window.scrollTo({ top: Math.max(0, haut), behavior: 'smooth' });
         setPlace('bas');
       }
-      el.style.outline = '3px solid #029FD6';
+      el.style.outline = '2px solid #B9A8FF';
       el.style.outlineOffset = '4px';
-      el.style.boxShadow = '0 0 0 9999px rgba(0,0,0,0.45), 0 0 24px rgba(2,159,214,0.6)';
+      el.style.boxShadow = '0 0 0 9999px rgba(0,0,0,0.45), 0 0 24px rgba(139,92,246,0.55)';
       el.style.position = fixe ? el.style.position : (el.style.position || 'relative');
       el.style.zIndex = fixe ? el.style.zIndex : '5';
     }, 80);
@@ -127,9 +133,9 @@ export default function GuideMentorat({ ouvert, onFermer, avantEtape, branchesOu
   return (
     <div role="dialog" aria-modal="false" aria-label="Visite guidée du Mentorat"
       style={{ position: 'fixed', left: 0, right: 0, ...(place === 'haut' ? { top: 0, padding: '12px 12px 0' } : { bottom: 0, padding: '0 12px 12px' }), zIndex: 1000, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-      <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 520, background: '#0C2040', border: '1px solid #029FD6', borderRadius: 16, padding: '14px 16px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', maxHeight: etape.cible ? '46vh' : '72vh', overflowY: 'auto' }}>
+      <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 520, ...CADRE_VERRE_OPAQUE, border: '1px solid rgba(220,215,255,0.22)', borderRadius: 16, padding: '14px 16px', maxHeight: etape.cible ? '46vh' : '72vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <span style={{ fontSize: 11, color: '#029FD6', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>Guide · {i + 1} / {ETAPES.length}</span>
+          <span style={{ fontSize: 11, color: '#B9A8FF', fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase' }}>Guide · {i + 1} / {ETAPES.length}</span>
           <button type="button" onClick={fermer} aria-label="Fermer le guide" style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, cursor: 'pointer', padding: 4, lineHeight: 0 }}><X size={18} /></button>
         </div>
         <p style={{ fontFamily: POLICE_DISPLAY, fontSize: 18, letterSpacing: 0.3, margin: '6px 0 6px', color: COULEURS.texte }}>{etape.titre}</p>

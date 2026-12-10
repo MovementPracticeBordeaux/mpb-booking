@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { COULEURS, POLICE_DISPLAY } from '@/lib/theme';
+import { CADRE_VERRE, CLASSE_VERRE, STYLE_CHARTE } from './charte';
 
 export const COULEUR_ESPACE = {
   feuille: '#00FF91',
@@ -28,48 +29,12 @@ export function EnTeteEspace({ icone, couleur, titre, badge, sansMarge }: { icon
   );
 }
 
-// Cadre « néon » des sections : bordure plus épaisse et lumineuse.
-function adoucir(hex: string, part = 0.35): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const gris = [0x9a, 0xa3, 0xb5];
-  const v = [0, 2, 4].map((i, k) => Math.round(parseInt(m[1].slice(i, i + 2), 16) * (1 - part) + gris[k] * part));
-  return '#' + v.map((x) => x.toString(16).padStart(2, '0')).join('');
+// Cadres : charte du Mentorat (verre au trait métallique), partout pareil.
+export function cadreNeon(_couleur?: string, _fin?: boolean): React.CSSProperties {
+  return CADRE_VERRE;
 }
-
-export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
-  // fin : cadres des espaces de l'accueil (plus discrets que ceux de la séance).
-  if (fin) {
-    // Accueil (Sylvain, 10/12/2026, d'après son ébauche) : cadre sobre façon
-    // verre — trait fin clair, léger dégradé de surface, ombre douce. Les
-    // symboles gardent leur couleur.
-    void adoucir;
-    return {
-      // Trait métallique : dessiné par .mpb-cadre-flux::before (reflets).
-      border: '1px solid rgba(255,255,255,0.03)',
-      background: 'linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 38%), linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))',
-      boxShadow: '0 10px 28px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.06)',
-    };
-  }
-  return { border: `2px solid ${couleur}cc`, boxShadow: `0 0 10px ${couleur}70, 0 0 22px ${couleur}30, inset 0 0 10px ${couleur}26` };
-}
-
-export const CLASSE_FLUX = 'mpb-cadre-flux';
-
-// Clignotement d'un espace à voir (jamais ouvert, ou du nouveau dedans) et
-// dégradé mouvant des cadres de l'accueil.
-export const STYLE_CLIGNOTE = `
-  .mpb-cadre-flux { position: relative; }
-  .mpb-cadre-flux::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-    background: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.10) 18%, rgba(196,186,255,0.30) 42%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.08) 80%, rgba(220,215,255,0.38) 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-  @keyframes mpbCadreFlux { 0%, 100% { background-position: 0 0, 0% 50%; } 50% { background-position: 0 0, 100% 50%; } }
-  .mpb-cadre-flux.mpb-espace-a-voir { animation: mpbEspaceClignote 1.8s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { .mpb-cadre-flux, .mpb-cadre-flux.mpb-espace-a-voir { animation: none; } }
-  @keyframes mpbEspaceClignote { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35) drop-shadow(0 0 10px var(--neon)); } }
-  .mpb-espace-a-voir { animation: mpbEspaceClignote 1.6s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { .mpb-espace-a-voir { animation: none; } }
-`;
+export const CLASSE_FLUX = CLASSE_VERRE;
+export const STYLE_CLIGNOTE = STYLE_CHARTE;
 
 // État d'un espace sur l'appareil : ouvert ou non, et ce qu'on a déjà vu.
 // « signature » résume son contenu : si elle change, il y a du nouveau.
