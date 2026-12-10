@@ -3087,11 +3087,15 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
     if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
     attenteLecture.current = window.setTimeout(() => {
       attenteLecture.current = null;
-      if (p.getPlayerState?.() !== 1) {
+      // Seulement si la vidéo n'a vraiment pas démarré (ni en lecture, ni en
+      // chargement, ni en pause) : un chargement un peu long ne doit pas
+      // déclencher le secours, qui affiche l'habillage YouTube.
+      const etat = p.getPlayerState?.();
+      if (etat === -1 || etat === 5) {
         try { p.getIframe().style.pointerEvents = 'auto'; } catch {}
         setNatif(true);
       }
-    }, 2500);
+    }, 4000);
   }
 
   function chercher(e: React.MouseEvent<HTMLDivElement>) {
