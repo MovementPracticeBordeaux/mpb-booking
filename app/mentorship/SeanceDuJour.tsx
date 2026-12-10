@@ -16,6 +16,7 @@ import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, sollicitEpaules, OUTIL_EPAULES, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
 import { lireObjectif } from '@/lib/mentorship-chrono';
+import { cibleValidation } from '@/lib/mentorship-validation';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
 import { familleFormat } from '@/lib/mentorship-formats';
@@ -57,10 +58,20 @@ function OutilsExercice({ outils, couleur, onOuvrirVideo }: { outils: { nom: str
 import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui, modeSuivi } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
 
-// Détails affichés sous le lecteur vidéo (Sylvain, 10/12/2026) : comment
-// exécuter l'exercice, l'objectif à atteindre, et le format du jour.
-export type DetailsVideo = { consigne?: string; objectif?: string; format?: string };
-const detailsObjectif = (ex: ExerciceMentorship): DetailsVideo => ({ consigne: ex.consigne, objectif: ex.critereValidation });
+// Une seule petite ligne sous le lecteur vidéo (Sylvain, 10/12/2026) : le
+// format du jour et l'objectif chiffré, pour ne pas faire d'allers-retours
+// entre la vidéo et la séance. Les consignes détaillées restent dans la séance.
+export type DetailsVideo = { resume?: string };
+export function objectifCourt(critere?: string | null): string | null {
+  const c = cibleValidation(critere);
+  if (!c) return null;
+  const v = c.unite === 'reps' ? `${c.valeur} rép.` : c.valeur >= 60 && c.valeur % 60 === 0 ? `${c.valeur / 60} min` : `${c.valeur} s`;
+  return c.series > 1 ? `${c.series} × ${v}` : v;
+}
+const detailsObjectif = (ex: ExerciceMentorship): DetailsVideo => {
+  const o = objectifCourt(ex.critereValidation);
+  return { resume: o ? `Objectif : ${o}` : undefined };
+};
 
 export type ElementSeance = {
   moduleId: string;
@@ -1212,18 +1223,19 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : e.libelleNiveau;
   const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
   const prio = prioritaires.has(e.moduleId);
-  // Le format du jour, en une phrase, pour l'afficher sous la vidéo.
+  // Le format du jour, très court, pour la ligne sous la vidéo.
   const objectifChiffre = lireObjectif(e.exercice.critereValidation);
-  const formatDuJour = e.recuperation ? undefined
-    : dansFormat === 'circuit' ? 'Dans le circuit : 3 à 5 tours, 3 minutes de récupération après chaque tour.'
-    : dansFormat === 'bi-set' ? 'En bi-set : une série de chaque exercice, en alternance.'
-    : dansFormat === 'libre' || dansFormat === 'essai' ? 'À ton rythme, à part.'
-    : dansFormat === 'test' ? 'Test : fais-le au mieux et note où tu en es.'
+  const formatCourt = e.recuperation ? null
+    : dansFormat === 'circuit' ? 'Circuit'
+    : dansFormat === 'bi-set' ? 'Bi-set'
+    : dansFormat === 'libre' || dansFormat === 'essai' ? 'À ton rythme'
+    : dansFormat === 'test' ? 'Test'
     : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
-      ? `40/90 : une série à 40 % de ton maximum${max ? ` (${repsQuaranteNonante(max.valeur)} répétitions)` : ''} toutes les 90 secondes, 10 fois de suite.`
-    : defaut === 'series' ? `${objectifChiffre.series ? `${objectifChiffre.series} séries` : 'Des séries'}, avec une récupération complète entre chaque.`
-    : undefined;
-  const detailsVideo: DetailsVideo = { consigne: e.exercice.consigne, objectif: e.outilDe || e.recuperation ? undefined : e.exercice.critereValidation, format: formatDuJour };
+      ? `40/90${max ? `, ${repsQuaranteNonante(max.valeur)} rép. toutes les 90 s` : ''}`
+    : defaut === 'series' ? (objectifChiffre.series ? `${objectifChiffre.series} séries` : 'Séries')
+    : null;
+  const objCourt = e.outilDe || e.recuperation ? null : objectifCourt(e.exercice.critereValidation);
+  const detailsVideo: DetailsVideo = { resume: [formatCourt && `Aujourd'hui : ${formatCourt}`, objCourt && `Objectif : ${objCourt}`].filter(Boolean).join(' · ') || undefined };
   // Le message survit au déplacement de la ligne (la séance se réorganise quand l'état change).
   const [message, setMessageEtat] = useState<{ texte: string; n: number } | null>(() => {
     const d = DERNIERS_MESSAGES.get(e.moduleId);

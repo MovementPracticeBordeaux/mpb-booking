@@ -6,7 +6,7 @@ import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart,
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { useEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { CADRE_VERRE_OPAQUE } from './charte';
-import type { DetailsVideo } from './SeanceDuJour';
+import { objectifCourt, type DetailsVideo } from './SeanceDuJour';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -3062,7 +3062,7 @@ function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; tit
 
   return (
     <div onClick={onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(4,5,10,0.86)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 40, padding: 14 }}>
-      <div onClick={(e) => e.stopPropagation()} className={CLASSE_FLUX} style={{ ...CADRE_VERRE_OPAQUE, width: '100%', maxWidth: 560, maxHeight: 'calc(100dvh - 28px)', overflowY: 'auto', borderRadius: 16, padding: 10 }}>
+      <div onClick={(e) => e.stopPropagation()} className={CLASSE_FLUX} style={{ ...CADRE_VERRE_OPAQUE, width: '100%', maxWidth: 560, borderRadius: 16, padding: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '2px 4px 8px' }}>
           <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, fontWeight: 600, minWidth: 0 }}>{titre}</p>
           <button onClick={onFermer} aria-label="Fermer" style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -3108,18 +3108,9 @@ function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; tit
             )}
           </div>
         )}
-        {/* Détails sous la vidéo (Sylvain, 10/12/2026) : comment l'exécuter,
-            l'objectif, le format du jour. Masqués en paysage. */}
-        {details && (details.consigne || details.objectif || details.format) && (
-          <div className="mpb-video-details" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 4px 4px' }}>
-            <style dangerouslySetInnerHTML={{ __html: '@media (orientation: landscape) and (max-height: 520px) { .mpb-video-details { display: none !important; } }' }} />
-            {([['Aujourd\'hui', details.format], ['Objectif', details.objectif], ['Exécution', details.consigne]] as const).filter(([, t]) => t).map(([l, t]) => (
-              <div key={l}>
-                <p style={{ margin: '0 0 2px', fontSize: 11.5, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>{l}</p>
-                <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, lineHeight: 1.55 }}>{t}</p>
-              </div>
-            ))}
-          </div>
+        {/* Une petite ligne sous la vidéo : format du jour et objectif chiffré. */}
+        {details?.resume && (
+          <p style={{ margin: 0, padding: '10px 4px 2px', fontSize: 13.5, color: COULEURS.texte, fontWeight: 600 }}>{details.resume}</p>
         )}
       </div>
     </div>
@@ -3395,7 +3386,7 @@ function BlocExercice({
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
             {exercice.videoUrl && (
               <button
-                onClick={() => onOuvrirVideo(exercice.videoUrl, exercice.nom, { consigne: exercice.consigne, objectif: exercice.critereValidation })}
+                onClick={() => onOuvrirVideo(exercice.videoUrl, exercice.nom, { resume: objectifCourt(exercice.critereValidation) ? `Objectif : ${objectifCourt(exercice.critereValidation)}` : undefined })}
                 style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: teinte, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
               >
                 <IconeExercice type="reference" taille={14} couleur={teinte} /> Voir la référence
