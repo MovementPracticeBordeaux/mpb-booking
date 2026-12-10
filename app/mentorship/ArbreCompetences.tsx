@@ -3004,15 +3004,45 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   }, [enLecture, natif]);
 
   useEffect(() => {
-    const onChange = () => setPleinEcran(document.fullscreenElement === boiteRef.current);
+    const onChange = () => {
+      const actif = document.fullscreenElement === boiteRef.current;
+      setPleinEcran(actif);
+      if (!actif) { try { (screen.orientation as ScreenOrientation & { unlock?: () => void }).unlock?.(); } catch {} }
+    };
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  function basculerPleinEcran() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else boiteRef.current?.requestFullscreen();
+  // Plein écran en paysage (Sylvain, 10/12/2026) : plein écran du cadre puis
+  // verrouillage de l'orientation en paysage (Android). Là où le plein écran
+  // d'un élément n'existe pas (iPhone), plein écran simulé, tourné en
+  // paysage si le téléphone est tenu droit.
+  const [simule, setSimule] = useState(false);
+  const orientation = () => (typeof screen !== 'undefined' ? (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }) : undefined);
+  async function basculerPleinEcran() {
+    if (simule) { setSimule(false); return; }
+    if (document.fullscreenElement) {
+      try { orientation()?.unlock?.(); } catch {}
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    const boite = boiteRef.current;
+    if (boite?.requestFullscreen) {
+      try {
+        await boite.requestFullscreen({ navigationUI: 'hide' });
+        await orientation()?.lock?.('landscape').catch(() => {});
+        return;
+      } catch { /* on tente le plein écran simulé */ }
+    }
+    setSimule(true);
   }
+  const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth;
+  const styleSimule: React.CSSProperties = simule
+    ? (portrait
+      ? { position: 'fixed', top: '50%', left: '50%', width: '100vh', height: '100vw', aspectRatio: 'auto', transform: 'translate(-50%, -50%) rotate(90deg)', zIndex: 60, borderRadius: 0 }
+      : { position: 'fixed', inset: 0, width: '100vw', height: '100vh', aspectRatio: 'auto', zIndex: 60, borderRadius: 0 })
+    : {};
+  const enPleinEcran = pleinEcran || simule;
 
   useEffect(() => {
     if (!id) return;
@@ -3079,7 +3109,8 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
           <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, fontWeight: 600 }}>{titre}</p>
           <button onClick={onFermer} aria-label="Fermer" style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, fontSize: 22, lineHeight: 1, cursor: 'pointer', padding: 4 }}>×</button>
         </div>
-        <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+        <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000',
+          ...(pleinEcran ? { width: '100%', height: '100%', aspectRatio: 'auto', borderRadius: 0 } : {}), ...styleSimule }}>
           {id ? (
             <>
               <div style={{ position: 'absolute', inset: 0, transform: zoome && !natif ? 'scale(1.25)' : 'none', transition: zoome ? 'transform 0.25s ease-out' : 'transform 1.4s ease-in-out' }}>
@@ -3108,8 +3139,8 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
                 <div onClick={chercher} style={{ flexGrow: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}>
                   <div style={{ height: '100%', width: `${avancement * 100}%`, borderRadius: 2, background: '#f0a' }} />
                 </div>
-                <button onClick={basculerPleinEcran} aria-label={pleinEcran ? 'Quitter le plein écran' : 'Plein écran'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
-                  {pleinEcran ? (
+                <button onClick={() => void basculerPleinEcran()} aria-label={enPleinEcran ? 'Quitter le plein écran' : 'Plein écran'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
+                  {enPleinEcran ? (
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                       <path d="M9 4v3a2 2 0 01-2 2H4M20 9h-3a2 2 0 01-2-2V4M15 20v-3a2 2 0 012-2h3M4 15h3a2 2 0 012 2v3" />
                     </svg>
