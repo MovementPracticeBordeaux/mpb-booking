@@ -6,6 +6,7 @@ import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart,
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { useEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { CADRE_VERRE_OPAQUE } from './charte';
+import type { DetailsVideo } from './SeanceDuJour';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -740,7 +741,7 @@ export default function ArbreCompetences({
   const [noeudPanneauId, setNoeudPanneauId] = useState<string | null>(null);
   const [ongletNoeud, setOngletNoeud] = useState<'theorie' | 'pratique' | 'outil' | 'journal'>('pratique');
   const [avantApresOuvert, setAvantApresOuvert] = useState(false);
-  const [videoOuverteChemin, setVideoOuverteChemin] = useState<{ url: string; titre: string } | null>(null);
+  const [videoOuverteChemin, setVideoOuverteChemin] = useState<{ url: string; titre: string; details?: DetailsVideo } | null>(null);
   const [seanceOuverte, setSeanceOuverte] = useState(false);
   // Le présent avant l'étape : la séance du jour passe devant l'arbre. L'arbre
   // est déplié à la première visite (pour comprendre le parcours), repliable,
@@ -2043,7 +2044,7 @@ export default function ArbreCompetences({
                                           <IconeExercice type="force" taille={16} couleur={couleur} /> FORCE
                                         </p>
                                         {parTheme('force').map((ex) => (
-                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="force" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
+                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} icone="force" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                         ))}
                                       </div>
                                     )}
@@ -2053,12 +2054,12 @@ export default function ArbreCompetences({
                                           <IconeExercice type="mobilite" taille={16} couleur={couleur} /> MOBILITÉ
                                         </p>
                                         {parTheme('mobilite').map((ex) => (
-                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone="mobilite" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
+                                          <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} icone="mobilite" couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                         ))}
                                       </div>
                                     )}
                                     {sansTheme.map((ex) => (
-                                      <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
+                                      <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                     ))}
                                   </div>
 
@@ -2077,7 +2078,7 @@ export default function ArbreCompetences({
                                       {exercicesRecupCumules.map(({ ex, noeudSource }) => {
                                         const estSouffle = /breath|bandha|respiration/i.test(ex.nom);
                                         return (
-                                          <BlocExercice key={ex.id} noeud={noeudSource} exercice={ex} prog={progression.get(moduleIdExercice(noeudSource, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} icone={estSouffle ? 'recuperation-souffle' : 'recuperation-nuit'} couleurIcone="#029FD6" />
+                                          <BlocExercice key={ex.id} noeud={noeudSource} exercice={ex} prog={progression.get(moduleIdExercice(noeudSource, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} icone={estSouffle ? 'recuperation-souffle' : 'recuperation-nuit'} couleurIcone="#029FD6" />
                                         );
                                       })}
                                     </div>
@@ -2089,7 +2090,7 @@ export default function ArbreCompetences({
                               <div style={{ marginTop: 14 }}>
                                 <p style={{ fontSize: 12, color: COULEURS.texteFaible, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>✦ Quête secondaire (facultative)</p>
                                 {noeud.progressionBonus!.map((ex) => (
-                                  <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
+                                  <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progression.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} envoiBloque={qcmABloquer} dansSeance={idsSeance.has(moduleIdExercice(noeud, ex))} />
                                 ))}
                               </div>
                             )}
@@ -2236,19 +2237,19 @@ export default function ArbreCompetences({
           <SeanceDuJour {...planSeance()} catalogue={catalogueSeance()} coeurs={coeursSeance()} progressionEtape={progressionEtape()}
             renderLibre={(e) => { const r = trouverExercice(e.moduleId); return r ? (
               <BlocExercice noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estBonus={false} estAdmin={estAdmin} avecSuivi
-                onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={e.couleur} envoiBloque={qcmBloque(r.noeud)} />
+                onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} couleurIcone={e.couleur} envoiBloque={qcmBloque(r.noeud)} />
             ) : null; }}
             renderEnvoi={(e) => { const r = trouverExercice(e.moduleId); return r ? (
-              <ZoneValidation noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estAdmin={estAdmin} envoiBloque={qcmBloque(r.noeud)} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} teinte={e.couleur} />
+              <ZoneValidation noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estAdmin={estAdmin} envoiBloque={qcmBloque(r.noeud)} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} teinte={e.couleur} />
             ) : null; }}
-            onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
+            onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre, details) => setVideoOuverteChemin({ url, titre, details })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
         </>
       )}
       {/* Lecteur vidéo : rendu à la racine, pour qu'il s'ouvre depuis n'importe
           quel écran (accueil compris : routines fondamentales). Avant, il ne
           s'affichait qu'en séance ou dans la fiche d'un niveau (retour de Louis, 10/12/2026). */}
       {videoOuverteChemin && (
-        <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
+        <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} details={videoOuverteChemin.details} onFermer={() => setVideoOuverteChemin(null)} />
       )}
 
       {(onglet === 'arbre' || onglet === 'parcours') && !vueBranche && !seanceOuverte && (
@@ -2969,7 +2970,7 @@ function chargerApiYoutube(): Promise<void> {
   return chargementApiYoutube;
 }
 
-function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: string; onFermer: () => void }) {
+function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; titre: string; details?: DetailsVideo; onFermer: () => void }) {
   // Lecteur YouTube complet (Sylvain, 10/12/2026) : on ne cache plus
   // l'habillage YouTube. Toucher la vidéo met en pause / reprend, plein écran
   // natif (paysage sur téléphone). Cadre aux couleurs du Mentorat.
@@ -3061,7 +3062,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
 
   return (
     <div onClick={onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(4,5,10,0.86)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 40, padding: 14 }}>
-      <div onClick={(e) => e.stopPropagation()} className={CLASSE_FLUX} style={{ ...CADRE_VERRE_OPAQUE, width: '100%', maxWidth: 560, borderRadius: 16, padding: 10 }}>
+      <div onClick={(e) => e.stopPropagation()} className={CLASSE_FLUX} style={{ ...CADRE_VERRE_OPAQUE, width: '100%', maxWidth: 560, maxHeight: 'calc(100dvh - 28px)', overflowY: 'auto', borderRadius: 16, padding: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '2px 4px 8px' }}>
           <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, fontWeight: 600, minWidth: 0 }}>{titre}</p>
           <button onClick={onFermer} aria-label="Fermer" style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -3105,6 +3106,19 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
                 Reprise à {Math.floor(reprise / 60)}:{String(reprise % 60).padStart(2, '0')} · Recommencer
               </button>
             )}
+          </div>
+        )}
+        {/* Détails sous la vidéo (Sylvain, 10/12/2026) : comment l'exécuter,
+            l'objectif, le format du jour. Masqués en paysage. */}
+        {details && (details.consigne || details.objectif || details.format) && (
+          <div className="mpb-video-details" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 4px 4px' }}>
+            <style dangerouslySetInnerHTML={{ __html: '@media (orientation: landscape) and (max-height: 520px) { .mpb-video-details { display: none !important; } }' }} />
+            {([['Aujourd\'hui', details.format], ['Objectif', details.objectif], ['Exécution', details.consigne]] as const).filter(([, t]) => t).map(([l, t]) => (
+              <div key={l}>
+                <p style={{ margin: '0 0 2px', fontSize: 11.5, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>{l}</p>
+                <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, lineHeight: 1.55 }}>{t}</p>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -3271,7 +3285,7 @@ function BoutonAjoutSeance({ moduleId, dansSeance, couleur }: { moduleId: string
 // Partagée entre la fiche de niveau et la séance du jour.
 function ZoneValidation({ noeud, exercice, prog, estAdmin, envoiBloque, onOuvrirVideo, teinte }: {
   noeud: NoeudMentorshipPublic; exercice: ExerciceMentorship; prog?: Progression; estAdmin?: boolean; envoiBloque?: boolean;
-  onOuvrirVideo: (url: string, titre: string) => void; teinte: string;
+  onOuvrirVideo: (url: string, titre: string, details?: DetailsVideo) => void; teinte: string;
 }) {
   const statutEx: 'a_faire' | 'en_attente' | 'acquis' | 'refuse' =
     prog?.statut === 'acquis' ? 'acquis' : prog?.statut === 'refuse' ? 'refuse' : prog?.statut === 'en_attente' ? 'en_attente' : 'a_faire';
@@ -3311,7 +3325,7 @@ function BlocExercice({
   prog?: Progression;
   estBonus: boolean;
   estAdmin?: boolean;
-  onOuvrirVideo: (url: string, titre: string) => void;
+  onOuvrirVideo: (url: string, titre: string, details?: DetailsVideo) => void;
   objectifIdParUrl: Record<string, string>;
   icone?: TypeIcone;
   couleurIcone?: string;
@@ -3381,7 +3395,7 @@ function BlocExercice({
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
             {exercice.videoUrl && (
               <button
-                onClick={() => onOuvrirVideo(exercice.videoUrl, exercice.nom)}
+                onClick={() => onOuvrirVideo(exercice.videoUrl, exercice.nom, { consigne: exercice.consigne, objectif: exercice.critereValidation })}
                 style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: teinte, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
               >
                 <IconeExercice type="reference" taille={14} couleur={teinte} /> Voir la référence
@@ -3459,12 +3473,12 @@ function PanneauNoeud({
   const label = noeud.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[noeud.domaine as Domaine];
   const aDesExercices = (noeud.exercices?.length ?? 0) > 0;
   const qcmABloquer = aDesExercices && !estAdmin && noeud.qcm.length > 0 && statut !== 'acquis' && !progression?.quiz_reussi;
-  const [videoOuverte, setVideoOuverte] = useState<{ url: string; titre: string } | null>(null);
+  const [videoOuverte, setVideoOuverte] = useState<{ url: string; titre: string; details?: DetailsVideo } | null>(null);
 
   return (
     <FeuilleModale onFermer={onFermer}>
       {videoOuverte && (
-        <LecteurVideoModal url={videoOuverte.url} titre={videoOuverte.titre} onFermer={() => setVideoOuverte(null)} />
+        <LecteurVideoModal url={videoOuverte.url} titre={videoOuverte.titre} details={videoOuverte.details} onFermer={() => setVideoOuverte(null)} />
       )}
       <span style={{ fontSize: 11, color: couleur, letterSpacing: 1, fontWeight: 600 }}>{label.toUpperCase()} · NIVEAU {noeud.niveau}</span>
       <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 22, letterSpacing: 0.3, margin: '2px 0 4px', color: COULEURS.texte }}>{noeud.titre}</h2>
@@ -3499,7 +3513,7 @@ function PanneauNoeud({
               Exercices à valider ({noeud.exercices!.filter((ex) => progressionMap.get(moduleIdExercice(noeud, ex))?.statut === 'acquis').length}/{noeud.exercices!.length})
             </p>
             {noeud.exercices!.map((ex) => (
-              <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progressionMap.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverte({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} />
+              <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progressionMap.get(moduleIdExercice(noeud, ex))} estBonus={false} estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverte({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} />
             ))}
           </div>
 
@@ -3509,7 +3523,7 @@ function PanneauNoeud({
                 ✦ Quête secondaire (facultative, dépassement)
               </p>
               {noeud.progressionBonus!.map((ex) => (
-                <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progressionMap.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre) => setVideoOuverte({ url, titre })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} />
+                <BlocExercice key={ex.id} noeud={noeud} exercice={ex} prog={progressionMap.get(moduleIdExercice(noeud, ex))} estBonus estAdmin={estAdmin} onOuvrirVideo={(url, titre, details) => setVideoOuverte({ url, titre, details })} objectifIdParUrl={objectifIdParUrl} couleurIcone={couleur} envoiBloque={qcmABloquer} />
               ))}
             </div>
           )}

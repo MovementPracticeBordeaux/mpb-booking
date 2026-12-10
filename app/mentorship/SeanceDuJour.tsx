@@ -15,6 +15,7 @@ import { useDebutSeance, remettreChronoSeance } from './chrono-seance';
 import { jourParisAujourdhui } from '@/lib/mentorship-engagement';
 import { MAX_AJOUTS, CIRCUIT_MIN, CIRCUIT_MAX, DUREES, dureeCircuit, formerBiSets, OPPOSEES, phaseObjectif, LIBELLES_PHASE, ECHAUFFEMENT_ARMURE_MIN, ECHAUFFEMENT_BRANCHES_MIN, slug, sollicitEpaules, OUTIL_EPAULES, estPassif, estEnchainement, regleOutil, ECHAUFFEMENT_GENERAL, type PhaseObjectif } from '@/lib/mentorship-seance';
 import { maximumConnu, meilleureTenue, repsQuaranteNonante } from '@/lib/mentorship-formats';
+import { lireObjectif } from '@/lib/mentorship-chrono';
 import { baseCircuit } from '@/lib/mentorship-circuit';
 import { useBlocages } from './Blocages';
 import { familleFormat } from '@/lib/mentorship-formats';
@@ -55,6 +56,11 @@ function OutilsExercice({ outils, couleur, onOuvrirVideo }: { outils: { nom: str
 }
 import SuiviPerf, { usePerfs, formaterPerf, estAujourdhui, modeSuivi } from './SuiviPerf';
 import { encoderNote } from './noteJournalFormat';
+
+// Détails affichés sous le lecteur vidéo (Sylvain, 10/12/2026) : comment
+// exécuter l'exercice, l'objectif à atteindre, et le format du jour.
+export type DetailsVideo = { consigne?: string; objectif?: string; format?: string };
+const detailsObjectif = (ex: ExerciceMentorship): DetailsVideo => ({ consigne: ex.consigne, objectif: ex.critereValidation });
 
 export type ElementSeance = {
   moduleId: string;
@@ -189,7 +195,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   elements: ElementSeance[];
   cycle: InfosCycle | null;
   onChangerCycle: (c: { axe?: any }) => void;
-  onOuvrirVideo: (url: string, titre: string) => void;
+  onOuvrirVideo: (url: string, titre: string, details?: DetailsVideo) => void;
   onFermer: () => void;
   onTheorie?: (moduleId: string) => void;
   catalogue?: ElementSeance[]; // exercices des niveaux ouverts, pour « + »
@@ -495,7 +501,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const detailExercice = (o: ElementSeance) => (
     <div style={{ margin: '8px 0 4px', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', display: 'flex', flexDirection: 'column', gap: 6 }}>
       {o.exercice.videoUrl && (
-        <button type="button" onClick={() => onOuvrirVideo(o.exercice.videoUrl, o.exercice.nom)}
+        <button type="button" onClick={() => onOuvrirVideo(o.exercice.videoUrl, o.exercice.nom, detailsObjectif(o.exercice))}
           style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '6px 14px 6px 10px', borderRadius: 999, border: `1px solid ${o.couleur}`, background: 'transparent', color: COULEURS.texte, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           <Play size={14} color={o.couleur} fill={o.couleur} /> Regarder la vidéo
         </button>
@@ -1178,7 +1184,7 @@ const DERNIERS_MESSAGES = new Map<string, { texte: string; t: number }>();
 function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, onOuvrirVideo, onTheorie, dansFormat, isole, onRetirer, renderEnvoi, defaut }: {
   defaut?: 'quarante' | 'series';
   element: ElementSeance; numero: number; autres: ElementSeance[]; fait: boolean; ouvert: boolean;
-  onBasculer: () => void; onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: (moduleId: string) => void;
+  onBasculer: () => void; onOuvrirVideo: (url: string, titre: string, details?: DetailsVideo) => void; onTheorie?: (moduleId: string) => void;
   dansFormat?: string; // l'exercice suit le format du bloc (circuit, bi-set)
   isole?: boolean; // objectif prioritaire : pas d'alternance
   onRetirer?: () => void;
@@ -1206,6 +1212,18 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : e.libelleNiveau;
   const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
   const prio = prioritaires.has(e.moduleId);
+  // Le format du jour, en une phrase, pour l'afficher sous la vidéo.
+  const objectifChiffre = lireObjectif(e.exercice.critereValidation);
+  const formatDuJour = e.recuperation ? undefined
+    : dansFormat === 'circuit' ? 'Dans le circuit : 3 à 5 tours, 3 minutes de récupération après chaque tour.'
+    : dansFormat === 'bi-set' ? 'En bi-set : une série de chaque exercice, en alternance.'
+    : dansFormat === 'libre' || dansFormat === 'essai' ? 'À ton rythme, à part.'
+    : dansFormat === 'test' ? 'Test : fais-le au mieux et note où tu en es.'
+    : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
+      ? `40/90 : une série à 40 % de ton maximum${max ? ` (${repsQuaranteNonante(max.valeur)} répétitions)` : ''} toutes les 90 secondes, 10 fois de suite.`
+    : defaut === 'series' ? `${objectifChiffre.series ? `${objectifChiffre.series} séries` : 'Des séries'}, avec une récupération complète entre chaque.`
+    : undefined;
+  const detailsVideo: DetailsVideo = { consigne: e.exercice.consigne, objectif: e.outilDe || e.recuperation ? undefined : e.exercice.critereValidation, format: formatDuJour };
   // Le message survit au déplacement de la ligne (la séance se réorganise quand l'état change).
   const [message, setMessageEtat] = useState<{ texte: string; n: number } | null>(() => {
     const d = DERNIERS_MESSAGES.get(e.moduleId);
@@ -1265,7 +1283,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
               const actif = o.id === panneau;
               return (
                 <button key={o.id} type="button" role={o.id === 'video' ? undefined : 'tab'} aria-selected={o.id === 'video' ? undefined : actif}
-                  onClick={() => (o.id === 'video' ? onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom) : setPanneau(panneau === o.id ? null : o.id))}
+                  onClick={() => (o.id === 'video' ? onOuvrirVideo(e.exercice.videoUrl, e.exercice.nom, detailsVideo) : setPanneau(panneau === o.id ? null : o.id))}
                   style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minHeight: 52, padding: '7px 4px', borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                     border: `1px solid ${actif ? e.couleur : COULEURS.bordure}`, background: actif ? `${e.couleur}26` : 'transparent', color: actif ? COULEURS.texte : COULEURS.texteAtt }}>
                   <span style={{ lineHeight: 0, color: e.couleur }}>{o.icone}</span><span>{o.label}</span>
