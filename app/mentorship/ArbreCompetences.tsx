@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart, Eye, LifeBuoy, Mountain, Play, BookOpen, NotebookText, Wrench, ChevronRight, Video, Send, Lock, Clock, Check, X, Lightbulb, FlaskConical, Target, Home, Route, BarChart3, CalendarCheck, Sparkles, Dumbbell, TrendingUp, MessagesSquare, Plus, ListChecks, Repeat, ChevronDown } from 'lucide-react';
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { useEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
+import { CADRE_VERRE_OPAQUE } from './charte';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
 import { estPassif } from '@/lib/mentorship-seance';
@@ -2943,10 +2944,6 @@ function idYoutube(url: string): string | null {
 
 // Lecteur vidéo en superposition (au-dessus du panneau du nœud) : la vidéo
 // de référence du coach se lit intégralement sur la page du Mentorship.
-// Contrôles maison (lecture/pause + barre de progression) uniquement — le
-// lecteur YouTube natif est privé de toute interaction (pointer-events:
-// none sur l'iframe une fois prêt) pour qu'aucun bouton "Partager", lien
-// "Regarder sur YouTube" ou menu clic-droit natif ne soit accessible.
 declare global {
   interface Window {
     YT: any;
@@ -2973,34 +2970,24 @@ function chargerApiYoutube(): Promise<void> {
 }
 
 function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: string; onFermer: () => void }) {
+  // Lecteur YouTube complet (Sylvain, 10/12/2026) : on ne cache plus
+  // l'habillage YouTube. Toucher la vidéo met en pause / reprend, plein écran
+  // natif (paysage sur téléphone). Cadre aux couleurs du Mentorat.
   const id = idYoutube(url);
   const cibleRef = useRef<HTMLDivElement>(null);
-  const boiteRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [enLecture, setEnLecture] = useState(false);
-  const [avancement, setAvancement] = useState(0);
-  const [pleinEcran, setPleinEcran] = useState(false);
-  // YouTube affiche son habillage (titre, chaîne, logo) quelques secondes
-  // au démarrage et à chaque pause, même avec controls=0. On le couvre d'un
-  // cache (Sylvain, 10/12/2026) : l'image d'aperçu de la vidéo plutôt qu'un
-  // écran noir, avec un anneau de chargement pendant le démarrage et un
-  // bouton lecture en pause.
-  const [cacheVisible, setCacheVisible] = useState(true);
-  useEffect(() => {
-    if (!enLecture) { setCacheVisible(true); return; }
-    const t = window.setTimeout(() => setCacheVisible(false), 3800);
-    return () => window.clearTimeout(t);
-  }, [enLecture]);
-
-  useEffect(() => {
-    const onChange = () => setPleinEcran(document.fullscreenElement === boiteRef.current);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-
-  function basculerPleinEcran() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else boiteRef.current?.requestFullscreen();
+  const [repere, setRepere] = useState<'pause' | 'lecture' | null>(null);
+  // Toucher le milieu de la vidéo : pause / reprise en un geste, avec un
+  // repère bref au centre. Le haut et le bas restent au lecteur YouTube
+  // (barre de progression, plein écran, réglages).
+  function basculerLecture() {
+    const p = playerRef.current;
+    if (!p?.getPlayerState) return;
+    const lit = p.getPlayerState() === 1;
+    if (lit) p.pauseVideo(); else p.playVideo();
+    setRepere(lit ? 'pause' : 'lecture');
+    window.setTimeout(() => setRepere(null), 650);
   }
 
   useEffect(() => {
@@ -3013,98 +3000,44 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
         width: '100%',
         height: '100%',
         host: 'https://www.youtube-nocookie.com',
-        playerVars: { controls: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, playsinline: 1 },
+        playerVars: { controls: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, fs: 1, playsinline: 1 },
         events: {
-          onReady: (e: any) => {
-            // Neutralise toute interaction directe avec l'iframe YouTube :
-            // seuls nos boutons maison pilotent la lecture.
-            try { e.target.getIframe().style.pointerEvents = 'none'; } catch {}
-            e.target.playVideo();
-          },
+          onReady: (e: any) => e.target.playVideo(),
           onStateChange: (e: any) => setEnLecture(e.data === 1),
         },
       });
     });
-    const intervalle = window.setInterval(() => {
-      const p = playerRef.current;
-      if (p?.getDuration && p.getDuration() > 0) setAvancement(p.getCurrentTime() / p.getDuration());
-    }, 400);
     return () => {
       annule = true;
-      window.clearInterval(intervalle);
       try { playerRef.current?.destroy?.(); } catch {}
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  function basculerLecture() {
-    const p = playerRef.current;
-    if (!p) return;
-    if (enLecture) p.pauseVideo(); else p.playVideo();
-  }
-
-  function chercher(e: React.MouseEvent<HTMLDivElement>) {
-    const p = playerRef.current;
-    if (!p?.getDuration) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    p.seekTo(ratio * p.getDuration(), true);
-  }
-
   return (
-    <div onClick={onFermer} style={{ position: 'fixed', inset: 0, background: '#000000cc', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 40, padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <p style={{ margin: 0, fontSize: 13, color: COULEURS.texte, fontWeight: 600 }}>{titre}</p>
-          <button onClick={onFermer} aria-label="Fermer" style={{ background: 'none', border: 'none', color: COULEURS.texteFaible, fontSize: 22, lineHeight: 1, cursor: 'pointer', padding: 4 }}>×</button>
+    <div onClick={onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(4,5,10,0.86)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 40, padding: 14 }}>
+      <div onClick={(e) => e.stopPropagation()} className={CLASSE_FLUX} style={{ ...CADRE_VERRE_OPAQUE, width: '100%', maxWidth: 560, borderRadius: 16, padding: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '2px 4px 8px' }}>
+          <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, fontWeight: 600, minWidth: 0 }}>{titre}</p>
+          <button onClick={onFermer} aria-label="Fermer" style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
         </div>
-        <div ref={boiteRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: '#000' }}>
           {id ? (
             <>
               <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} />
-              {/* Cache : aperçu de la vidéo ; anneau au démarrage, bouton lecture en pause. */}
-              {cacheVisible && (
-                <button
-                  onClick={basculerLecture}
-                  aria-label="Lecture"
-                  style={{ position: 'absolute', inset: 0, background: `#000 url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center / cover no-repeat`, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  {enLecture ? (
-                    <span aria-hidden style={{ width: 44, height: 44, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.25)', borderTopColor: '#fff', animation: 'mpbTourne 0.9s linear infinite' }} />
-                  ) : (
-                    <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  )}
-                  <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbTourne { to { transform: rotate(360deg); } }' }} />
-                </button>
-              )}
-              <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '8px 10px', background: 'linear-gradient(transparent, rgba(0,0,0,0.8))', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <button onClick={basculerLecture} aria-label={enLecture ? 'Pause' : 'Lecture'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
-                  {enLecture ? (
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg>
-                  ) : (
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
-                  )}
-                </button>
-                <div onClick={chercher} style={{ flexGrow: 1, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.25)', cursor: 'pointer' }}>
-                  <div style={{ height: '100%', width: `${avancement * 100}%`, borderRadius: 2, background: '#f0a' }} />
-                </div>
-                <button onClick={basculerPleinEcran} aria-label={pleinEcran ? 'Quitter le plein écran' : 'Plein écran'} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 4, display: 'flex' }}>
-                  {pleinEcran ? (
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 4v3a2 2 0 01-2 2H4M20 9h-3a2 2 0 01-2-2V4M15 20v-3a2 2 0 012-2h3M4 15h3a2 2 0 012 2v3" />
-                    </svg>
-                  ) : (
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M4 9V6a2 2 0 012-2h3M20 9V6a2 2 0 00-2-2h-3M4 15v3a2 2 0 002 2h3M20 15v3a2 2 0 01-2 2h-3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
+              <button type="button" onClick={basculerLecture} aria-label={enLecture ? 'Mettre la vidéo en pause' : 'Lire la vidéo'}
+                style={{ position: 'absolute', left: 0, right: 0, top: '18%', bottom: '24%', background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', WebkitTapHighlightColor: 'transparent' }}>
+                {repere && (
+                  <span aria-hidden style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'mpbRepere 0.65s ease-out forwards' }}>
+                    {repere === 'pause'
+                      ? <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg>
+                      : <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>}
+                  </span>
+                )}
+              </button>
+              <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbRepere { 0% { opacity: 0; transform: scale(0.8); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.15); } }' }} />
             </>
           ) : (
-            <VideoDirecte url={url} />
+            <a href={url} target="_blank" rel="noreferrer" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COULEURS.texte }}>Ouvrir la vidéo</a>
           )}
         </div>
       </div>
