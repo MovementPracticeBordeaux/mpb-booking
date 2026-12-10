@@ -45,8 +45,9 @@ export function cadreNeon(couleur: string, fin = false): React.CSSProperties {
     // symboles gardent leur couleur.
     void adoucir;
     return {
-      border: '1px solid rgba(255,255,255,0.11)',
-      background: 'linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.018))',
+      // Trait métallique : dessiné par .mpb-cadre-flux::before (reflets).
+      border: '1px solid rgba(255,255,255,0.03)',
+      background: 'linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0) 38%), linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))',
       boxShadow: '0 10px 28px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.06)',
     };
   }
@@ -58,6 +59,10 @@ export const CLASSE_FLUX = 'mpb-cadre-flux';
 // Clignotement d'un espace à voir (jamais ouvert, ou du nouveau dedans) et
 // dégradé mouvant des cadres de l'accueil.
 export const STYLE_CLIGNOTE = `
+  .mpb-cadre-flux { position: relative; }
+  .mpb-cadre-flux::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.10) 18%, rgba(196,186,255,0.30) 42%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.08) 80%, rgba(220,215,255,0.38) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
   @keyframes mpbCadreFlux { 0%, 100% { background-position: 0 0, 0% 50%; } 50% { background-position: 0 0, 100% 50%; } }
   .mpb-cadre-flux.mpb-espace-a-voir { animation: mpbEspaceClignote 1.8s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .mpb-cadre-flux, .mpb-cadre-flux.mpb-espace-a-voir { animation: none; } }
