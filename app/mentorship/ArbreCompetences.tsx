@@ -1513,7 +1513,7 @@ export default function ArbreCompetences({
               ...((qcmFait || avecQcm.length === 0) && atteints.length > 0 ? [{ texte: aEnvoyer ? `Envoyer ma vidéo : ${aEnvoyer.ex.nom}` : 'Vidéo envoyée à Sylvain', fait: !aEnvoyer && videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
             ];
             return (
-              <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route" signature={lignes.map((l) => `${l.texte}:${l.fait ? 1 : 0}`).join('|')}
+              <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route" signature={lignes.some((l) => !l.fait) ? `${new Date().toDateString()}|${lignes.filter((l) => !l.fait).map((l) => l.texte).join('|')}` : ''}
                 badge={<Pastille couleur={COULEUR_ESPACE.feuille}>{lignes.filter((l) => l.fait).length}/{lignes.length}</Pastille>}>
                 {lignes.map((l) => (
                   <button key={l.texte} type="button" onClick={l.action}

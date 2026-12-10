@@ -75,9 +75,15 @@ export const STYLE_CLIGNOTE = `
 // « signature » résume son contenu : si elle change, il y a du nouveau.
 export function useEspace(cle: string, signature = '') {
   const [ouvert, setOuvert] = useState(false);
-  const [vu, setVu] = useState<string | null>('');
+  const [vu, setVu] = useState<string | null>(null);
   useEffect(() => {
-    try { setOuvert(localStorage.getItem(`${cle}-ouvert`) === '1'); setVu(localStorage.getItem(`${cle}-vu`)); } catch { /* stockage indisponible */ }
+    try {
+      setOuvert(localStorage.getItem(`${cle}-ouvert`) === '1');
+      // Première visite : ce qui est là sert de point de départ, sans clignoter.
+      const v = localStorage.getItem(`${cle}-vu`);
+      if (v === null) { localStorage.setItem(`${cle}-vu`, signature); setVu(signature); } else setVu(v);
+    } catch { /* stockage indisponible */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
   // Ouvert : ce qu'il contient est vu.
   useEffect(() => {
@@ -86,7 +92,9 @@ export function useEspace(cle: string, signature = '') {
     setVu(signature);
   }, [ouvert, signature, cle]);
   const basculer = () => setOuvert((o) => { try { localStorage.setItem(`${cle}-ouvert`, o ? '0' : '1'); } catch { /* idem */ } return !o; });
-  const aVoir = !ouvert && (vu === null || vu !== signature);
+  // Clignote seulement s'il y a du nouveau depuis la dernière ouverture
+  // (Sylvain, 10/12/2026) ; une signature vide = rien à signaler.
+  const aVoir = !ouvert && vu !== null && signature !== '' && vu !== signature;
   return { ouvert, basculer, aVoir };
 }
 

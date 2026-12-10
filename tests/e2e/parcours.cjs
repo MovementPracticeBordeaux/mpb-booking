@@ -155,10 +155,16 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   });
   await etape('Guide : s’ouvre après le bilan et se parcourt jusqu’au bout', guide);
   await etape('Routines fondamentales : espace sur l’accueil, voyant enregistré, ligne de feuille de route', async () => {
-    // Fermés d'office, et ils clignotent tant qu'on ne les a jamais ouverts.
-    const routines = page.getByRole('button', { name: /^Routines fondamentales : déplier \(à voir\)/ });
+    // Fermés d'office ; rien ne clignote sans nouveauté. Nouvelle journée :
+    // l'entraînement (et la feuille de route s'il reste à faire) clignotent.
+    const routines = page.getByRole('button', { name: /^Routines fondamentales : déplier/ });
     await routines.waitFor({ timeout: 15000 });
-    if ((await page.locator('.mpb-espace-a-voir').count()) < 3) throw new Error('les espaces jamais ouverts ne clignotent pas');
+    if ((await page.locator('.mpb-espace-a-voir').count()) !== 0) throw new Error('des espaces clignotent sans nouveauté');
+    await page.evaluate(() => { localStorage.setItem('mentorat-espace-seance-vu', 'hier'); localStorage.setItem('mentorat-espace-feuille-vu', 'hier'); });
+    await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
+    await page.getByRole('button', { name: /^Entraînement : déplier \(à voir\)/ }).waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: /^Feuille de route : déplier \(à voir\)/ }).waitFor({ timeout: 5000 });
+    if (await page.getByRole('button', { name: /^Routines fondamentales : déplier \(à voir\)/ }).count()) throw new Error('les routines clignotent sans nouveauté');
     await routines.click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Feuille de route : déplier/ }).click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Entraînement : déplier/ }).click(); await page.waitForTimeout(300);
