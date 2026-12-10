@@ -402,8 +402,8 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await fixerCible();
     await page.getByRole('group', { name: 'Échauffement' }).waitFor({ timeout: 15000 });
-    await voir(/Routines fondamentales, au choix/i);
-    await page.getByRole('button', { name: /Vidéo : Routine haut du corps 2/ }).waitFor({ timeout: 5000 });
+    await voir(/Rotations articulaires de tout le corps/);
+    if (await page.getByRole('button', { name: /Vidéo : Routine/ }).count()) throw new Error("vidéos de routines encore dans l'échauffement");
     // La section se replie en touchant son titre.
     await page.getByRole('button', { name: /^(Circuit training|Ma séance) : replier/ }).first().click(); await page.waitForTimeout(300);
     if (await page.getByRole('group', { name: 'Échauffement' }).count()) throw new Error('la section ne se replie pas');

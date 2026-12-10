@@ -27,7 +27,6 @@ import type { ExerciceMentorship } from '@/lib/mentorship-modules';
 import { BoutonBlocage } from './Blocages';
 import { FormatExercice, CircuitSeance, useFormats, Voyants, styleVoyant, LIBELLES_ETAT, estReussi, type EtatObjectif } from './Formats';
 import { BoutonPrincipal } from './ui';
-import { RoutinesAPiocher } from './RoutinesFondamentales';
 import { cadreNeon, CLASSE_FLUX } from './Espace';
 
 // Outils de l'exercice repliés derrière un seul bouton : la carte reste
@@ -981,15 +980,12 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
         {/* La séance proposée : échauffement, circuit training, compléments. */}
         {section(aCircuit ? 'Circuit training' : 'Ma séance', '#00FF91', <>
-          {/* Sous-section Échauffement (Sylvain, 10/12/2026) : 1. général, 2. routines
-              fondamentales au choix, rangées routine par routine. */}
-          <div role="group" aria-label="Échauffement" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.025)', borderRadius: 12, padding: '0 12px 6px', margin: '12px 0 8px' }}>
+          {/* Échauffement simplifié (Sylvain, 10/12/2026) : rotations articulaires,
+              puis l'élève pioche lui-même dans ses routines si besoin. */}
+          <div role="group" aria-label="Échauffement" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.025)', borderRadius: 12, padding: '0 12px 12px', margin: '12px 0 8px' }}>
             {titreBloc('Échauffement', '#FFC24B', `≈ ${echauffement} min`)}
-            <p style={{ margin: '0 0 2px', fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>1 · Général</p>
-            {carteEchauffement(ECHAUFFEMENT_GENERAL.nom, ECHAUFFEMENT_GENERAL.videoUrl ? 'Articulations et corps entier' : 'Articulations et corps entier (vidéo bientôt disponible)', ECHAUFFEMENT_GENERAL.videoUrl)}
-            <p style={{ margin: '10px 0 2px', fontSize: 11.5, color: COULEURS.texteAtt, textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 700 }}>2 · Routines fondamentales, au choix</p>
-            {/* À piocher partout, Armure comprise (Sylvain, 09/12/2026). */}
-            <RoutinesAPiocher onOuvrirVideo={onOuvrirVideo} />
+            {ECHAUFFEMENT_GENERAL.videoUrl && carteEchauffement(ECHAUFFEMENT_GENERAL.nom, 'Articulations et corps entier', ECHAUFFEMENT_GENERAL.videoUrl)}
+            <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, lineHeight: 1.55 }}>Rotations articulaires de tout le corps, puis, si besoin, pioche dans tes routines fondamentales pour préparer la séance qui suit.</p>
           </div>
           {blocObjectif}
           {blocCircuit}
