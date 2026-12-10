@@ -2977,18 +2977,54 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   const cibleRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [enLecture, setEnLecture] = useState(false);
-  const [repere, setRepere] = useState<'pause' | 'lecture' | null>(null);
-  // Toucher le milieu de la vidéo : pause / reprise en un geste, avec un
-  // repère bref au centre. Le haut et le bas restent au lecteur YouTube
-  // (barre de progression, plein écran, réglages).
+  const [repere, setRepere] = useState<string | null>(null);
+  const [vitesse, setVitesse] = useState(1);
+  const [reprise, setReprise] = useState<number | null>(null);
+  const cleReprise = `mentorat-video-pos-${id}`;
+  const montrer = (r: string) => { setRepere(r); window.setTimeout(() => setRepere((x) => (x === r ? null : x)), 650); };
+  // Toucher le milieu de la vidéo : pause / reprise. Deux touchers rapides à
+  // gauche ou à droite : recule ou avance de 5 s (Sylvain, 10/12/2026). Le
+  // haut et le bas restent au lecteur YouTube (progression, plein écran).
+  const dernierToucher = useRef<{ t: number; cote: number; minuteur: number | null }>({ t: 0, cote: 0, minuteur: null });
   function basculerLecture() {
     const p = playerRef.current;
     if (!p?.getPlayerState) return;
     const lit = p.getPlayerState() === 1;
     if (lit) p.pauseVideo(); else p.playVideo();
-    setRepere(lit ? 'pause' : 'lecture');
-    window.setTimeout(() => setRepere(null), 650);
+    montrer(lit ? 'pause' : 'lecture');
   }
+  function toucher(e: React.MouseEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const cote = x < 0.33 ? -1 : x > 0.67 ? 1 : 0;
+    const d = dernierToucher.current;
+    const maintenant = Date.now();
+    if (cote !== 0 && d.cote === cote && maintenant - d.t < 300) {
+      if (d.minuteur) window.clearTimeout(d.minuteur);
+      d.minuteur = null; d.t = 0;
+      const p = playerRef.current;
+      if (p?.getCurrentTime) p.seekTo(Math.max(0, p.getCurrentTime() + 5 * cote), true);
+      montrer(cote < 0 ? '−5 s' : '+5 s');
+      return;
+    }
+    if (d.minuteur) window.clearTimeout(d.minuteur);
+    d.t = maintenant; d.cote = cote;
+    if (cote === 0) { d.minuteur = null; basculerLecture(); return; }
+    d.minuteur = window.setTimeout(() => { d.minuteur = null; basculerLecture(); }, 280);
+  }
+  function changerVitesse(v: number) {
+    setVitesse(v);
+    try { playerRef.current?.setPlaybackRate?.(v); } catch {}
+  }
+  // Reprise là où l'élève s'était arrêté (position gardée sur l'appareil).
+  useEffect(() => {
+    if (!id) return;
+    const t = window.setInterval(() => {
+      const p = playerRef.current;
+      try { if (p?.getPlayerState?.() === 1) localStorage.setItem(cleReprise, String(Math.floor(p.getCurrentTime()))); } catch {}
+    }, 4000);
+    return () => window.clearInterval(t);
+  }, [id, cleReprise]);
 
   useEffect(() => {
     if (!id) return;
@@ -3002,8 +3038,18 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
         host: 'https://www.youtube-nocookie.com',
         playerVars: { controls: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, fs: 1, playsinline: 1 },
         events: {
-          onReady: (e: any) => e.target.playVideo(),
-          onStateChange: (e: any) => setEnLecture(e.data === 1),
+          onReady: (e: any) => {
+            try {
+              const pos = Number(localStorage.getItem(cleReprise) ?? 0);
+              const duree = e.target.getDuration?.() ?? 0;
+              if (pos > 10 && (!duree || pos < duree - 10)) { e.target.seekTo(pos, true); setReprise(pos); window.setTimeout(() => setReprise(null), 6000); }
+            } catch {}
+            e.target.playVideo();
+          },
+          onStateChange: (e: any) => {
+            setEnLecture(e.data === 1);
+            if (e.data === 0) { try { localStorage.removeItem(cleReprise); } catch {} }
+          },
         },
       });
     });
@@ -3024,13 +3070,15 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
           {id ? (
             <>
               <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} />
-              <button type="button" onClick={basculerLecture} aria-label={enLecture ? 'Mettre la vidéo en pause' : 'Lire la vidéo'}
+              <button type="button" onClick={toucher} aria-label={enLecture ? 'Mettre la vidéo en pause' : 'Lire la vidéo'}
                 style={{ position: 'absolute', left: 0, right: 0, top: '18%', bottom: '24%', background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', WebkitTapHighlightColor: 'transparent' }}>
                 {repere && (
                   <span aria-hidden style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'mpbRepere 0.65s ease-out forwards' }}>
                     {repere === 'pause'
                       ? <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></svg>
-                      : <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>}
+                      : repere === 'lecture'
+                        ? <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+                        : <span style={{ color: '#fff', fontSize: 14, fontWeight: 700 }}>{repere}</span>}
                   </span>
                 )}
               </button>
@@ -3040,6 +3088,25 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
             <a href={url} target="_blank" rel="noreferrer" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COULEURS.texte }}>Ouvrir la vidéo</a>
           )}
         </div>
+        {id && (
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, padding: '10px 4px 2px' }}>
+            <div role="radiogroup" aria-label="Vitesse de lecture" style={{ display: 'flex', gap: 6 }}>
+              {[0.5, 0.75, 1].map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={vitesse === v} onClick={() => changerVitesse(v)}
+                  style={{ minWidth: 48, minHeight: 34, padding: '4px 10px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600,
+                    border: `1px solid ${vitesse === v ? '#B9A8FF' : COULEURS.bordure}`, background: vitesse === v ? 'rgba(185,168,255,0.16)' : 'transparent', color: COULEURS.texte }}>
+                  {String(v).replace('.', ',')}×
+                </button>
+              ))}
+            </div>
+            {reprise !== null && (
+              <button type="button" onClick={() => { try { playerRef.current?.seekTo(0, true); localStorage.removeItem(cleReprise); } catch {} setReprise(null); }}
+                style={{ marginLeft: 'auto', minHeight: 34, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte }}>
+                Reprise à {Math.floor(reprise / 60)}:{String(reprise % 60).padStart(2, '0')} · Recommencer
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
