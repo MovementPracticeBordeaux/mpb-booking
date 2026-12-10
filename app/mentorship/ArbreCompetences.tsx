@@ -1946,9 +1946,6 @@ export default function ArbreCompetences({
 
                 return (
                   <div>
-                    {videoOuverteChemin && (
-                      <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
-                    )}
                     <span style={{ fontSize: 11, color: couleur, letterSpacing: 1, fontWeight: 600 }}>{label.toUpperCase()} · NIVEAU {noeud.niveau}</span>
                     <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 20, margin: '2px 0 4px', color: COULEURS.texte }}>{noeud.titre}</h2>
                     <p style={{ color: COULEURS.texteAtt, fontSize: 13, lineHeight: 1.6, margin: '4px 0 14px' }}>{noeud.resume}</p>
@@ -2244,10 +2241,13 @@ export default function ArbreCompetences({
               <ZoneValidation noeud={r.noeud} exercice={r.ex} prog={progression.get(e.moduleId)} estAdmin={estAdmin} envoiBloque={qcmBloque(r.noeud)} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} teinte={e.couleur} />
             ) : null; }}
             onChangerCycle={(c) => { if (c.axe) void choisirPriorite(c.axe as Domaine); }} onOuvrirVideo={(url, titre) => setVideoOuverteChemin({ url, titre })} onFermer={() => setSeanceOuverte(false)} onTheorie={(moduleId) => { const n = [...tronc, ...branches].find((x) => x.id === moduleId.split('::')[0]); if (n) entrerBranche(n.domaine as Domaine | 'tronc', n.id, 'theorie'); }} />
-          {videoOuverteChemin && (
-            <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
-          )}
         </>
+      )}
+      {/* Lecteur vidéo : rendu à la racine, pour qu'il s'ouvre depuis n'importe
+          quel écran (accueil compris : routines fondamentales). Avant, il ne
+          s'affichait qu'en séance ou dans la fiche d'un niveau (retour de Louis, 10/12/2026). */}
+      {videoOuverteChemin && (
+        <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} onFermer={() => setVideoOuverteChemin(null)} />
       )}
 
       {(onglet === 'arbre' || onglet === 'parcours') && !vueBranche && !seanceOuverte && (
@@ -2985,7 +2985,14 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   // visible un peu après le démarrage pour couvrir cette fenêtre, en plus
   // de l'afficher systématiquement en pause.
   const [cacheVisible, setCacheVisible] = useState(true);
+  // Secours : si la lecture ne démarre pas après un appui (certains navigateurs
+  // mobiles bloquent la lecture pilotée), on rend la main au lecteur YouTube
+  // lui-même, pour qu'un appui direct sur la vidéo la lance.
+  const [natif, setNatif] = useState(false);
+  const attenteLecture = useRef<number | null>(null);
   useEffect(() => {
+    if (enLecture && attenteLecture.current) { window.clearTimeout(attenteLecture.current); attenteLecture.current = null; }
+    if (natif) { setCacheVisible(false); return; }
     if (!enLecture) { setCacheVisible(true); return; }
     const t = window.setTimeout(() => setCacheVisible(false), 4200);
     return () => window.clearTimeout(t);
@@ -3031,6 +3038,7 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
     return () => {
       annule = true;
       window.clearInterval(intervalle);
+      if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
       try { playerRef.current?.destroy?.(); } catch {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3039,7 +3047,16 @@ function LecteurVideoModal({ url, titre, onFermer }: { url: string; titre: strin
   function basculerLecture() {
     const p = playerRef.current;
     if (!p) return;
-    if (enLecture) p.pauseVideo(); else p.playVideo();
+    if (enLecture) { p.pauseVideo(); return; }
+    p.playVideo();
+    if (attenteLecture.current) window.clearTimeout(attenteLecture.current);
+    attenteLecture.current = window.setTimeout(() => {
+      attenteLecture.current = null;
+      if (p.getPlayerState?.() !== 1) {
+        try { p.getIframe().style.pointerEvents = 'auto'; } catch {}
+        setNatif(true);
+      }
+    }, 2500);
   }
 
   function chercher(e: React.MouseEvent<HTMLDivElement>) {

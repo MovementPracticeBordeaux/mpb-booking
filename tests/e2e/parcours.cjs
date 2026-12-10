@@ -165,6 +165,9 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.getByRole('button', { name: /^Feuille de route : déplier \(à voir\)/ }).waitFor({ timeout: 5000 });
     if (await page.getByRole('button', { name: /^Routines fondamentales : déplier \(à voir\)/ }).count()) throw new Error('les routines clignotent sans nouveauté');
     await routines.click(); await page.waitForTimeout(300);
+    // Le lecteur vidéo s'ouvre depuis l'accueil (retour de Louis, 10/12/2026).
+    await page.getByRole('button', { name: /^(Vidéo|Partie 1)$/ }).first().click(); await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Fermer', exact: true }).first().click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Feuille de route : déplier/ }).click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: /^Entraînement : déplier/ }).click(); await page.waitForTimeout(300);
     await voir(/Travailler les 3 routines fondamentales/);
