@@ -44,7 +44,7 @@ function etapes(branchesOuvertes: boolean): Etape[] {
       cible: 'seance',
       titre: 'Entraînement',
       texte: (branchesOuvertes ? "Choisis d'abord ta priorité du jour. Puis touche « Séance du jour ». " : "Touche « Séance du jour ». ")
-        + "Quelques questions courtes règlent ta séance :\n• Aménagée (construite autour de ton objectif) ou Libre (tu pratiques comme tu veux).\n• Où tu en es sur chaque exercice, avec trois voyants : rouge difficile, orange réalisable, vert maîtrisé.\n• Ton objectif du moment (★).\nTes réponses restent en place d'une séance à l'autre ; tu les modifies dans « Réglage de ma séance ».\nEnsuite, suis la séance de haut en bas : échauffement, exercices, récupération. Touche un exercice pour voir sa vidéo et noter ce que tu as fait. Les formats d'entraînement sont expliqués dans la Théorie.",
+        + "Quelques questions courtes règlent ta séance :\n• Aménagée (construite autour de ton objectif) ou Libre (tu pratiques comme tu veux).\n• Où tu en es sur chaque exercice, avec deux voyants : rouge pas réalisable proprement, vert réalisable proprement.\n• Ton objectif du moment (★).\nTes réponses restent en place d'une séance à l'autre ; tu les modifies dans « Réglage de ma séance ».\nEnsuite, suis la séance de haut en bas : échauffement, exercices, récupération. Touche un exercice pour voir sa vidéo et noter ce que tu as fait. Les formats d'entraînement sont expliqués dans la Théorie.",
     },
     {
       cible: 'progression',

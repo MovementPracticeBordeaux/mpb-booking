@@ -64,7 +64,7 @@ const regler = async (voyants, principal, complements = []) => {
   await evaluerOutils();
 };
 // Cible rapide : le même voyant partout, le premier objectif, pas de complément.
-const fixerCible = async (voyant = 'Difficile') => {
+const fixerCible = async (voyant = 'Pas réalisable') => {
   await choisirAmenagee();
   const n = await dialogue().getByRole('group', { name: "Où j'en suis" }).count();
   for (let i = 0; i < n; i++) { await dialogue().getByRole('group', { name: "Où j'en suis" }).nth(i).getByRole('button', { name: voyant, exact: true }).click(); await page.waitForTimeout(150); }
@@ -220,12 +220,15 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.getByRole('button', { name: "Voir l'exercice" }).first().click(); await voir(/Objectif à valider/);
   });
   await etape('Cible : voyants, objectif du moment réalisable, 2 compléments', async () => {
-    await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Difficile', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
-    await voir(/Objectif du moment/i); await voir(/\d+ exercices · \d tours/);
+    await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Pas réalisable', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
+    await voir(/\d+ exercices · \d tours/);
+    // Rouge (Deep squat), même hors objectif : à part, en début de séance.
+    await voir(/Points faibles/);
     if (await page.getByRole('dialog').count()) throw new Error('une question reste ouverte');
-    // Orange : circuit commun d'office, puis 40/90 au choix ; la suite au format choisi.
+    // Vert : circuit commun d'office, puis 40/90 au choix ; la suite au format choisi.
     await formatBloc('Format de mon objectif du moment', '40/90');
     for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format de la suite', f);
+    await voir(/Objectif du moment/i);
     await voir(/\d+ exercices · \d tours/);
     await attendreEcriture('mentorship_objectif_etat');
   });
@@ -275,10 +278,14 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await fermerReglage();
     const ligneScap = page.getByRole('button', { name: /Scap push up.*Objectif du moment/ }).first();
     if ((await ligneScap.getAttribute('aria-expanded')) !== 'true') { await ligneScap.click(); await page.waitForTimeout(500); }
-    await page.getByRole('button', { name: 'Difficile', exact: true }).first().click();
-    await voir(/Rouge · difficile/);
-    await page.getByRole('button', { name: 'Maîtrisé', exact: true }).first().click();
-    await voir(/Vert · maîtrisé/);
+    await page.getByRole('button', { name: 'Pas réalisable', exact: true }).first().click();
+    await voir(/Rouge · pas réalisable proprement/);
+    // Rouge : l'objectif passe en points faibles ; on le remet en vert depuis le réglage.
+    await voir(/Points faibles/);
+    await ouvrirReglage();
+    await page.getByRole('region', { name: 'Réglage de ma séance' }).getByRole('group', { name: "Où j'en suis" }).first().getByRole('button', { name: 'Réalisable', exact: true }).click();
+    await voir(/Vert · réalisable proprement/);
+    await fermerReglage();
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
@@ -345,7 +352,7 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   await ouvrir('qcm-ok');
   await etape('Vidéo de validation : choisir une vidéo l’envoie à Sylvain', async () => {
     await cliquer('Séance du jour', { exact: true });
-    await fixerCible('Maîtrisé');
+    await fixerCible('Réalisable');
     await formatBloc('Format de mon objectif du moment', 'Séries');
     const ligneP = page.getByRole('button', { name: /Objectif du moment/ }).last();
     if ((await ligneP.getAttribute('aria-expanded')) !== 'true') { await ligneP.click(); await page.waitForTimeout(500); }
@@ -361,11 +368,11 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
 
   // ---------- 3. Armure avec 💪 et maximums : phases ----------
   await ouvrir('armure-propre');
-  await etape('Objectif du moment difficile : séries courtes et ses outils réalisables en circuit', async () => {
+  await etape('Objectif du moment rouge : points faibles d’abord, compléments en circuit, test à la fin', async () => {
     await cliquer('Séance du jour', { exact: true });
     await choisirAmenagee();
-    await regler({ 'Deep squat': 'Difficile' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
-    await voir(/En complément/); await voir(/\d+ exercices · \d tours/);
+    await regler({ 'Deep squat': 'Pas réalisable' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
+    await voir(/Points faibles/); await voir(/\d+ exercices · \d tours/);
     await voir(/Pour finir : teste ton objectif/);
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
@@ -380,13 +387,14 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     }
     if (await page.getByRole('button', { name: /^(Routine|Floor mobility).*vidéo et suivi$/ }).count()) throw new Error('une routine est encore proposée comme outil du circuit');
   });
-  await etape('Compléments : format au choix dans le réglage, bi-set seulement s’il est possible', async () => {
-    for (const f of ['40/90', 'Libre', 'Séries']) await formatBloc('Format de mes compléments', f);
-    await page.getByRole('button', { name: /^Format de mes compléments :/ }).first().click(); await page.waitForTimeout(250);
-    // Hollow hold et Scap push up ne s'opposent pas : pas de bi-set proposé.
-    if (await page.getByRole('radiogroup', { name: 'Format de mes compléments' }).getByRole('radio', { name: 'Bi-set' }).count()) throw new Error('bi-set proposé alors qu’impossible');
+  await etape('Focus et parties de séance : retirer (✕) puis remettre (↶)', async () => {
+    await ouvrirReglage();
+    await page.getByRole('radiogroup', { name: 'Focus de ma séance' }).getByRole('radio', { name: 'Objectif du moment' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('radiogroup', { name: 'Focus de ma séance' }).getByRole('radio', { name: 'Les deux' }).click(); await page.waitForTimeout(400);
     await fermerReglage();
-    await voir(/En complément/);
+    await page.getByRole('button', { name: 'Retirer Points faibles de ma séance' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Remettre Points faibles dans ma séance' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Retirer Points faibles de ma séance' }).waitFor({ timeout: 5000 });
   });
   await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
     if (await page.getByText(/Séance test des maximums/).count()) throw new Error('séance test encore affichée');

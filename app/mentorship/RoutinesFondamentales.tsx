@@ -25,7 +25,7 @@ export function RoutinesFondamentales({ onOuvrirVideo }: { onOuvrirVideo: (url: 
       <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>
           {pretes
             ? 'Tes routines sont prêtes : pioches-y pour adapter ton échauffement au travail du jour.'
-            : "À travailler isolées et à maîtriser avant d'attaquer l'Armure : 3 à 5 fois par semaine, c'est le top. Compte plusieurs heures de pratique ; vise le voyant orange, au mieux le vert."}
+            : "À travailler isolées et à maîtriser avant d'attaquer l'Armure : 3 à 5 fois par semaine, c'est le top. Compte plusieurs heures de pratique, jusqu'à les réaliser proprement (voyant vert)."}
       </p>
       {deplie && ROUTINES_FONDAMENTALES.map((r) => (
         <div key={r.id} style={{ padding: '10px 0', borderTop: `1px solid ${COULEURS.bordure}`, marginTop: 8 }}>

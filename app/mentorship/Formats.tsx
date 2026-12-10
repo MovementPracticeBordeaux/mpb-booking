@@ -58,7 +58,8 @@ export function FormatsProvider({ initiaux, zones, etatsInitiaux = [], technique
     for (const l of etatsInitiaux) m.set(l.module_id, l);
     return m;
   });
-  const etats = new Map([...lignes].map(([k, v]) => [k, v.etat]));
+  // Deux voyants (Sylvain, 10/12/2026) : l'ancien « maîtrisé » compte comme vert.
+  const etats = new Map([...lignes].map(([k, v]) => [k, (v.etat === 'atteint' ? 'realisable' : v.etat) as EtatObjectif]));
   const prioritaires = new Set([...lignes.values()].filter((l) => l.prioritaire).map((l) => l.module_id));
   const techniqueOk = new Set([...lignes.values()].filter((l) => estReussi(l.etat)).map((l) => l.module_id));
   const secondaires = new Set([...lignes.values()].filter((l) => l.secondaire).map((l) => l.module_id));
@@ -803,26 +804,27 @@ export function CircuitSeance({ elements, edition, ouvertParDefaut, onChoisir, d
   );
 }
 
-// --- État d'un objectif : trois voyants (Sylvain, 09/12/2026) — rouge
-// difficile, orange réalisable (difficulté moyenne), vert maîtrisé. Un
-// message explique chaque voyant au toucher. « pas_encore » en base = mis de
-// côté (hors séance aménagée). ★ = objectif du moment.
+// --- État d'un objectif : deux voyants (Sylvain, 10/12/2026) — rouge pas
+// réalisable proprement (on l'isole : régression ou outils), vert réalisable
+// proprement (tous les formats). L'élève décide lui-même quand envoyer sa
+// vidéo de validation. « pas_encore » en base = mis de côté. ★ = objectif du
+// moment. « atteint » (ancien vert maîtrisé) est lu comme vert.
 export const MESSAGES_ETAT: Record<EtatObjectif | 'priorite' | 'sans_priorite', string> = {
   pas_encore: 'Mis de côté : il sort de ta séance aménagée. Touche un voyant pour le remettre.',
-  difficile: 'Rouge · difficile : peu de répétitions possibles. Le 40/90 crée peu à peu les connexions et du volume ; ses outils t\'aident à progresser.',
-  realisable: 'Orange · réalisable, difficulté moyenne : du volume en 40/90 ou en circuit.',
-  atteint: 'Vert · maîtrisé : travaille-le en volume, ou consolide-le pour la validation.',
+  difficile: 'Rouge · pas réalisable proprement : il se travaille à part, en début de séance, avec sa régression ou ses outils.',
+  realisable: 'Vert · réalisable proprement : il va dans tous les formats.',
+  atteint: 'Vert · réalisable proprement : il va dans tous les formats.',
   priorite: '★ Ton objectif du moment : ta séance se construit autour de lui.',
   sans_priorite: 'Ce n\'est plus ton objectif du moment.',
 };
 
 export const LIBELLES_ETAT: Record<EtatObjectif, { court: string; couleur: string }> = {
   pas_encore: { court: 'De côté', couleur: '#9AA4B2' },
-  difficile: { court: 'Difficile', couleur: '#FF3B3B' },
-  realisable: { court: 'Réalisable', couleur: '#FF9A1F' },
-  atteint: { court: 'Maîtrisé', couleur: '#00E676' },
+  difficile: { court: 'Pas réalisable', couleur: '#FF3B3B' },
+  realisable: { court: 'Réalisable', couleur: '#00E676' },
+  atteint: { court: 'Réalisable', couleur: '#00E676' },
 };
-export const VOYANTS: EtatObjectif[] = ['difficile', 'realisable', 'atteint'];
+export const VOYANTS: EtatObjectif[] = ['difficile', 'realisable'];
 
 // Un voyant lumineux : allumé, il brille ; éteint, verre teinté sombre.
 export function styleVoyant(couleur: string, allume: boolean, taille: number): CSSProperties {
@@ -838,7 +840,7 @@ export function styleVoyant(couleur: string, allume: boolean, taille: number): C
   };
 }
 
-// Les trois voyants d'un exercice : le sien est allumé ; au toucher, il
+// Les deux voyants d'un exercice : le sien est allumé ; au toucher, il
 // s'allume et son message s'affiche.
 export function Voyants({ moduleId, taille = 26, onMessage, avecLibelles = false }: {
   moduleId: string; taille?: number; onMessage?: (m: string) => void; avecLibelles?: boolean;
@@ -863,7 +865,7 @@ export function Voyants({ moduleId, taille = 26, onMessage, avecLibelles = false
   );
 }
 
-// ★ objectif du moment (objectifs) et les trois voyants.
+// ★ objectif du moment (objectifs) et les deux voyants.
 export function ControleEtat({ moduleId, avecPriorite = false, taille = 34, onMessage }: {
   moduleId: string; avecPriorite?: boolean; taille?: number; onMessage?: (m: string) => void;
 }) {

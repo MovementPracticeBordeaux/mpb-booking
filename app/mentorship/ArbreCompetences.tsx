@@ -1499,10 +1499,6 @@ export default function ArbreCompetences({
             const auj = jourParisAujourdhui();
             const perfsFaites = [...perfsParModule.values()].some((l) => l.some((pf) => jourParis(pf.cree_le) === auj));
             const seanceFaite = seanceTermineeAujourdhui || seanceTermineeLocale === auj;
-            const videoEnvoyee = etape.some((n) => exercicesAValider(n).some((ex) => statutExercice(n, ex) === 'en_attente'));
-            // « Envoyer ma vidéo » : quand l'élève a marqué un objectif atteint (🏆).
-            const atteints = etape.flatMap((n) => exercicesAValider(n).filter((ex) => etatsObjectifs.get(moduleIdExercice(n, ex)) === 'atteint' && statutExercice(n, ex) !== 'acquis').map((ex) => ({ n, ex })));
-            const aEnvoyer = atteints.find(({ n, ex }) => statutExercice(n, ex) !== 'en_attente');
             const lignes: { texte: string; fait: boolean; action: () => void }[] = [
               // Routines fondamentales : fortement recommandées avant l'Armure (jamais bloquantes).
               ...(!routinesPretes ? [{ texte: 'Travailler les 3 routines fondamentales', fait: false,
@@ -1512,7 +1508,7 @@ export default function ArbreCompetences({
               // Pas de séance du jour tant que les routines ne sont pas travaillées (Sylvain, 10/12/2026).
               ...(routinesPretes ? [{ texte: 'Faire ma séance du jour', fait: seanceFaite, action: () => setSeanceOuverte(true) }] : []),
               { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
-              ...((qcmFait || avecQcm.length === 0) && atteints.length > 0 ? [{ texte: aEnvoyer ? `Envoyer ma vidéo : ${aEnvoyer.ex.nom}` : 'Vidéo envoyée à Sylvain', fait: !aEnvoyer && videoEnvoyee, action: () => setSeanceOuverte(true) }] : []),
+              // Envoyer sa vidéo : c'est l'élève qui décide quand (Sylvain, 10/12/2026), pas de ligne imposée.
             ];
             return (
               <Espace guide="feuille" icone={<ListChecks size={21} />} couleur={COULEUR_ESPACE.feuille} titre="Feuille de route" signature={lignes.some((l) => !l.fait) ? `${new Date().toDateString()}|${lignes.filter((l) => !l.fait).map((l) => l.texte).join('|')}` : ''}
