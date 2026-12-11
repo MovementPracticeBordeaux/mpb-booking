@@ -991,7 +991,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         dureeFaibles += choisis.length * DUREES.exercice;
       }
     }
-    const blocFaibles = lignesFaibles.length > 0 && partie('faibles', 'Points faibles', '#FF3B3B', () => <>{liste(lignesFaibles.filter((n) => !(isValidElement(n) && n.type === 'p')))}</>, undefined, dureeFaibles);
+    const blocFaibles = lignesFaibles.length > 0 && partie('faibles', 'Travail prioritaire', '#FF3B3B', () => <>{liste(lignesFaibles.filter((n) => !(isValidElement(n) && n.type === 'p')))}</>, undefined, dureeFaibles);
 
     // 2. L'objectif du moment (vert), dans son format, sauf en circuit (il rejoint alors la suite).
     if (avecObjectif) formatsReglage.push({ label: 'Format de mon objectif', choix: permis.length > 1
@@ -1010,7 +1010,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       }
     }
 
-    // 3. La suite : objectif (s'il est en circuit), compléments, autres verts, puis outils.
+    // 3. Travail secondaire : objectif (s'il est en circuit), compléments, autres verts, puis outils.
     const nomsBiSet = formerBiSets([p, ...verts], (e) => zones[e.moduleId]).paires.flat().filter((e) => dansBiSet.includes(e.moduleId)).map((e) => norme(e.exercice.nom));
     const dejaAilleurs = new Set([...nomsBiSet, ...outilsAPart.map((e) => norme(e.exercice.nom)),
       ...travailles.flatMap((x) => [...(x.ligneR ? [x.ligneR] : []), ...x.outils]).map((e) => norme(e.exercice.nom)), ...outilsRouges.map((e) => norme(e.exercice.nom))]);
@@ -1018,14 +1018,37 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const suite = sansDoublons(horsBiSet([...(objectifEnCircuit ? [p] : []), ...complementsVerts, ...autresVerts]));
     const candidatsSuite = sansDoublons([...suite, ...horsBiSet(t.prets)].filter(vaEnCircuit)).length;
     const circuitSuitePossible = circuitPossible && candidatsSuite >= CIRCUIT_MIN;
-    const fmtSuite: FormatSecondairesVolume = (objectifEnCircuit || fmtVolume === 'circuit') && circuitSuitePossible ? 'circuit' : objectifEnCircuit ? 'series' : fmtVolume === 'circuit' ? 'series' : fmtVolume;
-    if (!objectifEnCircuit && suite.length + t.prets.length > 0) {
-      formatsReglage.push({ label: 'Format de la suite', choix: choix('Format de la suite', ([['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']] as [FormatSecondairesVolume, string][]).filter(([f]) => f !== 'circuit' || circuitSuitePossible), fmtSuite, setFmtVolume) });
+    // Deux exercices compatibles seulement : bi-set à la place du circuit
+    // (Sylvain, 11/12/2026). Pas de bi-set en figures ni en locomotion.
+    const compatiblesSuite = sansDoublons([...suite, ...horsBiSet(t.prets)].filter(vaEnCircuit));
+    const biSetSuitePossible = !circuitSuitePossible && avecBiSet && !sansCircuit && compatiblesSuite.length === 2
+      // Pas besoin de zones opposées : on refuse seulement deux exercices du
+      // même schéma précis (deux « Tirer », deux « Pousser »…). Une zone
+      // générale comme « Haut du corps (général) » ne bloque pas.
+      && !(zones[compatiblesSuite[0].moduleId] === zones[compatiblesSuite[1].moduleId] && OPPOSEES[zones[compatiblesSuite[0].moduleId] ?? '']);
+    const groupePossible = circuitSuitePossible || biSetSuitePossible;
+    // Objectif rouge travaillé par sa régression : il n'est pas dans la suite,
+    // donc son format « circuit » ne doit pas décider de celui du secondaire.
+    const objDansSuite = objectifEnCircuit && suite.some((e) => e.moduleId === p.moduleId);
+    const fmtSuite: FormatSecondairesVolume = (objDansSuite || fmtVolume === 'circuit') && groupePossible ? 'circuit' : objDansSuite ? 'series' : fmtVolume === 'circuit' ? 'series' : fmtVolume;
+    if (!objDansSuite && suite.length + t.prets.length > 0) {
+      formatsReglage.push({ label: 'Format du travail secondaire', choix: choix('Format du travail secondaire', ([['circuit', biSetSuitePossible ? 'Bi-set' : 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']] as [FormatSecondairesVolume, string][]).filter(([f]) => f !== 'circuit' || groupePossible), fmtSuite, setFmtVolume) });
     }
     let blocCircuit: ReactNode = null;
     let blocSuite: ReactNode = null;
+    let blocTenues: ReactNode = null;
     let aCircuit = false;
-    if (fmtSuite === 'circuit' && suite.length + t.prets.length > 0) {
+    // Tenues longues (2 min et plus, ex. Deep squat) : à part, en fin de séance.
+    const tenuesLongues = (l: ElementSeance[]) => l.filter((e) => !sansCircuit && !vaEnCircuit(e) && !estEnchainement(e.exercice.nom));
+    if (fmtSuite === 'circuit' && biSetSuitePossible) {
+      const [a, b] = compatiblesSuite;
+      blocCircuit = partie('circuit', 'Bi-set', '#00FF91', () => liste([ligne(a, { dansFormat: 'bi-set' }), ligne(b, { dansFormat: 'bi-set' })]), undefined, DUREES.biSet);
+      const reste = suite.filter((e) => e !== a && e !== b);
+      const longues = tenuesLongues(reste);
+      const autres = reste.filter((e) => !longues.includes(e));
+      if (autres.length > 0) blocSuite = partie('suite', 'Travail secondaire', '#029FD6', () => liste(autres.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, autres.length * DUREES.exercice);
+      if (longues.length > 0) blocTenues = partie('tenues', 'Tenues longues', '#029FD6', () => liste(longues.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, longues.length * DUREES.exercice);
+    } else if (fmtSuite === 'circuit' && suite.length + t.prets.length > 0) {
       const enCircuit = suite.filter(vaEnCircuit);
       const base = enCircuit.filter((e) => e.moduleId === p.moduleId || secs.some((s2) => s2.moduleId === e.moduleId));
       const pool = sansDoublons(horsBiSet([...enCircuit.filter((e) => !base.includes(e)), ...t.prets.filter(vaEnCircuit)]))
@@ -1034,11 +1057,17 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       aCircuit = !retraits.includes('circuit');
       blocCircuit = partie('circuit', 'Circuit', '#00FF91', () => c.rendu, undefined, c.duree);
       const horsCircuit = suite.filter((e) => !vaEnCircuit(e));
-      if (horsCircuit.length > 0) blocSuite = partie('suite', 'La suite', '#029FD6', () => liste(horsCircuit.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, horsCircuit.length * DUREES.exercice);
+      const longues = tenuesLongues(horsCircuit);
+      const autres = horsCircuit.filter((e) => !longues.includes(e));
+      if (autres.length > 0) blocSuite = partie('suite', 'Travail secondaire', '#029FD6', () => liste(autres.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, autres.length * DUREES.exercice);
+      if (longues.length > 0) blocTenues = partie('tenues', 'Tenues longues', '#029FD6', () => liste(longues.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, longues.length * DUREES.exercice);
     } else if (suite.length + t.prets.length > 0) {
       // Sans circuit : la suite en séries (ou 40/90), outils prêts compris.
-      const lignesSuite = sansDoublons([...suite, ...horsBiSet(t.prets)]);
-      blocSuite = partie('suite', 'La suite', '#029FD6', () => liste(lignesSuite.map((s2) => ligne(s2, { isole: true, defaut: fmtSuite === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' }))), undefined,
+      const toutes = sansDoublons([...suite, ...horsBiSet(t.prets)]);
+      const longues = tenuesLongues(toutes);
+      const lignesSuite = toutes.filter((e) => !longues.includes(e));
+      if (longues.length > 0) blocTenues = partie('tenues', 'Tenues longues', '#029FD6', () => liste(longues.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, longues.length * DUREES.exercice);
+      if (lignesSuite.length > 0) blocSuite = partie('suite', 'Travail secondaire', '#029FD6', () => liste(lignesSuite.map((s2) => ligne(s2, { isole: true, defaut: fmtSuite === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' }))), undefined,
         lignesSuite.reduce((t2, s2) => t2 + (fmtSuite === 'quarante' && repsPossible(s2) ? DUREES.quaranteNonante : DUREES.exercice), 0));
     }
     const blocAPart = outilsAPart.length > 0 && partie('outils', 'Outils à part', '#029FD6', () => lignesAPart(outilsAPart), undefined, outilsAPart.length * DUREES.exercice);
@@ -1103,6 +1132,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {blocCircuit}
           {blocSuite}
           {blocAPart}
+          {blocTenues}
           {blocTest}
           {blocDeux}
         </>, `≈ ${duree} min`)}

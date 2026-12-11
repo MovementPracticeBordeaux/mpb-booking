@@ -226,11 +226,11 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await regler({ 'Suspension active': 'Réalisable', 'Deep squat': 'Pas réalisable', 'Hollow hold': 'Réalisable', 'Scap push up': 'Réalisable' }, 'Scap push up', ['Hollow hold', 'Suspension active']);
     await voir(/\d+ exercices · \d tours/);
     // Rouge (Deep squat), même hors objectif : à part, en début de séance.
-    await voir(/Points faibles/);
+    await voir(/Travail prioritaire/);
     if (await page.getByRole('dialog').count()) throw new Error('une question reste ouverte');
     // Vert : circuit commun d'office, puis 40/90 au choix ; la suite au format choisi.
     await formatBloc('Format de mon objectif du moment', '40/90');
-    for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format de la suite', f);
+    for (const f of ['40/90', 'Séries', 'Circuit']) await formatBloc('Format du travail secondaire', f);
     await voir(/Objectif du moment/i);
     await voir(/\d+ exercices · \d tours/);
     await attendreEcriture('mentorship_objectif_etat');
@@ -284,7 +284,7 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.getByRole('button', { name: 'Pas réalisable', exact: true }).first().click();
     await voir(/Rouge · pas réalisable proprement/);
     // Rouge : l'objectif passe en points faibles ; on le remet en vert depuis le réglage.
-    await voir(/Points faibles/);
+    await voir(/Travail prioritaire/);
     await ouvrirReglage();
     await page.getByRole('region', { name: 'Réglage de ma séance' }).getByRole('button', { name: /^Scap push up.*: objectif du moment$/ }).locator('xpath=..')
       .getByRole('group', { name: "Où j'en suis" }).getByRole('button', { name: 'Réalisable', exact: true }).click();
@@ -380,7 +380,7 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await cliquer('Séance du jour', { exact: true });
     await choisirAmenagee();
     await regler({ 'Deep squat': 'Pas réalisable' }, 'Deep squat', ['Hollow hold', 'Scap push up']);
-    await voir(/Points faibles/); await voir(/\d+ exercices · \d tours/);
+    await voir(/Travail prioritaire/); await voir(/\d+ exercices · \d tours/);
     await voir(/Pour finir : teste ton objectif/);
   });
   await etape('Circuit modifiable dans sa carte : retirer, remplacer, revenir', async () => {
@@ -400,9 +400,9 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await page.getByRole('radiogroup', { name: 'Focus de ma séance' }).getByRole('radio', { name: 'Objectif du moment' }).click(); await page.waitForTimeout(400);
     await page.getByRole('radiogroup', { name: 'Focus de ma séance' }).getByRole('radio', { name: 'Les deux' }).click(); await page.waitForTimeout(400);
     await fermerReglage();
-    await page.getByRole('button', { name: 'Retirer Points faibles de ma séance' }).click(); await page.waitForTimeout(400);
-    await page.getByRole('button', { name: 'Remettre Points faibles dans ma séance' }).click(); await page.waitForTimeout(400);
-    await page.getByRole('button', { name: 'Retirer Points faibles de ma séance' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Retirer Travail prioritaire de ma séance' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Remettre Travail prioritaire dans ma séance' }).click(); await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Retirer Travail prioritaire de ma séance' }).waitFor({ timeout: 5000 });
   });
   await etape('Pas de séance test des maximums ailleurs que dans le 40/90', async () => {
     if (await page.getByText(/Séance test des maximums/).count()) throw new Error('séance test encore affichée');
