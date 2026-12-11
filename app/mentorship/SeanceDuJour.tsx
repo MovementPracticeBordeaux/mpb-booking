@@ -400,6 +400,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const setFmtOutilsFaibles = (v: 'series' | 'circuit') => { setFmtOutilsFaiblesEtat(v); try { localStorage.setItem('mentorat-format-outils-faibles', v); } catch { /* idem */ } };
   // Parties retirées de la séance du jour (✕), remises avec ↶ ; oubliées le lendemain.
   const [retraits, setRetraits] = useState<string[]>([]);
+  const [aideReglage, setAideReglage] = useState<string | null>(null);
   useEffect(() => {
     try { const v = JSON.parse(localStorage.getItem('mentorat-seance-retraits') ?? 'null'); if (v && v.jour === new Date().toDateString() && Array.isArray(v.parts)) setRetraits(v.parts); } catch { /* idem */ }
   }, []);
@@ -748,6 +749,18 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   // « Réglage de ma séance » : section repliable (fermée d'office) ; tout le
   // réglage y est, formats compris (Sylvain, 09/12/2026).
   const [reglageOuvert, setReglageOuvert] = useState(false);
+  // Aide « ? » de chaque réglage (Sylvain, 11/12/2026). Textes rédigés par Claude.
+  const AIDE_REGLAGE: Record<string, string> = {
+    'Type de séance': "Aménagée : la séance est construite pour toi à partir de ton objectif du moment et de tes voyants. Libre : pas de structure, tu choisis toi-même les exercices à travailler.",
+    'Séance': "Spécifique : toute la séance porte sur la branche de ton objectif. Multi-branches : ta branche prioritaire d'abord, puis une deuxième branche de ton choix.",
+    'Focus': "Ce qui passe en premier dans ta séance : tes exercices en rouge, ton objectif du moment, ou les deux.",
+    'Format du travail prioritaire': "Comment travailler ce qui n'est pas encore réalisable proprement. 40/90 : une série à 40 % de ton maximum toutes les 90 secondes, 10 fois de suite. Séries : l'exercice isolé, avec une récupération complète entre chaque série.",
+    'Outils du travail prioritaire': "Les outils de tes exercices en rouge. Séries : chaque outil à part. Circuit : les outils enchaînés, puis on recommence.",
+    'Format de mon objectif': "La façon de travailler ton objectif du moment : circuit, bi-set avec un exercice complémentaire, 40/90 ou séries.",
+    'Format du travail secondaire': "Comment enchaîner tes autres exercices réalisables. Circuit : 3 à 5 exercices enchaînés. Bi-set : deux exercices en alternance. 40/90 ou séries : chacun à part.",
+    'Objectif et niveaux de compétences': "Pour chaque exercice, allume le voyant rouge s'il n'est pas encore réalisable proprement, vert s'il l'est. L'étoile choisit ton objectif du moment.",
+    'Durée': "Le temps que tu veux consacrer à ta séance. Elle s'adapte à cette durée. Le chrono démarre avec ta séance.",
+  };
   function renderReglage(formats: { label: string; choix: ReactNode }[] = [], resumeFormat?: string) {
     const fini = debutSeance !== null && ecouleSeance >= dureeMax;
     const couleurChrono = debutSeance === null ? COULEURS.texteAtt : fini ? '#00FF91' : dureeMax - ecouleSeance <= 10 ? '#FFC24B' : '#ff00aa';
@@ -757,10 +770,16 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     );
     const rangee = (label: string, contenu: ReactNode, action?: ReactNode) => (
       <div style={{ padding: '10px 0', borderTop: `1px solid ${COULEURS.bordure}` }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <span style={{ fontSize: 12, color: COULEURS.texteFaible, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>{label}</span>
+          {AIDE_REGLAGE[label] && (
+            <button type="button" aria-expanded={aideReglage === label} aria-label={`${label} : de quoi s'agit-il ?`} onClick={() => setAideReglage((a) => a === label ? null : label)}
+              style={{ flexShrink: 0, width: 22, height: 22, borderRadius: '50%', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, lineHeight: 1,
+                border: `1px solid ${aideReglage === label ? '#ff00aa' : COULEURS.bordure}`, background: aideReglage === label ? 'rgba(255,0,170,0.12)' : 'transparent', color: aideReglage === label ? '#ff00aa' : COULEURS.texteAtt }}>?</button>
+          )}
           {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
         </div>
+        {aideReglage === label && <p style={{ margin: '2px 0 8px', fontSize: 13, color: COULEURS.texteAtt, lineHeight: 1.5 }}>{AIDE_REGLAGE[label]}</p>}
         {contenu}
       </div>
     );
@@ -987,8 +1006,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const aOutilsFaibles = groupesOutils.length > 0;
     const circuitOutilsPossible = groupesOutils.some((g) => g.outils.filter(vaEnCircuit).length >= CIRCUIT_MIN);
     const fmtOF: 'series' | 'circuit' = fmtOutilsFaibles === 'circuit' && circuitOutilsPossible ? 'circuit' : 'series';
-    if (avecLigneFaible() && repsFaibles) formatsReglage.push({ label: 'Format des points faibles', choix: choix('Format des points faibles', [['quarante', '40/90'], ['series', 'Séries']] as ['quarante' | 'series', string][], fmtF, setFmtFaibles) });
-    if (aOutilsFaibles && circuitOutilsPossible) formatsReglage.push({ label: 'Outils des points faibles', choix: choix('Outils des points faibles', [['series', 'Séries'], ['circuit', 'Circuit']] as ['series' | 'circuit', string][], fmtOF, setFmtOutilsFaibles) });
+    if (avecLigneFaible() && repsFaibles) formatsReglage.push({ label: 'Format du travail prioritaire', choix: choix('Format du travail prioritaire', [['quarante', '40/90'], ['series', 'Séries']] as ['quarante' | 'series', string][], fmtF, setFmtFaibles) });
+    if (aOutilsFaibles && circuitOutilsPossible) formatsReglage.push({ label: 'Outils du travail prioritaire', choix: choix('Outils du travail prioritaire', [['series', 'Séries'], ['circuit', 'Circuit']] as ['series' | 'circuit', string][], fmtOF, setFmtOutilsFaibles) });
     let dureeFaibles = 0;
     const lignesFaibles: ReactNode[] = [];
     for (const x of travailles) if (x.ligneR) {
