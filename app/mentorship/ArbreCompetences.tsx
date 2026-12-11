@@ -1123,6 +1123,36 @@ export default function ArbreCompetences({
     } catch { /* stockage indisponible */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleNiveauxAcquis]);
+  // Badges obtenus : une célébration plus petite (Sylvain, 11/12/2026), après
+  // celles des niveaux. Même point de départ silencieux à la première visite.
+  const [badgesACelebrer, setBadgesACelebrer] = useState<Badge[]>([]);
+  const cleBadges = badges.filter((b) => b.obtenu).map((b) => b.id).sort().join('|');
+  useEffect(() => {
+    try {
+      const obtenus = badges.filter((b) => b.obtenu);
+      if (new URLSearchParams(window.location.search).get('celebration') === 'badge') {
+        const b = obtenus[0] ?? badges[0];
+        if (b) setBadgesACelebrer([b]);
+        return;
+      }
+      const vus = localStorage.getItem('mentorat-badges-celebres');
+      localStorage.setItem('mentorat-badges-celebres', obtenus.map((b) => b.id).join('|'));
+      if (vus === null) return;
+      const deja = new Set(vus.split('|'));
+      const nouveaux = obtenus.filter((b) => !deja.has(b.id));
+      if (nouveaux.length > 0) setBadgesACelebrer(nouveaux);
+    } catch { /* idem */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleBadges]);
+  const apercuCelebration = (k: 'niveau' | 'badge') => {
+    if (k === 'niveau') {
+      const n = [...tronc, ...branches].filter((x) => idsAcquis.has(x.id)).pop() ?? [...tronc].sort((a, b) => a.niveau - b.niveau)[0];
+      if (n) setACelebrer([n]);
+    } else {
+      const b = badges.find((x) => x.obtenu) ?? badges[0];
+      if (b) setBadgesACelebrer([b]);
+    }
+  };
   const libelleNoeud = (n: NoeudMentorshipPublic) => `${n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]} niveau ${n.niveau}`;
   const donneesCoach: DonneesCoach = (() => {
     const tous = [...tronc, ...branches];
@@ -2295,6 +2325,9 @@ export default function ArbreCompetences({
         const nom = n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine];
         return <Celebration key={n.id} titre="Félicitations 🥳" detail={`Tu as validé ${nom}, niveau ${n.niveau} !`} onFin={() => setACelebrer((l) => l.slice(1))} />;
       })()}
+      {aCelebrer.length === 0 && badgesACelebrer.length > 0 && (
+        <Celebration key={badgesACelebrer[0].id} petite surtitre="Nouveau badge 🏅" titre={badgesACelebrer[0].nom} detail={badgesACelebrer[0].description} onFin={() => setBadgesACelebrer((l) => l.slice(1))} />
+      )}
       {videoOuverteChemin && (
         <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} details={videoOuverteChemin.details} onFermer={() => setVideoOuverteChemin(null)} />
       )}
@@ -2314,6 +2347,18 @@ export default function ArbreCompetences({
                   border: `1px solid ${simu !== null ? '#B9A8FF' : COULEURS.bordure}`, background: simu !== null ? 'rgba(185,168,255,0.14)' : 'transparent', color: COULEURS.texte }}>
                 {simu !== null ? '■ Arrêter' : '▶ Voir la progression'}
               </button>
+            )}
+            {/* Aperçus des célébrations (admin) : l'appli installée n'a pas de
+                barre d'adresse pour ?celebration=… (Sylvain, 11/12/2026). */}
+            {estAdmin && (
+              <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {([['niveau', '🎉 Aperçu fête niveau'], ['badge', '🏅 Aperçu fête badge']] as const).map(([k, lib]) => (
+                  <button key={k} type="button" onClick={() => apercuCelebration(k)}
+                    style={{ minHeight: 32, padding: '5px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, border: `1px dashed ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt }}>
+                    {lib}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 

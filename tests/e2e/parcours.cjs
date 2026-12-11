@@ -442,6 +442,16 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     await voir(/mode élève/i);
     await page.goto(BASE + '/mentorship/vue?mode=admin', { waitUntil: 'networkidle' });
   });
+  await etape('Admin : aperçus des célébrations', async () => {
+    await page.goto(BASE + '/mentorship', { waitUntil: 'networkidle' });
+    await role('button', /Aperçu fête badge/);
+    await page.getByText(/Nouveau badge/).first().waitFor({ timeout: 5000 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(SORTIE, 'apercu-badge.png') });
+    await page.waitForTimeout(3500);
+    await role('button', /Aperçu fête niveau/);
+    await page.getByText(/Félicitations/).first().waitFor({ timeout: 5000 });
+  });
 
   // ---------- Bilan ----------
   const ko = resultats.filter((r) => r[0] === 'KO');

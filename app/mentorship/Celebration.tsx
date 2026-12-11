@@ -8,12 +8,14 @@ import { COULEURS, POLICE_DISPLAY } from '@/lib/theme';
 
 const COULEURS_PAILLETTES = ['#FF00BE', '#FF2D78', '#8B5CF6', '#B9A8FF', '#FFC24B', '#FFFFFF', '#029FD6'];
 
-export default function Celebration({ titre, detail, onFin }: { titre: string; detail: string; onFin: () => void }) {
+// petite : badge obtenu — une carte en haut de l'écran et une salve plus
+// légère, sans voile sur la page (Sylvain, 11/12/2026).
+export default function Celebration({ titre, detail, onFin, petite = false, surtitre }: { titre: string; detail: string; onFin: () => void; petite?: boolean; surtitre?: string }) {
   const toile = useRef<HTMLCanvasElement | null>(null);
   const finRef = useRef(onFin);
   finRef.current = onFin;
   useEffect(() => {
-    const fin = window.setTimeout(() => finRef.current(), 5200);
+    const fin = window.setTimeout(() => finRef.current(), petite ? 3600 : 5200);
     const c = toile.current;
     const calme = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!c || calme) return () => window.clearTimeout(fin);
@@ -32,9 +34,13 @@ export default function Celebration({ titre, detail, onFin }: { titre: string; d
       }
     };
     // Trois éclats successifs : centre, puis gauche et droite.
-    salve(W / 2, H * 0.45, 160, 13);
-    const t1 = window.setTimeout(() => salve(W * 0.18, H * 0.35, 110, 11), 350);
-    const t2 = window.setTimeout(() => salve(W * 0.82, H * 0.35, 110, 11), 650);
+    let t1 = 0, t2 = 0;
+    if (petite) salve(W / 2, 120, 70, 8);
+    else {
+      salve(W / 2, H * 0.45, 160, 13);
+      t1 = window.setTimeout(() => salve(W * 0.18, H * 0.35, 110, 11), 350);
+      t2 = window.setTimeout(() => salve(W * 0.82, H * 0.35, 110, 11), 650);
+    }
     let dernier = performance.now(), anim = 0;
     const image = (maintenant: number) => {
       const dt = Math.min(0.05, (maintenant - dernier) / 1000); dernier = maintenant;
@@ -60,6 +66,20 @@ export default function Celebration({ titre, detail, onFin }: { titre: string; d
     anim = requestAnimationFrame(image);
     return () => { window.clearTimeout(fin); window.clearTimeout(t1); window.clearTimeout(t2); cancelAnimationFrame(anim); };
   }, []);
+
+  if (petite) return (
+    <div role="status" aria-label={`${titre} : ${detail}`} onClick={onFin} style={{ position: 'fixed', inset: 0, zIndex: 85, pointerEvents: 'none' }}>
+      <canvas ref={toile} aria-hidden style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none' }} />
+      <div onClick={onFin} style={{ position: 'fixed', top: 84, left: '50%', transform: 'translateX(-50%)', width: 'min(340px, calc(100vw - 32px))', pointerEvents: 'auto', cursor: 'pointer',
+        padding: '14px 16px', borderRadius: 16, textAlign: 'center', background: 'linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0) 40%), #15161f', border: '1px solid rgba(220,215,255,0.28)',
+        boxShadow: '0 12px 34px rgba(0,0,0,0.55), 0 0 18px rgba(139,92,246,0.35)', animation: 'mpbBadge 0.5s cubic-bezier(.2,1.4,.4,1) both' }}>
+        <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbBadge { from { opacity: 0; transform: translate(-50%, -16px) scale(0.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }' }} />
+        {surtitre && <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#B9A8FF' }}>{surtitre}</p>}
+        <p style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 22, textTransform: 'uppercase', color: COULEURS.texte }}>{titre}</p>
+        <p style={{ margin: '4px 0 0', fontSize: 14, color: COULEURS.texte, lineHeight: 1.45 }}>{detail}</p>
+      </div>
+    </div>
+  );
 
   return (
     <div role="dialog" aria-label={titre} onClick={onFin}
