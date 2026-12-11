@@ -382,6 +382,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       const c = localStorage.getItem('mentorat-format-outils-faibles'); if (c === 'series' || c === 'circuit') setFmtOutilsFaiblesEtat(c);
     } catch { /* idem */ }
   }, []);
+  const [brancheDeux, setBrancheDeuxEtat] = useState<string | null>(null);
+  useEffect(() => { try { setBrancheDeuxEtat(localStorage.getItem('mentorat-seance-branche-2')); } catch { /* idem */ } }, []);
+  const setBrancheDeux = (v: string) => { setBrancheDeuxEtat(v); try { localStorage.setItem('mentorat-seance-branche-2', v); } catch { /* idem */ } };
   const setTypeSeance = (v: 'multi' | 'mono') => { setTypeSeanceEtat(v); try { localStorage.setItem('mentorat-seance-branches', v); } catch { /* idem */ } };
   const setFmtFaibles = (v: 'quarante' | 'series') => { setFmtFaiblesEtat(v); try { localStorage.setItem('mentorat-format-faibles', v); } catch { /* idem */ } };
   const setFmtOutilsFaibles = (v: 'series' | 'circuit') => { setFmtOutilsFaiblesEtat(v); try { localStorage.setItem('mentorat-format-outils-faibles', v); } catch { /* idem */ } };
@@ -402,29 +405,22 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
 
   // Choix d'un format : une pastille « Format : 40/90 ▾ » qui déplie les options.
   const [menuFormat, setMenuFormat] = useState<string | null>(null);
-  const choix = <T extends string>(label: string, options: [T, string][], valeur: T, onChange: (v: T) => void) => {
-    const ouvert = menuFormat === label;
-    return (
-      <div style={{ margin: '0 0 8px' }}>
-        <button type="button" aria-expanded={ouvert} aria-label={`${label} : ${options.find(([c]) => c === valeur)?.[1] ?? ''}`} onClick={() => setMenuFormat(ouvert ? null : label)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 30, padding: '4px 10px', borderRadius: 999, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-          Format : <span style={{ color: COULEURS.texte }}>{options.find(([c]) => c === valeur)?.[1]}</span> <ChevronDown size={13} style={{ transform: ouvert ? 'rotate(180deg)' : 'none' }} />
-        </button>
-        {RAPPELS_FORMAT[valeur] && <p style={{ margin: '4px 0 0', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.45 }}>{RAPPELS_FORMAT[valeur]}</p>}
-        {ouvert && (
-          <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-            {options.map(([cle, lib]) => (
-              <button key={cle} type="button" role="radio" aria-checked={valeur === cle} onClick={() => { onChange(cle); setMenuFormat(null); }}
-                style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                  border: `1px solid ${valeur === cle ? '#ff00aa' : COULEURS.bordure}`, background: valeur === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: valeur === cle ? COULEURS.texte : COULEURS.texteAtt }}>
-                {lib}
-              </button>
-            ))}
-          </div>
-        )}
+  // Choix de format : boutons à allumer, directement visibles (pas de menu déroulant).
+  const choix = <T extends string>(label: string, options: [T, string][], valeur: T, onChange: (v: T) => void) => (
+    <div style={{ margin: '0 0 8px' }}>
+      <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {options.map(([cle, lib]) => (
+          <button key={cle} type="button" role="radio" aria-checked={valeur === cle} onClick={() => onChange(cle)}
+            style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+              border: `1px solid ${valeur === cle ? '#ff00aa' : COULEURS.bordure}`, background: valeur === cle ? 'rgba(255,0,170,0.18)' : 'transparent', color: valeur === cle ? COULEURS.texte : COULEURS.texteAtt }}>
+            {lib}
+          </button>
+        ))}
       </div>
-    );
-  };
+      {RAPPELS_FORMAT[valeur] && <p style={{ margin: '4px 0 0', fontSize: 12, color: COULEURS.texteFaible, lineHeight: 1.45 }}>{RAPPELS_FORMAT[valeur]}</p>}
+    </div>
+  );
+
 
   // Circuit proposé (3 à 5 exercices) et modifiable dans sa carte : remplacer,
   // retirer, ajouter, revenir à la proposition recommandée.
@@ -870,7 +866,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const LIB_FOCUS: Record<Focus, string> = { deux: 'Les deux', faibles: 'Points faibles', objectif: 'Objectif du moment' };
     const norme = (n: string) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const sansDoublons = (l: ElementSeance[]) => l.filter((e, k) => l.findIndex((x) => x.moduleId === e.moduleId || norme(x.exercice.nom) === norme(e.exercice.nom)) === k);
-    const vaEnCircuit = (e: ElementSeance) => !estEnchainement(e.exercice.nom) && (lireObjectif(e.exercice.critereValidation).effortSec ?? 0) < 120;
+    // Locomotion : jamais de circuit, trop d'exceptions (Sylvain, 11/12/2026).
+    const sansCircuit = domaine === 'locomotion';
+    const vaEnCircuit = (e: ElementSeance) => !sansCircuit && !estEnchainement(e.exercice.nom) && (lireObjectif(e.exercice.critereValidation).effortSec ?? 0) < 120;
     const rouges = actifs.filter((o) => renseignes.has(o.moduleId) && etatDe(o) === 'difficile')
       .filter((o) => focus !== 'objectif' || o.moduleId === p.moduleId || secs.some((s2) => s2.moduleId === o.moduleId));
     const avecObjectif = focus !== 'faibles' && reussi(p);
@@ -889,13 +887,42 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const fmtP: FormatObjectif = fmtObjectif && permis.includes(fmtObjectif) ? fmtObjectif : permis[0];
 
     const formatsReglage: { label: string; choix: ReactNode }[] = [];
-    // Séances de branches : multi-branches (avec la branche servie et la Connexion) ou spécifique.
-    if (autres.length > 0) formatsReglage.push({ label: 'Séance', choix: (
-      <div role="radiogroup" aria-label="Séance multi-branches ou spécifique" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {([['multi', 'Multi-branches'], ['mono', 'Spécifique']] as const).map(([v, l]) => (
-          <button key={v} type="button" role="radio" aria-checked={typeSeance === v} onClick={() => setTypeSeance(v)} style={pastille(typeSeance === v, '#ff00aa')}>{l}</button>
+    // Séances de branches (Sylvain, 11/12/2026) : spécifique (la branche du jour
+    // seule) ou multi-branches = deux branches : la prioritaire en début de
+    // séance, puis une deuxième, au choix, dans un format selon les voyants.
+    const nomBrancheDe = (e: ElementSeance) => e.libelleNiveau.split(' · ')[0];
+    const niveauDe = (e: ElementSeance) => Number(e.libelleNiveau.match(/niveau (\d+)/)?.[1] ?? 0);
+    const optionsDeux = [...new Map(catalogue.filter((e) => e.brancheJournal !== domaine && e.brancheJournal !== 'tronc' && !e.recuperation && !e.outilDe)
+      .map((e) => [e.brancheJournal, nomBrancheDe(e)])).entries()];
+    const suggestionDeux = autres.find((e) => e.brancheJournal !== 'connexion')?.brancheJournal ?? optionsDeux[0]?.[0];
+    const deux = domaine !== 'tronc' && optionsDeux.length > 0 && typeSeance === 'multi'
+      ? (optionsDeux.some(([k]) => k === brancheDeux) ? brancheDeux : suggestionDeux) ?? null : null;
+    const exosDeux = deux ? (() => {
+      const l = catalogue.filter((e) => e.brancheJournal === deux && !e.recuperation && !e.outilDe);
+      const niv = Math.max(0, ...l.map(niveauDe));
+      return l.filter((e) => niveauDe(e) === niv).filter((e, k, a) => a.findIndex((x) => x.moduleId === e.moduleId) === k);
+    })() : [];
+    if (domaine !== 'tronc' && optionsDeux.length > 0) formatsReglage.push({ label: 'Séance', choix: (
+      <>
+        <div role="radiogroup" aria-label="Séance multi-branches ou spécifique" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {([['mono', 'Spécifique'], ['multi', 'Multi-branches']] as const).map(([v, l]) => (
+            <button key={v} type="button" role="radio" aria-checked={typeSeance === v} onClick={() => setTypeSeance(v)} style={pastille(typeSeance === v, '#ff00aa')}>{l}</button>
+          ))}
+        </div>
+        {typeSeance === 'multi' && (
+          <div role="radiogroup" aria-label="Deuxième branche" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {optionsDeux.map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={deux === k} onClick={() => setBrancheDeux(k)} style={pastille(deux === k, '#ff00aa')}>{l}</button>
+            ))}
+          </div>
+        )}
+        {deux && deux !== 'connexion' && exosDeux.map((o) => (
+          <div key={o.moduleId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', marginTop: 4 }}>
+            <Voyants moduleId={o.moduleId} taille={16} onMessage={(tx) => setInfoVoyant({ id: o.moduleId, texte: tx })} />
+            <span style={{ minWidth: 0, flexGrow: 1, fontSize: 14, color: COULEURS.texte }}>{o.exercice.nom}</span>
+          </div>
         ))}
-      </div>
+      </>
     ) });
     formatsReglage.push({ label: 'Focus', choix: (
       <div role="radiogroup" aria-label="Focus de ma séance" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -1022,12 +1049,28 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const blocTest = !reussi(p) && rouges.some((r) => r.moduleId === p.moduleId) && !pTravailleLuiMeme
       && partie('test', 'Pour finir : teste ton objectif', '#ff00aa', () => liste([ligne(p, { dansFormat: 'test' }, 'test')]), undefined, DUREES.outil);
 
-    // 5. Séance multi-branches : la branche servie, puis la Connexion en fin de séance.
-    const connexion = typeSeance === 'multi' ? autres.filter((e) => e.brancheJournal === 'connexion') : [];
-    const servie = typeSeance === 'multi' ? autres.filter((e) => e.brancheJournal !== 'connexion') : [];
-    const nomBranche = (e?: ElementSeance) => (e ? e.libelleNiveau.split(' · ')[0] : '');
-    const blocServie = servie.length > 0 && partie('servie', `Ensuite : ${nomBranche(servie[0])}`, servie[0].couleur, () => liste(servie.map((e) => ligne(e, { isole: true, defaut: 'series' }))), undefined, servie.length * DUREES.exercice);
-    const blocConnexion = connexion.length > 0 && partie('connexion', 'Fin de séance : Connexion', connexion[0].couleur, () => liste(connexion.map((e) => ligne(e, { dansFormat: 'travail' }))), undefined, Math.min(15, connexion.length * 12));
+    // 5. Multi-branches : la deuxième branche, dans un format selon les voyants —
+    // verts en circuit (3 exercices ou plus, sauf Locomotion), sinon en séries ;
+    // rouges par leur régression ; Connexion en temps de travail.
+    let blocDeux: ReactNode = null;
+    if (exosDeux.length > 0) {
+      const titreDeux = `Deuxième partie : ${nomBrancheDe(exosDeux[0])}`;
+      if (deux === 'connexion') {
+        blocDeux = partie('deux', titreDeux, exosDeux[0].couleur, () => liste(exosDeux.map((e) => ligne(e, { dansFormat: 'travail' }))), undefined, Math.min(15, exosDeux.length * 12));
+      } else {
+        const vertsDeux = exosDeux.filter((e) => renseignes.has(e.moduleId) && reussi(e));
+        const rougesDeux = exosDeux.filter((e) => renseignes.has(e.moduleId) && etatDe(e) === 'difficile');
+        const autresDeux = exosDeux.filter((e) => !vertsDeux.includes(e) && !rougesDeux.includes(e) && !deCote(e));
+        const enCircuitDeux = deux !== 'locomotion' ? vertsDeux.filter((e) => !estEnchainement(e.exercice.nom) && (lireObjectif(e.exercice.critereValidation).effortSec ?? 0) < 120) : [];
+        const circuitDeux = enCircuitDeux.length >= CIRCUIT_MIN ? circuit(enCircuitDeux.slice(0, CIRCUIT_MAX), [], CIRCUIT_MAX) : null;
+        const isoles = [...rougesDeux.map((r) => outilsDe(r).find((o) => o.moduleId.includes('::regression::')) ?? r),
+          ...vertsDeux.filter((e) => !circuitDeux || !enCircuitDeux.slice(0, CIRCUIT_MAX).includes(e)), ...autresDeux];
+        blocDeux = partie('deux', titreDeux, exosDeux[0].couleur, () => <>
+          {circuitDeux?.rendu}
+          {isoles.length > 0 && liste(isoles.map((e) => ligne(e, { isole: true, defaut: 'series' }, `deux-${e.moduleId}`)))}
+        </>, undefined, (circuitDeux?.duree ?? 0) + isoles.length * DUREES.exercice);
+      }
+    }
 
     const carteEchauffement = (nom: string, detail: string, url: string | null) => (
       <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
@@ -1061,8 +1104,7 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {blocSuite}
           {blocAPart}
           {blocTest}
-          {blocServie}
-          {blocConnexion}
+          {blocDeux}
         </>, `≈ ${duree} min`)}
 
         {(passifs.length > 0 || recups.length > 0) && section('Récupération', '#C9A7FF', (
@@ -1294,7 +1336,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : dansFormat === 'libre' ? 'À ton rythme'
     : dansFormat === 'travail' ? 'Temps de travail : 10 à 15 min, ou au feeling'
     : dansFormat === 'test' ? 'Test : fais-le au mieux et note où tu en es'
-    : dansFormat === 'essai' ? (etatLigne === 'difficile' ? 'Pas réalisable : à part, à ton rythme' : 'À part, à ton rythme')
+    : dansFormat === 'essai' ? (etatLigne === 'difficile' ? 'Pas réalisable proprement : à part, à ton rythme' : 'À part, à ton rythme')
     // Le format ne s'affiche que dans le réglage : ici, le rôle de l'exercice.
     : defaut ? (e.outilDe ? pour : prioritaires.has(e.moduleId) ? 'Objectif du moment' : secondaires.has(e.moduleId) ? 'En complément' : e.ajoute ? 'Ajouté' : '')
     : e.libelleNiveau;
