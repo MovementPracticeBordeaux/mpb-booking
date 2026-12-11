@@ -1,0 +1,75 @@
+'use client';
+
+// Célébration d'un niveau validé (Sylvain, 11/12/2026) : des paillettes qui
+// éclatent sur tout l'écran, et un message de félicitations. Se ferme seule
+// après quelques secondes, ou d'un toucher.
+import { useEffect, useRef } from 'react';
+import { COULEURS, POLICE_DISPLAY } from '@/lib/theme';
+
+const COULEURS_PAILLETTES = ['#FF00BE', '#FF2D78', '#8B5CF6', '#B9A8FF', '#FFC24B', '#FFFFFF', '#029FD6'];
+
+export default function Celebration({ titre, detail, onFin }: { titre: string; detail: string; onFin: () => void }) {
+  const toile = useRef<HTMLCanvasElement | null>(null);
+  const finRef = useRef(onFin);
+  finRef.current = onFin;
+  useEffect(() => {
+    const fin = window.setTimeout(() => finRef.current(), 5200);
+    const c = toile.current;
+    const calme = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!c || calme) return () => window.clearTimeout(fin);
+    const ctx = c.getContext('2d');
+    if (!ctx) return () => window.clearTimeout(fin);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = window.innerWidth, H = window.innerHeight;
+    c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
+    type P = { x: number; y: number; vx: number; vy: number; t: number; r: number; rot: number; vr: number; couleur: string; forme: 0 | 1 | 2; vie: number };
+    const ps: P[] = [];
+    const salve = (x: number, y: number, n: number, force: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = force * (0.35 + Math.random() * 0.65);
+        ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - force * 0.35, t: 0, r: 2 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+          couleur: COULEURS_PAILLETTES[(Math.random() * COULEURS_PAILLETTES.length) | 0], forme: ((Math.random() * 3) | 0) as 0 | 1 | 2, vie: 2.6 + Math.random() * 1.6 });
+      }
+    };
+    // Trois éclats successifs : centre, puis gauche et droite.
+    salve(W / 2, H * 0.45, 160, 13);
+    const t1 = window.setTimeout(() => salve(W * 0.18, H * 0.35, 110, 11), 350);
+    const t2 = window.setTimeout(() => salve(W * 0.82, H * 0.35, 110, 11), 650);
+    let dernier = performance.now(), anim = 0;
+    const image = (maintenant: number) => {
+      const dt = Math.min(0.05, (maintenant - dernier) / 1000); dernier = maintenant;
+      ctx.clearRect(0, 0, W, H);
+      for (let i = ps.length - 1; i >= 0; i--) {
+        const p = ps[i];
+        p.t += dt; if (p.t > p.vie) { ps.splice(i, 1); continue; }
+        p.vy += 18 * dt; p.vx *= 0.985; p.vy *= 0.985;
+        p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.rot += p.vr;
+        const alpha = Math.min(1, (p.vie - p.t) / 0.8);
+        const scintille = 0.6 + 0.4 * Math.sin(p.t * 18 + p.r);
+        ctx.globalAlpha = alpha * scintille;
+        ctx.fillStyle = p.couleur;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        if (p.forme === 0) ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+        else if (p.forme === 1) { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.7, 0, Math.PI * 2); ctx.fill(); }
+        else { ctx.beginPath(); for (let k = 0; k < 4; k++) { const ang = (k * Math.PI) / 2; ctx.lineTo(Math.cos(ang) * p.r * 1.4, Math.sin(ang) * p.r * 1.4); ctx.lineTo(Math.cos(ang + Math.PI / 4) * p.r * 0.4, Math.sin(ang + Math.PI / 4) * p.r * 0.4); } ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      if (ps.length > 0) anim = requestAnimationFrame(image);
+    };
+    anim = requestAnimationFrame(image);
+    return () => { window.clearTimeout(fin); window.clearTimeout(t1); window.clearTimeout(t2); cancelAnimationFrame(anim); };
+  }, []);
+
+  return (
+    <div role="dialog" aria-label={titre} onClick={onFin}
+      style={{ position: 'fixed', inset: 0, zIndex: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'rgba(7,8,14,0.82)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', cursor: 'pointer' }}>
+      <canvas ref={toile} aria-hidden style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none' }} />
+      <div style={{ position: 'relative', textAlign: 'center', maxWidth: 360, animation: 'mpbCelebre 0.6s cubic-bezier(.2,1.4,.4,1) both' }}>
+        <style dangerouslySetInnerHTML={{ __html: '@keyframes mpbCelebre { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }' }} />
+        <p style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 'clamp(30px, 9vw, 44px)', lineHeight: 1.05, textTransform: 'uppercase', color: COULEURS.texte, textShadow: '0 0 18px rgba(255,0,190,0.55)' }}>{titre}</p>
+        <p style={{ margin: '10px 0 0', fontSize: 16, color: COULEURS.texte, lineHeight: 1.5 }}>{detail}</p>
+      </div>
+    </div>
+  );
+}

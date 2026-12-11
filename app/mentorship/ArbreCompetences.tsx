@@ -6,6 +6,7 @@ import { MessageCircle, Quote, Brain, Flame, Zap, Moon, Wind, HeartPulse, Heart,
 import { RoutinesFondamentales, useRoutinesPretes, COULEUR_ROUTINES } from './RoutinesFondamentales';
 import { useEspace, ouvrirEspace, cadreNeon, CLASSE_FLUX, STYLE_CLIGNOTE, Espace, EnTeteEspace, Pastille, COULEUR_ESPACE } from './Espace';
 import { CADRE_VERRE_OPAQUE } from './charte';
+import Celebration from './Celebration';
 import { objectifCourt, type DetailsVideo } from './SeanceDuJour';
 import { useSeancePerso } from './ajouts-seance';
 import { ControleEtat, useFormats } from './Formats';
@@ -1099,6 +1100,29 @@ export default function ArbreCompetences({
   }, [onglet, estAdmin, ongletsDevoiles.size]);
 
   // --- Le mot du coach : données de l'élève -> quelques phrases d'orientation.
+  // Célébration à chaque niveau validé (Sylvain, 11/12/2026). Les niveaux déjà
+  // validés à la première visite servent de point de départ, sans fête.
+  // Aperçu : ajouter ?celebration=1 à l'adresse.
+  const [aCelebrer, setACelebrer] = useState<NoeudMentorshipPublic[]>([]);
+  const cleNiveauxAcquis = [...tronc, ...branches].filter((n) => idsAcquis.has(n.id)).map((n) => n.id).sort().join('|');
+  useEffect(() => {
+    try {
+      const tous = [...tronc, ...branches];
+      const acquis = tous.filter((n) => idsAcquis.has(n.id));
+      if (new URLSearchParams(window.location.search).get('celebration') === '1') {
+        const n = acquis[acquis.length - 1] ?? [...tronc].sort((a, b) => a.niveau - b.niveau)[0];
+        if (n) setACelebrer([n]);
+        return;
+      }
+      const vus = localStorage.getItem('mentorat-niveaux-celebres');
+      localStorage.setItem('mentorat-niveaux-celebres', acquis.map((n) => n.id).join('|'));
+      if (vus === null) return;
+      const deja = new Set(vus.split('|'));
+      const nouveaux = acquis.filter((n) => !deja.has(n.id));
+      if (nouveaux.length > 0) setACelebrer(nouveaux);
+    } catch { /* stockage indisponible */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleNiveauxAcquis]);
   const libelleNoeud = (n: NoeudMentorshipPublic) => `${n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine]} niveau ${n.niveau}`;
   const donneesCoach: DonneesCoach = (() => {
     const tous = [...tronc, ...branches];
@@ -2266,6 +2290,11 @@ export default function ArbreCompetences({
       {/* Lecteur vidéo : rendu à la racine, pour qu'il s'ouvre depuis n'importe
           quel écran (accueil compris : routines fondamentales). Avant, il ne
           s'affichait qu'en séance ou dans la fiche d'un niveau (retour de Louis, 10/12/2026). */}
+      {aCelebrer.length > 0 && (() => {
+        const n = aCelebrer[0];
+        const nom = n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine];
+        return <Celebration key={n.id} titre="Félicitations 🥳" detail={`Tu as validé ${nom}, niveau ${n.niveau} !`} onFin={() => setACelebrer((l) => l.slice(1))} />;
+      })()}
       {videoOuverteChemin && (
         <LecteurVideoModal url={videoOuverteChemin.url} titre={videoOuverteChemin.titre} details={videoOuverteChemin.details} onFermer={() => setVideoOuverteChemin(null)} />
       )}
