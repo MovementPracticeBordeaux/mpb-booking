@@ -921,7 +921,20 @@ export default function ArbreCompetences({
     });
   }
 
+  // Simulation de la progression (Sylvain, 11/12/2026) : pour l'expliquer, les
+  // niveaux s'allument un par un — l'Armure (3 niveaux), puis les branches,
+  // toutes ensemble palier par palier — jusqu'à la dernière étape.
+  const [simu, setSimu] = useState<number | null>(null);
+  const etapeSimu = (n: NoeudMentorshipPublic) => (n.domaine === 'tronc' ? n.niveau - 1 : 3 + n.niveau - 1);
+  const derniereEtapeSimu = Math.max(0, ...[...tronc, ...branches].map((n) => etapeSimu(n)));
+  useEffect(() => {
+    if (simu === null) return;
+    const t = window.setTimeout(() => setSimu(simu > derniereEtapeSimu ? null : simu + 1), simu > derniereEtapeSimu ? 2500 : 1100);
+    return () => window.clearTimeout(t);
+  }, [simu, derniereEtapeSimu]);
+
   function statutAffiche(noeud: NoeudMentorshipPublic): StatutAffiche {
+    if (simu !== null) { const e = etapeSimu(noeud); return e < simu ? 'acquis' : e === simu ? 'unlocked' : 'locked'; }
     if (!estDeverrouille(noeud)) return 'locked';
     if (noeud.exercices && noeud.exercices.length > 0) {
       return idsAcquis.has(noeud.id) ? 'acquis' : 'unlocked';
@@ -1023,7 +1036,7 @@ export default function ArbreCompetences({
   // nombre d'étapes ni le détail. Rien de flouté n'est cliquable. L'admin
   // voit tout (le mode élève montre la vue de l'élève).
   function palierVisibleBranches(): number {
-    if (estAdmin) return 3;
+    if (estAdmin || simu !== null) return 3;
     if (!troncComplet) return 0;
     const etape = noeudsEtapeEnCours();
     return etape.length > 0 ? Math.min(...etape.map((n) => n.niveau)) : 3;
@@ -1742,7 +1755,9 @@ export default function ArbreCompetences({
   const idsSeance = new Set(planSeance().elements.map((e) => e.moduleId));
   const idsEtapeEnCours = new Set(noeudsEtapeEnCours().map((n) => n.id));
   // Niveau(x) en cours : ils clignotent, avec « Tu es ici ».
-  const idsIci = new Set(noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id)).map((n) => n.id));
+  const idsIci = simu !== null
+    ? new Set([...tronc, ...branches].filter((n) => etapeSimu(n) === simu).map((n) => n.id))
+    : new Set(noeudsEtapeEnCours().filter((n) => !idsAcquis.has(n.id)).map((n) => n.id));
   const rognageArbre = palierArbre === 0 ? 0.14 : 0;
   const fonduArbre: string | null =
     palierArbre === 0 ? 'linear-gradient(to bottom, transparent 14%, rgba(0,0,0,0.14) 21%, rgba(0,0,0,0.75) 38%, black 50%)'
@@ -2261,6 +2276,13 @@ export default function ArbreCompetences({
               ARBRE DE <span style={GRADIENT_TEXTE}>COMPÉTENCES</span>
             </h2>
             <p style={{ fontSize: 13, color: COULEURS.texteFaible, margin: '4px 0 0' }}>La base de ta pratique et de ton évolution.</p>
+            {arbreDeplie && (
+              <button type="button" onClick={() => setSimu(simu === null ? 0 : null)}
+                style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 34, padding: '6px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
+                  border: `1px solid ${simu !== null ? '#B9A8FF' : COULEURS.bordure}`, background: simu !== null ? 'rgba(185,168,255,0.14)' : 'transparent', color: COULEURS.texte }}>
+                {simu !== null ? '■ Arrêter' : '▶ Voir la progression'}
+              </button>
+            )}
           </div>
 
           {arbreDeplie && (<>
@@ -2439,7 +2461,7 @@ export default function ArbreCompetences({
             Armure Organique
           </p>
 
-          {!troncComplet && (
+          {!troncComplet && simu === null && (
             <p style={{ textAlign: 'center', fontSize: 13, color: COULEURS.texteFaible, marginTop: 4, marginBottom: 8 }}>
               Les branches restent verrouillées tant que l'Armure Organique n'est pas validée en entier (niveau 3).
             </p>
