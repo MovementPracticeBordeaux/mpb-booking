@@ -1683,6 +1683,8 @@ export default function ArbreCompetences({
   const POINT_MARGE_X = 6;
   const POINT_MARGE_Y = 4.5;
 
+  // Simulation : les traits s'allument une fois l'Armure complète (étape 3).
+  const traitsActifs = simu !== null ? simu >= 3 : troncComplet;
   const lignes = useMemo(() => {
     const segs: { d: string; active: boolean; key: string }[] = [];
     ORDRE_DOMAINES.forEach((d) => {
@@ -1691,8 +1693,8 @@ export default function ArbreCompetences({
       // au lieu d'une ligne unique -- une ligne unique traverserait le nœud du
       // milieu en son centre exact, puisqu'il ne serait alors qu'un point de
       // passage et non une extrémité reculée.
-      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[1] - POINT_MARGE_Y, BRANCH_LEVEL_Y[2] + POINT_MARGE_Y, x), active: troncComplet, key: `branche-${d}-12` });
-      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[2] - POINT_MARGE_Y, BRANCH_LEVEL_Y[3] + POINT_MARGE_Y, x), active: troncComplet, key: `branche-${d}-23` });
+      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[1] - POINT_MARGE_Y, BRANCH_LEVEL_Y[2] + POINT_MARGE_Y, x), active: traitsActifs, key: `branche-${d}-12` });
+      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[2] - POINT_MARGE_Y, BRANCH_LEVEL_Y[3] + POINT_MARGE_Y, x), active: traitsActifs, key: `branche-${d}-23` });
       // jonction vers le tronc : chaque branche descend individuellement
       // jusqu'au premier nœud de l'armure (pas de point de convergence
       // partagé avant le tronc -- 5 traits distincts, pas 4 qui fusionnent).
@@ -1704,10 +1706,10 @@ export default function ArbreCompetences({
       // point fixe par rapport à l'ellipse.
       // Départ : la bille du BAS du niveau 1 (y + marge, l'axe y descend). Avec
       // « - marge », le trait partait de la bille du haut et traversait la pastille.
-      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[1] + POINT_MARGE_Y, TRUNK_POS[3].y - POINT_MARGE_Y, TRUNK_POS[3].x), active: troncComplet, key: `jonction-${d}` });
+      segs.push({ d: tracePath(x, BRANCH_LEVEL_Y[1] + POINT_MARGE_Y, TRUNK_POS[3].y - POINT_MARGE_Y, TRUNK_POS[3].x), active: traitsActifs, key: `jonction-${d}` });
     });
     return segs;
-  }, [troncComplet]);
+  }, [traitsActifs]);
 
   // Position + couleur + intensité de CHAQUE nœud, dans le même repère que
   // les traits -- sert à la fois à placer les billes et à dessiner
@@ -1723,7 +1725,8 @@ export default function ArbreCompetences({
     branches.forEach((n) => ajouter(BRANCH_X[n.domaine as Domaine], BRANCH_LEVEL_Y[n.niveau], DOMAINE_COULEURS[n.domaine as Domaine], statutAffiche(n), n.id));
     tronc.forEach((n) => ajouter(TRUNK_POS[n.niveau].x, TRUNK_POS[n.niveau].y, COULEUR_TRONC, statutAffiche(n), n.id));
     return items;
-  }, [branches, tronc]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branches, tronc, simu]);
 
   // Les 4 billes de chaque nœud (haut/bas/gauche/droite) -- décoratives sur
   // les côtés gauche/droite, mais haut/bas tombent pile sur le point où les
