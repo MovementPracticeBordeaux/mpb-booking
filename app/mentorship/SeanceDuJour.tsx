@@ -337,7 +337,17 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   //    bi-set avec un objectif opposé ou une régression. Jamais en circuit ;
   //  - outils et autres exercices : isolés en découverte, en circuit une fois 💪 ;
   //  - s'il reste du temps : compléter avec des outils.
-  const { regressions } = useBlocages();
+  const { regressions, plusFaciles } = useBlocages();
+  // « Encore trop difficile » (Sylvain, 11/12/2026) : par objectif, combien de
+  // crans on descend dans la chaîne des versions plus faciles. Gardé sur l'appareil.
+  const [crans, setCrans] = useState<Record<string, number>>({});
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem('mentorat-regression-crans') ?? '{}'); if (v && typeof v === 'object') setCrans(v); } catch { /* idem */ } }, []);
+  const changerCran = (id: string, k: number) => setCrans((c) => {
+    const n = { ...c, [id]: Math.max(0, k) };
+    if (n[id] === 0) delete n[id];
+    try { localStorage.setItem('mentorat-regression-crans', JSON.stringify(n)); } catch { /* idem */ }
+    return n;
+  });
   const outilsDe = (e: ElementSeance): ElementSeance[] => {
     const liste = [
       ...(e.exercice.outils ?? []).filter((o) => o.videoUrl && !estPassif(o.nom) && !estEnchainement(o.nom) && regleOutil(o.nom) !== 'echauffement' && o.nom !== OUTIL_EPAULES.nom).map((o) => ({ ...o, type: 'outil' as const })),
@@ -957,7 +967,15 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     const fmtF: 'quarante' | 'series' = fmtFaibles ?? (domaine === 'tronc' || !repsFaibles ? 'series' : 'quarante');
     const travailles: { r: ElementSeance; ligneR: ElementSeance | null; outils: ElementSeance[] }[] = rouges.map((r) => {
       const brut = outilsDe(r);
-      const reg = brut.find((o) => o.moduleId.includes('::regression::')) ?? null;
+      const chaine = plusFaciles[r.moduleId] ?? [];
+      const k = Math.min(crans[r.moduleId] ?? 0, Math.max(0, chaine.length - 1));
+      const versionK = k > 0 ? chaine[k] : null;
+      const reg = versionK ? {
+        moduleId: `${r.moduleId}::regression::${slug(versionK.nom)}`,
+        exercice: { id: slug(versionK.nom), nom: versionK.nom, videoUrl: versionK.videoUrl, consigne: 'Les repères sont donnés dans la vidéo.', critereValidation: '' } as unknown as ElementSeance['exercice'],
+        libelleNiveau: `Régression · ${r.exercice.nom}`,
+        couleur: r.couleur, brancheJournal: r.brancheJournal, aRetravailler: false, bloc: 'Outils', outilDe: r.moduleId,
+      } as ElementSeance : brut.find((o) => o.moduleId.includes('::regression::')) ?? null;
       const outils = reg ? [] : sansDoublons(brut.filter((o) => !o.moduleId.includes('::regression::') && regleOutil(o.exercice.nom) !== 'isole'));
       return { r, ligneR: reg ?? (outils.length === 0 ? r : null), outils };
     });
@@ -976,6 +994,24 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     for (const x of travailles) if (x.ligneR) {
       const q = fmtF === 'quarante' && repsPossible(x.ligneR.outilDe ? x.r : x.ligneR);
       lignesFaibles.push(ligne(x.ligneR, { isole: true, defaut: q ? 'quarante' : 'series' }, `faible-${x.ligneR.moduleId}`));
+      const chaine = plusFaciles[x.r.moduleId] ?? [];
+      const k = Math.min(crans[x.r.moduleId] ?? 0, Math.max(0, chaine.length - 1));
+      if (x.ligneR.outilDe && (k + 1 < chaine.length || k > 0)) lignesFaibles.push(
+        <div key={`cran-${x.r.moduleId}`} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '-2px 0 4px' }}>
+          {k + 1 < chaine.length && (
+            <button type="button" onClick={() => changerCran(x.r.moduleId, k + 1)} aria-label={`${x.ligneR.exercice.nom} : encore trop difficile, passer à ${chaine[k + 1].nom}`}
+              style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: '1px solid rgba(255,59,59,0.45)', background: 'rgba(255,59,59,0.08)', color: COULEURS.texte }}>
+              Encore trop difficile
+            </button>
+          )}
+          {k > 0 && (
+            <button type="button" onClick={() => changerCran(x.r.moduleId, k - 1)} aria-label={`Revenir à ${chaine[k - 1].nom}`}
+              style={{ minHeight: 34, padding: '6px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texteAtt }}>
+              ↶ {chaine[k - 1].nom}
+            </button>
+          )}
+        </div>,
+      );
       dureeFaibles += q ? DUREES.quaranteNonante : DUREES.exercice;
     }
     for (const g of groupesOutils) {

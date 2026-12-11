@@ -593,6 +593,7 @@ const CLE_REPORT_TEST = 'mentorat-test-max-reporte';
 // 40/90 sans maximum connu : on le trouve ici, avant de lancer le format.
 function TrouverMax({ moduleId, couleur, onNoter }: { moduleId: string; couleur: string; onNoter: ReturnType<typeof usePerfs>['ajouter'] }) {
   const [valeur, setValeur] = useState('');
+  const [echec, setEchec] = useState(false);
   return (
     <div>
       <p style={{ ...texteCorps, margin: '0 0 8px' }}><strong>D'abord, trouve ton maximum.</strong> Bien échauffé, une seule série : le plus de répétitions propres possible. Ton 40/90 se calcule ensuite tout seul (40 % de ce maximum).</p>
@@ -604,9 +605,10 @@ function TrouverMax({ moduleId, couleur, onNoter }: { moduleId: string; couleur:
           const v = Math.round(parseFloat(valeur.replace(',', '.')));
           if (!(v >= 1 && v <= 500)) return;
           demarrerChronoSeance();
-          await onNoter({ module_id: moduleId, series: 1, valeur: v, unite: 'reps', charge_kg: null, test_max: true });
+          setEchec(!(await onNoter({ module_id: moduleId, series: 1, valeur: v, unite: 'reps', charge_kg: null, test_max: true })));
         }}>Noter mon maximum</BoutonSecondaire>
       </span>
+      {echec && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: '#FF6B6B' }}>Ton maximum n&apos;a pas pu être enregistré. Réessaie dans un instant.</p>}
     </div>
   );
 }

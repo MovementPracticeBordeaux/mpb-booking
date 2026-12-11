@@ -12,7 +12,7 @@ import type { QuestionRevision } from './RevisionDuJour';
 import { choisirQuestionDuJour, serieSemaines, calculerBadges, xpPresence, xpPrioriteTenue, type LigneRevision } from '@/lib/mentorship-engagement';
 import { CoeursProvider } from './Coeurs';
 import { BlocagesProvider } from './Blocages';
-import { etapesPrecedentes, type Blocage, type FicheChaine } from '@/lib/mentorship-blocage';
+import { etapesPrecedentes, chaineRegressions, type Blocage, type FicheChaine } from '@/lib/mentorship-blocage';
 import type { Ressenti } from '@/lib/mentorship-formats';
 import { FormatsProvider, type LigneEtat } from './Formats';
 import type { BilanEntree } from '@/lib/mentorship-bilan-entree';
@@ -263,6 +263,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
     }
   }
   const regressions: Record<string, { nom: string; videoUrl: string }[]> = {};
+  const plusFaciles: Record<string, { nom: string; videoUrl: string }[]> = {};
   // Zone travaillée (sous-groupe ou famille de la bibliothèque), pour
   // l'alternance de deux zones opposées et les bi-sets agonistes / antagonistes.
   const zones: Record<string, string> = {};
@@ -275,6 +276,8 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
       if (zone) zones[`${n.id}::${e.id}`] = zone;
       const avant = etapesPrecedentes(fiche, fiches).filter((f) => f.video_url && (!videosDansArbre.has(idVideo(f.video_url)) || videosOuvertes.has(idVideo(f.video_url))));
       if (avant.length > 0) regressions[`${n.id}::${e.id}`] = avant.map((f) => ({ nom: f.titre, videoUrl: f.video_url! }));
+      const chaine = chaineRegressions(fiche, fiches, (f) => !!f.video_url && (!videosDansArbre.has(idVideo(f.video_url)) || videosOuvertes.has(idVideo(f.video_url))));
+      if (chaine.length > 0) plusFaciles[`${n.id}::${e.id}`] = chaine.map((f) => ({ nom: f.titre, videoUrl: f.video_url! }));
     }
   }
 
@@ -320,7 +323,7 @@ export default async function MentorshipPage({ searchParams }: { searchParams: {
       <PerfsProvider initial={perfsInitiales}>
       <CoeursProvider initiaux={coeursInitiaux}>
       <FormatsProvider initiaux={ressentis} zones={zones} techniqueOkInitiale={techniqueOk} etatsInitiaux={etatsObjectifs}>
-      <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} blessures={bilanEntree?.blessures ?? null}>
+      <BlocagesProvider initiaux={blocages} outilsRecup={outilsRecup} regressions={regressions} plusFaciles={plusFaciles} blessures={bilanEntree?.blessures ?? null}>
       <ArbreCompetences
         tronc={troncPublic}
         branches={branchesPublic}

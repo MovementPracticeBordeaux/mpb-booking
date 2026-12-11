@@ -17,15 +17,15 @@ import { signalerBlocage } from './actions';
 import { CHARTE, BoutonPrincipal, LienDiscret } from './ui';
 
 type Outil = { nom: string; videoUrl: string };
-type Ctx = { blocages: Blocage[]; ajouter: (b: Blocage) => void; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; blessures: string | null; actif: boolean };
-const BlocagesContext = createContext<Ctx>({ blocages: [], ajouter: () => {}, outilsRecup: [], regressions: {}, blessures: null, actif: false });
+type Ctx = { blocages: Blocage[]; ajouter: (b: Blocage) => void; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; plusFaciles: Record<string, Outil[]>; blessures: string | null; actif: boolean };
+const BlocagesContext = createContext<Ctx>({ blocages: [], ajouter: () => {}, outilsRecup: [], regressions: {}, plusFaciles: {}, blessures: null, actif: false });
 
 // regressions : par exercice (module_id), l'étape précédente de sa chaîne de
 // progression (outil Progression), calculée côté serveur.
-export function BlocagesProvider({ initiaux, outilsRecup, regressions, blessures, children }: { initiaux: Blocage[]; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; blessures: string | null; children: ReactNode }) {
+export function BlocagesProvider({ initiaux, outilsRecup, regressions, plusFaciles = {}, blessures, children }: { initiaux: Blocage[]; outilsRecup: Outil[]; regressions: Record<string, Outil[]>; plusFaciles?: Record<string, Outil[]>; blessures: string | null; children: ReactNode }) {
   const [blocages, setBlocages] = useState(initiaux);
   return (
-    <BlocagesContext.Provider value={{ blocages, ajouter: (b) => setBlocages((l) => [b, ...l]), outilsRecup, regressions, blessures, actif: true }}>
+    <BlocagesContext.Provider value={{ blocages, ajouter: (b) => setBlocages((l) => [b, ...l]), outilsRecup, regressions, plusFaciles, blessures, actif: true }}>
       {children}
     </BlocagesContext.Provider>
   );

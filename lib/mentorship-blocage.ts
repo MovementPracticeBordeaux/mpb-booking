@@ -95,6 +95,15 @@ export function etapesPrecedentes(fiche: FicheChaine, fiches: FicheChaine[]): Fi
   return avant.filter((f) => f.niveau === niveau);
 }
 
+// Versions plus faciles, de la plus proche à la plus éloignée : une par
+// niveau inférieur de la même famille (« encore trop difficile »).
+export function chaineRegressions(fiche: FicheChaine, fiches: FicheChaine[], garder: (f: FicheChaine) => boolean = () => true): FicheChaine[] {
+  if (!fiche.famille || fiche.niveau === null) return [];
+  const avant = fiches.filter((f) => f.id !== fiche.id && f.branche === fiche.branche && f.famille === fiche.famille && f.niveau !== null && f.niveau < fiche.niveau! && garder(f));
+  const niveaux = [...new Set(avant.map((f) => f.niveau!))].sort((a, b) => b - a);
+  return niveaux.map((n) => avant.find((f) => f.niveau === n)!);
+}
+
 // Résumé d'une ligne, pour la file de Sylvain et les notifications.
 export function resumeBlocage(b: Pick<Blocage, 'cause' | 'details'>): string {
   const d = b.details ?? {};
