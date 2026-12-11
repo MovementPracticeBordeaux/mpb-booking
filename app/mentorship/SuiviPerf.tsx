@@ -93,6 +93,8 @@ export function modeSuivi(moduleId: string, critere?: string): ModeSuivi {
     if (/seconde|\d\s?s\b|tenue|maintien/.test(c)) return 'tenue';
     return 'temps';
   }
+  // Outils et régressions sans objectif chiffré : en répétitions (Sylvain, 11/12/2026).
+  if (!c && /::(outil|regression)::/.test(moduleId)) return /suspension-passive|tenue|hold|maintien/.test(moduleId) ? 'tenue' : 'reps';
   if (/isométrie|temps de suspension|maintien/.test(c)) return 'tenue';
   if (/minutes cumulées|routine|séquence/.test(c)) return 'temps';
   if (/répétition|passage|transition|kick|reps/.test(c)) return 'reps';

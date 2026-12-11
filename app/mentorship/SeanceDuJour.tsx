@@ -371,6 +371,20 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
   const [focus, setFocusEtat] = useState<Focus>('deux');
   useEffect(() => { try { const v = localStorage.getItem('mentorat-focus'); if (v === 'deux' || v === 'faibles' || v === 'objectif') setFocusEtat(v); } catch { /* idem */ } }, []);
   const setFocus = (f: Focus) => { setFocusEtat(f); try { localStorage.setItem('mentorat-focus', f); } catch { /* idem */ } };
+  // Séance de branches : multi-branches ou spécifique ; formats des points faibles.
+  const [typeSeance, setTypeSeanceEtat] = useState<'multi' | 'mono'>('multi');
+  const [fmtFaibles, setFmtFaiblesEtat] = useState<'quarante' | 'series' | null>(null);
+  const [fmtOutilsFaibles, setFmtOutilsFaiblesEtat] = useState<'series' | 'circuit'>('series');
+  useEffect(() => {
+    try {
+      const a = localStorage.getItem('mentorat-seance-branches'); if (a === 'multi' || a === 'mono') setTypeSeanceEtat(a);
+      const b = localStorage.getItem('mentorat-format-faibles'); if (b === 'quarante' || b === 'series') setFmtFaiblesEtat(b);
+      const c = localStorage.getItem('mentorat-format-outils-faibles'); if (c === 'series' || c === 'circuit') setFmtOutilsFaiblesEtat(c);
+    } catch { /* idem */ }
+  }, []);
+  const setTypeSeance = (v: 'multi' | 'mono') => { setTypeSeanceEtat(v); try { localStorage.setItem('mentorat-seance-branches', v); } catch { /* idem */ } };
+  const setFmtFaibles = (v: 'quarante' | 'series') => { setFmtFaiblesEtat(v); try { localStorage.setItem('mentorat-format-faibles', v); } catch { /* idem */ } };
+  const setFmtOutilsFaibles = (v: 'series' | 'circuit') => { setFmtOutilsFaiblesEtat(v); try { localStorage.setItem('mentorat-format-outils-faibles', v); } catch { /* idem */ } };
   // Parties retirées de la séance du jour (✕), remises avec ↶ ; oubliées le lendemain.
   const [retraits, setRetraits] = useState<string[]>([]);
   useEffect(() => {
@@ -836,34 +850,53 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     };
     const lignesAPart = (l: ElementSeance[]) => l.length > 0 && <div style={{ marginTop: 8 }}>{liste(l.map((e) => reussi(e) ? ligne(e, { isole: true, defaut: 'series' }) : ligne(e, { dansFormat: 'essai' })))}</div>;
 
-    // --- Séance (Sylvain, 10/12/2026) : deux voyants. Rouge = pas réalisable
-    // proprement : travaillé à part, en début de séance, avec sa régression
-    // (sinon ses outils, en libre). Vert = tous les formats. Le focus choisi
-    // dans le réglage décide de ce que contient la séance :
-    //  - points faibles : les rouges d'abord, puis tous les verts dans le format de la suite ;
-    //  - objectif du moment : l'objectif dans son format, puis les autres verts ;
-    //  - les deux : les rouges, puis l'objectif, puis les autres verts.
+    // --- Séance (Sylvain, 10-11/12/2026) : deux voyants. Rouge = pas réalisable
+    // proprement : à part, en début de séance (points faibles). Vert = formats.
+    // Focus : points faibles / objectif du moment / les deux. Formats selon la
+    // branche du jour :
+    //  - Calisthénie (Force), Flexibilité, Armure : en reps (sauf tenues) ; rouges
+    //    en 40/90 puis séries ; verts en bi-set s'il existe, puis circuit ;
+    //  - Figures : même logique, sans bi-set (tenue ou reps au choix dans le suivi) ;
+    //  - Connexion : en temps de travail (10 à 15 min par exercice, ou au feeling).
+    // Circuit : 5 exercices au plus — l'objectif, les compléments, les autres
+    // verts, puis les outils ; sans doublon (même écrit autrement), sans le
+    // partenaire du bi-set, sans routine ni tenue longue.
     const p = principal!;
     let duree = echauffement;
+    const domaine = p.brancheJournal;
+    const avecBiSet = domaine !== 'figures';
     const placeCircuit = (reste: number) => Math.floor((reste - DUREES.finFormat) / 3) - 3;
     const LIB_FMT: Record<FormatObjectif, string> = { test: 'Test', circuit: 'Circuit', quarante: '40/90', series: 'Séries', bisets: 'Bi-set' };
     const LIB_FOCUS: Record<Focus, string> = { deux: 'Les deux', faibles: 'Points faibles', objectif: 'Objectif du moment' };
+    const norme = (n: string) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const sansDoublons = (l: ElementSeance[]) => l.filter((e, k) => l.findIndex((x) => x.moduleId === e.moduleId || norme(x.exercice.nom) === norme(e.exercice.nom)) === k);
+    const vaEnCircuit = (e: ElementSeance) => !estEnchainement(e.exercice.nom) && (lireObjectif(e.exercice.critereValidation).effortSec ?? 0) < 120;
     const rouges = actifs.filter((o) => renseignes.has(o.moduleId) && etatDe(o) === 'difficile')
       .filter((o) => focus !== 'objectif' || o.moduleId === p.moduleId || secs.some((s2) => s2.moduleId === o.moduleId));
     const avecObjectif = focus !== 'faibles' && reussi(p);
     const verts = actifs.filter((o) => reussi(o) && !(avecObjectif && o.moduleId === p.moduleId));
-    // Base de la suite : compléments verts d'abord (et l'objectif s'il n'est pas à part), puis les autres verts.
-    const baseSuite = verts.filter((o) => secs.some((s2) => s2.moduleId === o.moduleId) || o.moduleId === p.moduleId);
-    const autresVerts = verts.filter((o) => !baseSuite.includes(o));
+    const complementsVerts = verts.filter((o) => secs.some((s2) => s2.moduleId === o.moduleId) || o.moduleId === p.moduleId);
+    const autresVerts = verts.filter((o) => !complementsVerts.includes(o));
     const t = trierOutils([...(reussi(p) ? outilsDe(p) : []), ...secs.filter(reussi).flatMap(outilsDe)]);
-    const nbCandidatsCircuit = new Set([...(avecObjectif ? [p] : []), ...verts, ...t.prets].map((e) => e.moduleId)).size;
+    const outilsRouges = t.aPart.filter((o) => !reussi(o) && regleOutil(o.exercice.nom) !== 'isole');
+    const outilsAPart = t.aPart.filter((o) => !outilsRouges.includes(o));
+    const nomsAilleurs = new Set([...outilsAPart, ...outilsRouges, ...rouges, ...rouges.flatMap(outilsDe)].map((e) => norme(e.exercice.nom)));
+    const nbCandidatsCircuit = sansDoublons([...(avecObjectif ? [p] : []), ...verts, ...t.prets].filter((e) => vaEnCircuit(e) && !nomsAilleurs.has(norme(e.exercice.nom)))).length;
     const circuitPossible = nbCandidatsCircuit >= CIRCUIT_MIN;
-    const biSetObjectifPossible = formerBiSets([p, ...verts], (e) => zones[e.moduleId]).paires.some(([a, b]) => a.moduleId === p.moduleId || b.moduleId === p.moduleId);
-    const permis: FormatObjectif[] = (repsPossible(p) ? ['circuit', 'bisets', 'quarante', 'series'] : ['circuit', 'bisets', 'series'])
-      .filter((f) => (f !== 'bisets' || biSetObjectifPossible) && (f !== 'circuit' || circuitPossible)) as FormatObjectif[];
+    const biSetObjectifPossible = avecBiSet && formerBiSets([p, ...verts], (e) => zones[e.moduleId]).paires.some(([a, b]) => a.moduleId === p.moduleId || b.moduleId === p.moduleId);
+    const permis: FormatObjectif[] = (['bisets', 'circuit', 'quarante', 'series'] as FormatObjectif[])
+      .filter((f) => (f !== 'bisets' || biSetObjectifPossible) && (f !== 'circuit' || (circuitPossible && vaEnCircuit(p))) && (f !== 'quarante' || repsPossible(p)));
     const fmtP: FormatObjectif = fmtObjectif && permis.includes(fmtObjectif) ? fmtObjectif : permis[0];
 
     const formatsReglage: { label: string; choix: ReactNode }[] = [];
+    // Séances de branches : multi-branches (avec la branche servie et la Connexion) ou spécifique.
+    if (autres.length > 0) formatsReglage.push({ label: 'Séance', choix: (
+      <div role="radiogroup" aria-label="Séance multi-branches ou spécifique" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {([['multi', 'Multi-branches'], ['mono', 'Spécifique']] as const).map(([v, l]) => (
+          <button key={v} type="button" role="radio" aria-checked={typeSeance === v} onClick={() => setTypeSeance(v)} style={pastille(typeSeance === v, '#ff00aa')}>{l}</button>
+        ))}
+      </div>
+    ) });
     formatsReglage.push({ label: 'Focus', choix: (
       <div role="radiogroup" aria-label="Focus de ma séance" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {(['deux', 'faibles', 'objectif'] as Focus[]).map((f) => (
@@ -871,9 +904,6 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
         ))}
       </div>
     ) });
-    if (avecObjectif) formatsReglage.push({ label: 'Format de mon objectif', choix: permis.length > 1
-      ? choix('Format de mon objectif du moment', permis.map((f) => [f, LIB_FMT[f]] as [FormatObjectif, string]), fmtP, setFmtObjectif)
-      : <span style={{ fontSize: 14.5, color: COULEURS.texte, fontWeight: 600 }}>{LIB_FMT[fmtP]}</span> });
 
     // Une partie de séance peut être retirée pour aujourd'hui (✕), puis remise (↶).
     const croix = (cle: string, nom: string) => (
@@ -892,23 +922,54 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       return <div key={cle}>{titreBloc(nom, couleur, detail, undefined, croix(cle, nom))}{contenu()}</div>;
     };
 
-    // 1. Points faibles : chaque rouge, isolé, avec sa régression (sinon ses outils en libre).
-    const dejaFaibles = new Set<string>();
-    const lignesFaibles = rouges.flatMap((r) => {
-      const os = outilsDe(r).filter((o) => !dejaFaibles.has(o.moduleId));
-      os.forEach((o) => dejaFaibles.add(o.moduleId));
-      const reg = os.find((o) => o.moduleId.includes('::regression::'));
-      if (reg) return [ligne(reg, { isole: true, defaut: 'series' }, `faible-${reg.moduleId}`)];
-      const outils = os.filter((o) => !o.moduleId.includes('::regression::'));
-      if (outils.length > 0) return [
-        <p key={`pour-${r.moduleId}`} style={{ margin: '4px 0 -2px', fontSize: 12, color: COULEURS.texteAtt, fontWeight: 600 }}>{r.exercice.nom} · ses outils</p>,
-        ...outils.map((o) => ligne(o, { dansFormat: 'libre' }, `faible-${o.moduleId}`)),
-      ];
-      return [ligne(r, { isole: true, defaut: 'series' }, `faible-${r.moduleId}`)];
+    // 1. Points faibles. Chaque rouge : sa régression (ou lui-même) en 40/90 ou
+    // en séries ; sans régression, ses outils (circuit de ses seuls outils, ou
+    // 2 outils en séries). Les outils évalués rouges y passent aussi.
+    const repsFaibles = rouges.some((r) => repsPossible(r));
+    const avecLigneFaible = () => travailles.some((x) => x.ligneR);
+    const fmtF: 'quarante' | 'series' = fmtFaibles ?? (domaine === 'tronc' || !repsFaibles ? 'series' : 'quarante');
+    const travailles: { r: ElementSeance; ligneR: ElementSeance | null; outils: ElementSeance[] }[] = rouges.map((r) => {
+      const brut = outilsDe(r);
+      const reg = brut.find((o) => o.moduleId.includes('::regression::')) ?? null;
+      const outils = reg ? [] : sansDoublons(brut.filter((o) => !o.moduleId.includes('::regression::') && regleOutil(o.exercice.nom) !== 'isole'));
+      return { r, ligneR: reg ?? (outils.length === 0 ? r : null), outils };
     });
-    const blocFaibles = rouges.length > 0 && partie('faibles', 'Points faibles', '#FF3B3B', () => liste(lignesFaibles), undefined, lignesFaibles.filter((x) => !(isValidElement(x) && x.type === 'p')).length * DUREES.exercice);
+    const parObjectif = new Map<string, ElementSeance[]>();
+    for (const o of outilsRouges) { const k = o.outilDe ?? ''; parObjectif.set(k, [...(parObjectif.get(k) ?? []), o]); }
+    const nomDe = (id: string) => objectifsPlan.find((o) => o.moduleId === id)?.exercice.nom ?? '';
+    const groupesOutils = [...travailles.filter((x) => x.outils.length > 0).map((x) => ({ nom: x.r.exercice.nom, outils: x.outils })),
+      ...[...parObjectif.entries()].map(([k, l]) => ({ nom: nomDe(k), outils: sansDoublons(l) }))];
+    const aOutilsFaibles = groupesOutils.length > 0;
+    const circuitOutilsPossible = groupesOutils.some((g) => g.outils.filter(vaEnCircuit).length >= CIRCUIT_MIN);
+    const fmtOF: 'series' | 'circuit' = fmtOutilsFaibles === 'circuit' && circuitOutilsPossible ? 'circuit' : 'series';
+    if (avecLigneFaible() && repsFaibles) formatsReglage.push({ label: 'Format des points faibles', choix: choix('Format des points faibles', [['quarante', '40/90'], ['series', 'Séries']] as ['quarante' | 'series', string][], fmtF, setFmtFaibles) });
+    if (aOutilsFaibles && circuitOutilsPossible) formatsReglage.push({ label: 'Outils des points faibles', choix: choix('Outils des points faibles', [['series', 'Séries'], ['circuit', 'Circuit']] as ['series' | 'circuit', string][], fmtOF, setFmtOutilsFaibles) });
+    let dureeFaibles = 0;
+    const lignesFaibles: ReactNode[] = [];
+    for (const x of travailles) if (x.ligneR) {
+      const q = fmtF === 'quarante' && repsPossible(x.ligneR.outilDe ? x.r : x.ligneR);
+      lignesFaibles.push(ligne(x.ligneR, { isole: true, defaut: q ? 'quarante' : 'series' }, `faible-${x.ligneR.moduleId}`));
+      dureeFaibles += q ? DUREES.quaranteNonante : DUREES.exercice;
+    }
+    for (const g of groupesOutils) {
+      const enC = g.outils.filter(vaEnCircuit);
+      if (g.nom) lignesFaibles.push(<p key={`pour-${g.nom}`} style={{ margin: '4px 0 -2px', fontSize: 12, color: COULEURS.texteAtt, fontWeight: 600 }}>{g.nom} · ses outils</p>);
+      if (fmtOF === 'circuit' && enC.length >= CIRCUIT_MIN) {
+        const c = circuit(enC.slice(0, CIRCUIT_MAX), [], CIRCUIT_MAX);
+        lignesFaibles.push(<div key={`circuit-faible-${g.nom}`}>{c.rendu}</div>);
+        dureeFaibles += c.duree;
+      } else {
+        const choisis = g.outils.slice(0, 2);
+        choisis.forEach((o) => lignesFaibles.push(ligne(o, { isole: true, defaut: 'series' }, `faible-${o.moduleId}`)));
+        dureeFaibles += choisis.length * DUREES.exercice;
+      }
+    }
+    const blocFaibles = lignesFaibles.length > 0 && partie('faibles', 'Points faibles', '#FF3B3B', () => <>{liste(lignesFaibles.filter((n) => !(isValidElement(n) && n.type === 'p')))}</>, undefined, dureeFaibles);
 
     // 2. L'objectif du moment (vert), dans son format, sauf en circuit (il rejoint alors la suite).
+    if (avecObjectif) formatsReglage.push({ label: 'Format de mon objectif', choix: permis.length > 1
+      ? choix('Format de mon objectif du moment', permis.map((f) => [f, LIB_FMT[f]] as [FormatObjectif, string]), fmtP, setFmtObjectif)
+      : <span style={{ fontSize: 14.5, color: COULEURS.texte, fontWeight: 600 }}>{LIB_FMT[fmtP]}</span> });
     let blocObjectif: ReactNode = null;
     const objectifEnCircuit = avecObjectif && fmtP === 'circuit';
     let dansBiSet: string[] = [];
@@ -922,32 +983,51 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
       }
     }
 
-    // 3. La suite : les verts restants (et l'objectif s'il est en circuit) dans le format de la suite.
-    const suite = [...(objectifEnCircuit ? [p] : []), ...baseSuite, ...autresVerts].filter((e) => !dansBiSet.includes(e.moduleId))
-      .filter((e, k, l) => l.findIndex((x) => x.moduleId === e.moduleId) === k);
-    const fmtSuite: FormatSecondairesVolume = objectifEnCircuit ? 'circuit' : (fmtVolume === 'circuit' && !circuitPossible ? 'series' : fmtVolume);
+    // 3. La suite : objectif (s'il est en circuit), compléments, autres verts, puis outils.
+    const nomsBiSet = formerBiSets([p, ...verts], (e) => zones[e.moduleId]).paires.flat().filter((e) => dansBiSet.includes(e.moduleId)).map((e) => norme(e.exercice.nom));
+    const dejaAilleurs = new Set([...nomsBiSet, ...outilsAPart.map((e) => norme(e.exercice.nom)),
+      ...travailles.flatMap((x) => [...(x.ligneR ? [x.ligneR] : []), ...x.outils]).map((e) => norme(e.exercice.nom)), ...outilsRouges.map((e) => norme(e.exercice.nom))]);
+    const horsBiSet = (l: ElementSeance[]) => l.filter((e) => !dansBiSet.includes(e.moduleId) && !dejaAilleurs.has(norme(e.exercice.nom)));
+    const suite = sansDoublons(horsBiSet([...(objectifEnCircuit ? [p] : []), ...complementsVerts, ...autresVerts]));
+    const candidatsSuite = sansDoublons([...suite, ...horsBiSet(t.prets)].filter(vaEnCircuit)).length;
+    const circuitSuitePossible = circuitPossible && candidatsSuite >= CIRCUIT_MIN;
+    const fmtSuite: FormatSecondairesVolume = (objectifEnCircuit || fmtVolume === 'circuit') && circuitSuitePossible ? 'circuit' : objectifEnCircuit ? 'series' : fmtVolume === 'circuit' ? 'series' : fmtVolume;
     if (!objectifEnCircuit && suite.length + t.prets.length > 0) {
-      formatsReglage.push({ label: 'Format de la suite', choix: choix('Format de la suite', ([['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']] as [FormatSecondairesVolume, string][]).filter(([f]) => f !== 'circuit' || circuitPossible), fmtSuite, setFmtVolume) });
+      formatsReglage.push({ label: 'Format de la suite', choix: choix('Format de la suite', ([['circuit', 'Circuit'], ['quarante', '40/90'], ['series', 'Séries']] as [FormatSecondairesVolume, string][]).filter(([f]) => f !== 'circuit' || circuitSuitePossible), fmtSuite, setFmtVolume) });
     }
     let blocCircuit: ReactNode = null;
     let blocSuite: ReactNode = null;
     let aCircuit = false;
     if (fmtSuite === 'circuit' && suite.length + t.prets.length > 0) {
-      const base = [...(objectifEnCircuit ? [p] : []), ...baseSuite.filter((e) => !dansBiSet.includes(e.moduleId))];
-      const c = circuit(base, [...t.prets, ...autresVerts], placeCircuit(dureeChoisie - duree - (rouges.length + t.aPart.length) * DUREES.exercice));
+      const enCircuit = suite.filter(vaEnCircuit);
+      const base = enCircuit.filter((e) => e.moduleId === p.moduleId || secs.some((s2) => s2.moduleId === e.moduleId));
+      const pool = sansDoublons(horsBiSet([...enCircuit.filter((e) => !base.includes(e)), ...t.prets.filter(vaEnCircuit)]))
+        .filter((e) => !base.some((b) => norme(b.exercice.nom) === norme(e.exercice.nom)));
+      const c = circuit(base, pool, placeCircuit(dureeChoisie - duree - dureeFaibles - outilsAPart.length * DUREES.exercice));
       aCircuit = !retraits.includes('circuit');
       blocCircuit = partie('circuit', 'Circuit', '#00FF91', () => c.rendu, undefined, c.duree);
-    } else if (suite.length > 0) {
-      blocSuite = partie('suite', 'La suite', '#029FD6', () => liste(suite.map((s2) => ligne(s2, { isole: true, defaut: fmtSuite === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' }))), undefined,
-        suite.reduce((t2, s2) => t2 + (fmtSuite === 'quarante' && repsPossible(s2) ? DUREES.quaranteNonante : DUREES.exercice), 0));
+      const horsCircuit = suite.filter((e) => !vaEnCircuit(e));
+      if (horsCircuit.length > 0) blocSuite = partie('suite', 'La suite', '#029FD6', () => liste(horsCircuit.map((s2) => ligne(s2, { isole: true, defaut: 'series' }))), undefined, horsCircuit.length * DUREES.exercice);
+    } else if (suite.length + t.prets.length > 0) {
+      // Sans circuit : la suite en séries (ou 40/90), outils prêts compris.
+      const lignesSuite = sansDoublons([...suite, ...horsBiSet(t.prets)]);
+      blocSuite = partie('suite', 'La suite', '#029FD6', () => liste(lignesSuite.map((s2) => ligne(s2, { isole: true, defaut: fmtSuite === 'quarante' && repsPossible(s2) ? 'quarante' : 'series' }))), undefined,
+        lignesSuite.reduce((t2, s2) => t2 + (fmtSuite === 'quarante' && repsPossible(s2) ? DUREES.quaranteNonante : DUREES.exercice), 0));
     }
-    const blocAPart = t.aPart.length > 0 && partie('outils', 'Outils à part', '#029FD6', () => lignesAPart(t.aPart), undefined, t.aPart.length * DUREES.exercice);
+    const blocAPart = outilsAPart.length > 0 && partie('outils', 'Outils à part', '#029FD6', () => lignesAPart(outilsAPart), undefined, outilsAPart.length * DUREES.exercice);
 
-    // 4. Rouge en objectif du moment : un test en fin de séance.
-    const blocTest = !reussi(p) && rouges.some((r) => r.moduleId === p.moduleId)
+    // 4. Objectif rouge : testé à la fin s'il a été travaillé par sa régression
+    // ou ses outils ; travaillé lui-même, pas de test en plus.
+    const pTravailleLuiMeme = travailles.some((x) => x.r.moduleId === p.moduleId && x.ligneR?.moduleId === p.moduleId);
+    const blocTest = !reussi(p) && rouges.some((r) => r.moduleId === p.moduleId) && !pTravailleLuiMeme
       && partie('test', 'Pour finir : teste ton objectif', '#ff00aa', () => liste([ligne(p, { dansFormat: 'test' }, 'test')]), undefined, DUREES.outil);
 
-    duree += autres.length * DUREES.exercice;
+    // 5. Séance multi-branches : la branche servie, puis la Connexion en fin de séance.
+    const connexion = typeSeance === 'multi' ? autres.filter((e) => e.brancheJournal === 'connexion') : [];
+    const servie = typeSeance === 'multi' ? autres.filter((e) => e.brancheJournal !== 'connexion') : [];
+    const nomBranche = (e?: ElementSeance) => (e ? e.libelleNiveau.split(' · ')[0] : '');
+    const blocServie = servie.length > 0 && partie('servie', `Ensuite : ${nomBranche(servie[0])}`, servie[0].couleur, () => liste(servie.map((e) => ligne(e, { isole: true, defaut: 'series' }))), undefined, servie.length * DUREES.exercice);
+    const blocConnexion = connexion.length > 0 && partie('connexion', 'Fin de séance : Connexion', connexion[0].couleur, () => liste(connexion.map((e) => ligne(e, { dansFormat: 'travail' }))), undefined, Math.min(15, connexion.length * 12));
 
     const carteEchauffement = (nom: string, detail: string, url: string | null) => (
       <button type="button" disabled={!url} onClick={() => url && onOuvrirVideo(url, nom)}
@@ -980,13 +1060,9 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
           {blocCircuit}
           {blocSuite}
           {blocAPart}
-          {autres.length > 0 && (
-            <>
-              {titreBloc('Ajoutés, si tu as le temps', COULEURS.texteAtt)}
-              {liste(autres.map((e) => ligne(e, { isole: true, defaut: 'series', retirable: true })))}
-            </>
-          )}
           {blocTest}
+          {blocServie}
+          {blocConnexion}
         </>, `≈ ${duree} min`)}
 
         {(passifs.length > 0 || recups.length > 0) && section('Récupération', '#C9A7FF', (
@@ -1202,7 +1278,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
   renderEnvoi?: (e: ElementSeance) => ReactNode;
 }) {
   const aFormat = familleFormat(e.moduleId, e.exercice.theme, e.recuperation) !== 'recuperation';
-  const { prioritaires, etats: etatsLigne } = useFormats();
+  const { prioritaires, secondaires, etats: etatsLigne } = useFormats();
   const etatLigne = etatsLigne.get(e.moduleId);
   const consigneVisible = aFormat && !dansFormat;
   // Une consigne visible à l'ouverture : pas de panneau en plus par défaut.
@@ -1216,10 +1292,11 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : dansFormat === 'circuit' ? (e.outilDe ? `Dans le circuit · ${pour}` : 'Dans le circuit')
     : dansFormat === 'bi-set' ? 'Dans le bi-set'
     : dansFormat === 'libre' ? 'À ton rythme'
+    : dansFormat === 'travail' ? 'Temps de travail : 10 à 15 min, ou au feeling'
     : dansFormat === 'test' ? 'Test : fais-le au mieux et note où tu en es'
-    : dansFormat === 'essai' ? (etatLigne === 'difficile' ? 'Difficile : à part, à ton rythme' : 'Pas encore : à part, à ton rythme')
+    : dansFormat === 'essai' ? (etatLigne === 'difficile' ? 'Pas réalisable : à part, à ton rythme' : 'À part, à ton rythme')
     // Le format ne s'affiche que dans le réglage : ici, le rôle de l'exercice.
-    : defaut ? (e.outilDe ? pour : prioritaires.has(e.moduleId) ? 'Objectif du moment' : e.essentiel ? 'En complément' : 'Ajouté')
+    : defaut ? (e.outilDe ? pour : prioritaires.has(e.moduleId) ? 'Objectif du moment' : secondaires.has(e.moduleId) ? 'En complément' : e.ajoute ? 'Ajouté' : '')
     : e.libelleNiveau;
   const outils = (e.exercice.outils ?? []).filter((o) => o.videoUrl);
   const prio = prioritaires.has(e.moduleId);
@@ -1229,6 +1306,7 @@ function ExerciceSeance({ element: e, numero, autres, fait, ouvert, onBasculer, 
     : dansFormat === 'circuit' ? 'Circuit'
     : dansFormat === 'bi-set' ? 'Bi-set'
     : dansFormat === 'libre' || dansFormat === 'essai' ? 'À ton rythme'
+    : dansFormat === 'travail' ? '10 à 15 min'
     : dansFormat === 'test' ? 'Test'
     : defaut === 'quarante' && modeSuivi(e.moduleId, e.exercice.critereValidation) === 'reps'
       ? `40/90${max ? `, ${repsQuaranteNonante(max.valeur)} rép. toutes les 90 s` : ''}`

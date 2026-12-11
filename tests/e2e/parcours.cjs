@@ -286,12 +286,17 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
     // Rouge : l'objectif passe en points faibles ; on le remet en vert depuis le réglage.
     await voir(/Points faibles/);
     await ouvrirReglage();
-    await page.getByRole('region', { name: 'Réglage de ma séance' }).getByRole('group', { name: "Où j'en suis" }).first().getByRole('button', { name: 'Réalisable', exact: true }).click();
+    await page.getByRole('region', { name: 'Réglage de ma séance' }).getByRole('button', { name: /^Scap push up.*: objectif du moment$/ }).locator('xpath=..')
+      .getByRole('group', { name: "Où j'en suis" }).getByRole('button', { name: 'Réalisable', exact: true }).click();
     await voir(/Vert · réalisable proprement/);
     await fermerReglage();
     await attendreEcriture('mentorship_objectif_etat');
   });
   await etape('Détails : consigne, Je bloque, vidéo de validation', async () => {
+    // Objectif vert en séries : sa ligne s'ouvre directement.
+    await formatBloc('Format de mon objectif du moment', 'Séries'); await fermerReglage();
+    const ligneScap = page.getByRole('button', { name: /Scap push up.*Objectif du moment/ }).first();
+    if ((await ligneScap.getAttribute('aria-expanded')) !== 'true') { await ligneScap.click(); await page.waitForTimeout(500); }
     await cliquer('Détails');
     await voir(/Je bloque/);
     await voir(/vidéo|QCM/i);

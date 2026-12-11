@@ -95,6 +95,21 @@ http.createServer((req, res) => {
     if (req.method === 'OPTIONS') return envoyer(res, 204);
     if (url.pathname === '/__scenario') { scenario(url.searchParams.get('s')); return envoyer(res, 200, { ok: true }); }
     if (url.pathname === '/__journal') return envoyer(res, 200, journal);
+    // Tests de combinaisons : voyants, objectif du moment et compléments par nom d'exercice.
+    // Corps : { defaut?: 'realisable'|'difficile', etats?: { [nom]: etat }, prio?: nom, secs?: [nom] }
+    if (url.pathname === '/__etats' && req.method === 'POST') {
+      const demande = corps ? JSON.parse(corps) : {};
+      const tous = [...m.TRONC, ...m.BRANCHES].flatMap((n) => (n.exercices ?? []).map((e) => ({ id: m.moduleIdExercice(n, e), nom: e.nom })));
+      const trouve = (nom) => tous.filter((x) => x.nom.toLowerCase().startsWith(String(nom).toLowerCase()));
+      const lignes = new Map();
+      if (demande.defaut) for (const x of tous) lignes.set(x.id, { eleve_id: UID, module_id: x.id, etat: demande.defaut, prioritaire: false, secondaire: false, modifie_le: new Date().toISOString() });
+      for (const [nom, etat] of Object.entries(demande.etats ?? {})) for (const x of trouve(nom)) lignes.set(x.id, { ...(lignes.get(x.id) ?? { eleve_id: UID, module_id: x.id, prioritaire: false, secondaire: false }), etat });
+      for (const x of demande.prio ? trouve(demande.prio) : []) lignes.set(x.id, { ...(lignes.get(x.id) ?? { eleve_id: UID, module_id: x.id, etat: 'realisable', secondaire: false }), prioritaire: true });
+      for (const nom of demande.secs ?? []) for (const x of trouve(nom)) lignes.set(x.id, { ...(lignes.get(x.id) ?? { eleve_id: UID, module_id: x.id, etat: 'realisable', prioritaire: false }), secondaire: true });
+      db.mentorship_objectif_etat = [...lignes.values()];
+      if (demande.priorite) db.mentorship_priorite_jour = [{ eleve_id: UID, jour: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()), priorite: demande.priorite }];
+      return envoyer(res, 200, { ok: true, n: lignes.size });
+    }
     if (url.pathname === '/__db') return envoyer(res, 200, db[url.searchParams.get('t')] ?? null);
     if (url.pathname.startsWith('/auth/v1/user')) return envoyer(res, 200, user);
     if (url.pathname.startsWith('/auth/v1/token')) return envoyer(res, 200, { access_token: 'x', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user });
