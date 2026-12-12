@@ -28,7 +28,7 @@ export const LIEUX_COURS: LieuCours[] = [
   {
     id: 'street-workout',
     nom: 'Terrain de street workout',
-    detail: 'Parc des Queyries, rive droite, près de Darwin',
+    detail: 'Parc des Queyries, rive droite, près de Darwin — pour les cours de Calisthenics',
     lat: 44.8519451, lng: -0.5591586, couvert: false,
     lienMaps: 'https://maps.google.com/maps?cid=10514014790888327242',
   },
