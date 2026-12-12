@@ -1,4 +1,5 @@
 import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
+import CarteLieux from '@/app/components/CarteLieux';
 
 export const metadata = {
   title: 'Contact — Movement Practice Bordeaux',
@@ -58,17 +59,7 @@ export default function ContactPage() {
       {/* LOCALISATION */}
       <section style={{ maxWidth: 720, margin: '0 auto', padding: '0 20px 64px' }}>
         <p style={{ fontSize: 12, letterSpacing: 2, color: COULEURS.texteFaible, marginBottom: 10 }}>OÙ NOUS TROUVER</p>
-        <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${COULEURS.bordure}` }}>
-          <iframe
-            title="Movement Practice Bordeaux sur Google Maps"
-            src="https://www.google.com/maps?q=Movement+practice+Bordeaux&output=embed"
-            width="100%"
-            height="320"
-            style={{ border: 0, display: 'block' }}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </div>
+        <CarteLieux />
       </section>
 
       {/* FOOTER */}

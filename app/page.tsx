@@ -3,6 +3,7 @@ import { FORMULES } from '@/lib/formules';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import Temoignages from './components/Temoignages';
 import CarteDiscipline from './components/CarteDiscipline';
+import CarteLieux from '@/app/components/CarteLieux';
 
 const DISCIPLINES = [
   { nom: 'Handstand', icone: '/disciplines/handstand.png', desc: "Équilibre sur les mains, du gainage aux figures libres." },
@@ -18,8 +19,8 @@ const FORMULES_TEASER = ['cours_decouverte', 'mensuel_4', 'mensuel_8', 'illimite
 const FAQ = [
   { q: "C'est adapté aux débutants ?", r: "Oui, avec des options et des progressions adaptées à chacun. Il faut tout de même un niveau sportif minimum, et ne pas avoir de blessure qui empêche les exercices du cours choisi. Attention en particulier aux poignets : avec des poignets fragiles ou déjà blessés, il est très difficile de suivre les exercices de Calisthenics, de Locomotion ou de Handstand. En cas de doute, écris-moi avant de réserver." },
   { q: 'Vous proposez quels cours ?', r: 'Handstand, calisthenics, mobilité, mouvement au sol, arm balance et altinha.' },
-  { q: 'Où ont lieu les cours ?', r: 'À Bordeaux rive droite, en extérieur sur les quais ou en intérieur dans Darwin.' },
-  { q: 'Faut-il être souple ou déjà fort pour venir ?', r: 'Non, aucun prérequis. Le but est justement de développer force, mobilité et aisance corporelle.' },
+  { q: 'Où ont lieu les cours ?', r: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte en bas de page. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin)." },
+  { q: 'Faut-il être souple ou déjà fort pour venir ?', r: "Non, pas besoin d'être souple ni fort : le but est justement de développer force, mobilité et aisance corporelle. Il faut seulement un niveau sportif minimum et pas de blessure qui empêche les exercices (voir plus haut)." },
   { q: 'Comment réserver une place ?', r: 'Directement depuis la page Planning : choisis ta formule, ton créneau, tu réserves, c\'est instantané.' },
 ];
 
@@ -243,17 +244,7 @@ export default async function AccueilPage() {
       {/* LOCALISATION */}
       <section style={{ maxWidth: 720, margin: '0 auto', padding: '0 20px 64px' }}>
         <h2 style={{ fontFamily: POLICE_DISPLAY, fontSize: 28, letterSpacing: 0.5, margin: '0 0 16px' }}>Où nous trouver</h2>
-        <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${COULEURS.bordure}` }}>
-          <iframe
-            title="Movement Practice Bordeaux sur Google Maps"
-            src="https://www.google.com/maps?q=Movement+practice+Bordeaux&output=embed"
-            width="100%"
-            height="320"
-            style={{ border: 0, display: 'block' }}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </div>
+        <CarteLieux />
       </section>
 
       {/* FOOTER */}

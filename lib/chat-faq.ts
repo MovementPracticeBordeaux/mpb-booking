@@ -7,8 +7,8 @@ export type ChatFAQ = { question: string; reponse: string; motsCles: string[] };
 const FAQ_GENERALE: ChatFAQ[] = [
   {
     question: 'Où se trouve Movement Practice Bordeaux ?',
-    reponse: "Les cours ont lieu à Darwin écosystème, 87 Quai des Queyries, 33100 Bordeaux — en extérieur sur les quais ou en intérieur selon la météo.",
-    motsCles: ['où', 'adresse', 'localisation', 'lieu', 'situé', 'trouve', 'darwin', 'quai'],
+    reponse: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte de la page d’accueil. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin).",
+    motsCles: ['où', 'adresse', 'localisation', 'lieu', 'situé', 'trouve', 'darwin', 'quai', 'extérieur', 'dehors', 'chauffé', 'salle', 'pluie', 'froid'],
   },
   {
     question: 'Quels sont les horaires ?',

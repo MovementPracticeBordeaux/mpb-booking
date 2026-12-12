@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
+import { TEXTE_EXTERIEUR } from '@/lib/lieux-cours';
 
 // --- Données du quiz -------------------------------------------------
 
@@ -19,6 +20,20 @@ const NIVEAUX_DOULEUR = [
   { id: 'douleur_limitante', label: 'Une douleur qui limite clairement certains mouvements' },
   { id: 'blessure_serieuse', label: 'Une blessure ou pathologie sérieuse, en cours de soin' },
 ] as const;
+
+const POIGNETS = [
+  { id: 'solides', label: 'Solides, aucun souci' },
+  { id: 'fragiles', label: 'Fragiles, ou déjà blessés' },
+] as const;
+
+const EXTERIEUR = [
+  { id: 'adore', label: "J'adore, c'est ce que je cherche" },
+  { id: 'ok', label: 'Ça me va' },
+  { id: 'salle', label: 'Je préfère une salle chauffée' },
+] as const;
+
+// Cours où l'on travaille beaucoup en appui sur les mains.
+const SUR_LES_MAINS = ['Handstand', 'Arm Balance', 'Calisthenics', 'Locomotion'];
 
 const GOUTS = [
   { id: 'challenge', label: 'Le challenge, se dépasser techniquement' },
@@ -65,6 +80,8 @@ type Reponses = {
   bordeaux: boolean | null;
   niveauSportif: string | null;
   douleur: string | null;
+  poignets: string | null;
+  exterieur: string | null;
   gouts: string[];
   objectifs: string[];
 };
@@ -73,6 +90,8 @@ const REPONSES_INITIALES: Reponses = {
   bordeaux: null,
   niveauSportif: null,
   douleur: null,
+  poignets: null,
+  exterieur: null,
   gouts: [],
   objectifs: [],
 };
@@ -80,7 +99,7 @@ const REPONSES_INITIALES: Reponses = {
 // --- Composant --------------------------------------------------------
 
 export default function QuizClient() {
-  const [etape, setEtape] = useState<'intro' | 'bordeaux' | 'sportif' | 'douleur' | 'gouts' | 'objectifs' | 'resultat'>('intro');
+  const [etape, setEtape] = useState<'intro' | 'bordeaux' | 'sportif' | 'douleur' | 'poignets' | 'exterieur' | 'gouts' | 'objectifs' | 'resultat'>('intro');
   const [reponses, setReponses] = useState<Reponses>(REPONSES_INITIALES);
 
   const douleurImportante = reponses.douleur === 'douleur_limitante' || reponses.douleur === 'blessure_serieuse';
@@ -97,6 +116,12 @@ export default function QuizClient() {
     for (const o of reponses.objectifs) {
       for (const [d, pts] of Object.entries(SCORE_OBJECTIFS[o] ?? {})) scores[d] = (scores[d] ?? 0) + pts;
     }
+    if (reponses.exterieur === 'salle') scores.Handstand = (scores.Handstand ?? 0) + 3; // seul cours en salle chauffée
+    if (reponses.poignets === 'fragiles') {
+      for (const d of SUR_LES_MAINS) delete scores[d];
+      scores['Mobilité'] = (scores['Mobilité'] ?? 0) + 1;
+      scores.Altinha = (scores.Altinha ?? 0) + 1;
+    }
     return Object.entries(scores)
       .filter(([, pts]) => pts > 0)
       .sort((a, b) => b[1] - a[1])
@@ -112,7 +137,7 @@ export default function QuizClient() {
             Quel cours te correspond ?
           </h1>
           <p style={{ color: COULEURS.texteAtt, fontSize: 16, lineHeight: 1.6, marginBottom: 32 }}>
-            Cinq questions rapides pour te proposer les disciplines les plus adaptées à ton profil et tes envies.
+            Sept questions rapides pour te proposer les disciplines les plus adaptées à ton profil et tes envies.
           </p>
           <BoutonPrincipal onClick={() => setEtape('bordeaux')}>Commencer</BoutonPrincipal>
         </div>
@@ -136,7 +161,29 @@ export default function QuizClient() {
       {etape === 'douleur' && (
         <Question titre="As-tu une douleur ou une blessure actuellement ?">
           {NIVEAUX_DOULEUR.map((n) => (
-            <Choix key={n.id} label={n.label} onClick={() => { setReponses((r) => ({ ...r, douleur: n.id })); setEtape(n.id === 'douleur_limitante' || n.id === 'blessure_serieuse' ? 'resultat' : 'gouts'); }} />
+            <Choix key={n.id} label={n.label} onClick={() => { setReponses((r) => ({ ...r, douleur: n.id })); setEtape(n.id === 'douleur_limitante' || n.id === 'blessure_serieuse' ? 'resultat' : 'poignets'); }} />
+          ))}
+        </Question>
+      )}
+
+      {etape === 'poignets' && (
+        <Question titre="Et tes poignets ?">
+          <p style={{ color: COULEURS.texteAtt, fontSize: 14, lineHeight: 1.5, margin: '-8px 0 6px' }}>
+            Beaucoup d'exercices se font en appui sur les mains (Calisthenics, Locomotion, Handstand, Arm Balance).
+          </p>
+          {POIGNETS.map((n) => (
+            <Choix key={n.id} label={n.label} onClick={() => { setReponses((r) => ({ ...r, poignets: n.id })); setEtape('exterieur'); }} />
+          ))}
+        </Question>
+      )}
+
+      {etape === 'exterieur' && (
+        <Question titre="Les cours en extérieur, ça te va ?">
+          <p style={{ color: COULEURS.texteAtt, fontSize: 14, lineHeight: 1.5, margin: '-8px 0 6px' }}>
+            {TEXTE_EXTERIEUR}
+          </p>
+          {EXTERIEUR.map((n) => (
+            <Choix key={n.id} label={n.label} onClick={() => { setReponses((r) => ({ ...r, exterieur: n.id })); setEtape('gouts'); }} />
           ))}
         </Question>
       )}
@@ -166,6 +213,9 @@ export default function QuizClient() {
         <Resultat
           bordeaux={reponses.bordeaux}
           douleurImportante={douleurImportante}
+          poignetsFragiles={reponses.poignets === 'fragiles'}
+          prefereSalle={reponses.exterieur === 'salle'}
+          peuSportif={reponses.niveauSportif === 'pas_sportif'}
           disciplines={classementDisciplines()}
           onRecommencer={() => { setReponses(REPONSES_INITIALES); setEtape('intro'); }}
         />
@@ -265,10 +315,13 @@ function QuestionMultiple({
 }
 
 function Resultat({
-  bordeaux, douleurImportante, disciplines, onRecommencer,
+  bordeaux, douleurImportante, poignetsFragiles, prefereSalle, peuSportif, disciplines, onRecommencer,
 }: {
   bordeaux: boolean | null;
   douleurImportante: boolean;
+  poignetsFragiles: boolean;
+  prefereSalle: boolean;
+  peuSportif: boolean;
   disciplines: string[];
   onRecommencer: () => void;
 }) {
@@ -329,6 +382,30 @@ function Resultat({
         </div>
       )}
 
+      {(peuSportif || poignetsFragiles || prefereSalle) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
+          {peuSportif && (
+            <Avertissement>
+              Les cours collectifs demandent un <strong>niveau sportif minimum</strong>. Pour reprendre en douceur,
+              le <Link href="/coaching" style={{ color: '#FF2D78' }}>Coaching individuel</Link> est un meilleur point de départ.
+            </Avertissement>
+          )}
+          {poignetsFragiles && (
+            <Avertissement>
+              Avec des <strong>poignets fragiles ou déjà blessés</strong>, les cours en appui sur les mains (Calisthenics,
+              Locomotion, Handstand, Arm Balance) sont déconseillés : ils sont retirés des propositions. Le{' '}
+              <Link href="/coaching" style={{ color: '#FF2D78' }}>Coaching individuel</Link> permet de renforcer tes poignets avant de t'y mettre.
+            </Avertissement>
+          )}
+          {prefereSalle && (
+            <Avertissement>
+              La plupart des cours ont lieu <strong>en extérieur</strong> (à l'abri s'il pleut, mais pas chauffé). Le seul cours
+              en salle chauffée est le <strong>Handstand du mardi soir</strong>, au Bivouac (Darwin).
+            </Avertissement>
+          )}
+        </div>
+      )}
+
       <p style={{ color: COULEURS.texteAtt, fontSize: 15, lineHeight: 1.6, marginBottom: 20 }}>
         Le meilleur moyen de te faire un vrai avis : viens essayer avec le <strong>cours découverte</strong>, sans engagement.
       </p>
@@ -340,6 +417,14 @@ function Resultat({
         </button>
       </div>
     </div>
+  );
+}
+
+function Avertissement({ children }: { children: React.ReactNode }) {
+  return (
+    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: COULEURS.texteAtt, background: 'rgba(255,170,0,0.08)', border: '1px solid rgba(255,170,0,0.35)', borderRadius: 10, padding: '12px 14px' }}>
+      ⚠️ {children}
+    </p>
   );
 }
 
