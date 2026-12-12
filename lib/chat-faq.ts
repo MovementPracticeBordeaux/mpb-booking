@@ -27,7 +27,7 @@ const FAQ_GENERALE: ChatFAQ[] = [
   },
   {
     question: "C'est adapté aux débutants ?",
-    reponse: 'Oui. Les séances sont accessibles à tous niveaux, avec des options et progressions individuelles.',
+    reponse: "Oui, avec des options et des progressions adaptées à chacun. Il faut tout de même un niveau sportif minimum, et ne pas avoir de blessure qui empêche les exercices du cours choisi. Attention en particulier aux poignets : avec des poignets fragiles ou déjà blessés, il est très difficile de suivre les exercices de Calisthenics, de Locomotion ou de Handstand. En cas de doute, écris-moi avant de réserver.",
     motsCles: ['débutant', 'niveau', 'commencer', 'débuter', 'facile', 'accessible'],
   },
   {

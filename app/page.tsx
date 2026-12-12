@@ -16,7 +16,7 @@ const DISCIPLINES = [
 const FORMULES_TEASER = ['cours_decouverte', 'mensuel_4', 'mensuel_8', 'illimite', 'carnet_5', 'carnet_10'];
 
 const FAQ = [
-  { q: "C'est adapté aux débutants ?", r: 'Oui. Les séances sont accessibles à tous niveaux, avec des options et progressions individuelles.' },
+  { q: "C'est adapté aux débutants ?", r: "Oui, avec des options et des progressions adaptées à chacun. Il faut tout de même un niveau sportif minimum, et ne pas avoir de blessure qui empêche les exercices du cours choisi. Attention en particulier aux poignets : avec des poignets fragiles ou déjà blessés, il est très difficile de suivre les exercices de Calisthenics, de Locomotion ou de Handstand. En cas de doute, écris-moi avant de réserver." },
   { q: 'Vous proposez quels cours ?', r: 'Handstand, calisthenics, mobilité, mouvement au sol, arm balance et altinha.' },
   { q: 'Où ont lieu les cours ?', r: 'À Bordeaux rive droite, en extérieur sur les quais ou en intérieur dans Darwin.' },
   { q: 'Faut-il être souple ou déjà fort pour venir ?', r: 'Non, aucun prérequis. Le but est justement de développer force, mobilité et aisance corporelle.' },
