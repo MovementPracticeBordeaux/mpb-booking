@@ -41,9 +41,23 @@ export const LIEUX_COURS: LieuCours[] = [
   },
 ];
 
+// Lieu montré sur la carte SANS numéro : le repli à l'abri quand il pleut. Position du hangar estimée (en face du
+// skatepark, à côté d'Emmaüs) : il n'a pas de fiche Google Maps.
+export type RepereCarte = { id: string; nom: string; detail: string; lat: number; lng: number; type: 'abri' | 'repere'; lienMaps: string };
+
+export const REPERES_CARTE: RepereCarte[] = [
+  {
+    id: 'hangar-58',
+    nom: 'Hangar de la 58e',
+    detail: "Repli à l'abri quand il pleut (non chauffé) — dans Darwin, en face du skatepark, à côté d'Emmaüs",
+    lat: 44.84862, lng: -0.55942, type: 'abri',
+    lienMaps: 'https://www.google.com/maps/search/?api=1&query=44.84862,-0.55942',
+  },
+];
+
 // Pourquoi s'entraîner dehors : l'approche de Sylvain, en quelques mots.
 export const TEXTE_BIENFAITS_EXTERIEUR =
   "Pourquoi dehors ? S'entraîner au grand air, c'est mieux oxygéner le corps pendant l'effort, profiter de la lumière naturelle et du soleil quand il est là (vitamine D, meilleur rythme de sommeil), et s'habituer au froid et aux conditions du moment, ce qui renforce le corps et soutient les défenses immunitaires. Une façon de compenser en partie les heures passées enfermés, à la lumière artificielle.";
 
 export const TEXTE_EXTERIEUR =
-  "La plupart des cours (environ 90 %) se déroulent en extérieur. Quand il pleut, on s'entraîne à l'abri, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac.";
+  "La plupart des cours (environ 90 %) se déroulent en extérieur. Quand il pleut, on s'entraîne à l'abri sous le hangar de la 58e, dans Darwin, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac.";

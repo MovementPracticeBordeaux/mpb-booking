@@ -7,7 +7,7 @@ export type ChatFAQ = { question: string; reponse: string; motsCles: string[] };
 const FAQ_GENERALE: ChatFAQ[] = [
   {
     question: 'Où se trouve Movement Practice Bordeaux ?',
-    reponse: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte de la page d’accueil. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin). Pourquoi dehors ? Pour mieux oxygéner le corps pendant l'effort, profiter de la lumière naturelle et du soleil, et s'habituer au froid et aux conditions : ça renforce le corps et soutient les défenses immunitaires, et ça compense en partie les heures passées enfermés à la lumière artificielle.",
+    reponse: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte de la page d’accueil. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri sous le hangar de la 58e (dans Darwin, en face du skatepark), mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin). Pourquoi dehors ? Pour mieux oxygéner le corps pendant l'effort, profiter de la lumière naturelle et du soleil, et s'habituer au froid et aux conditions : ça renforce le corps et soutient les défenses immunitaires, et ça compense en partie les heures passées enfermés à la lumière artificielle.",
     motsCles: ['où', 'adresse', 'localisation', 'lieu', 'situé', 'trouve', 'darwin', 'quai', 'extérieur', 'dehors', 'chauffé', 'salle', 'pluie', 'froid'],
   },
   {
