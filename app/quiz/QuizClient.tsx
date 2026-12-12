@@ -366,6 +366,11 @@ function Resultat({
       <p style={{ color: COULEURS.texteAtt, fontSize: 15, marginBottom: 24 }}>
         D'après tes réponses, ces disciplines te correspondent particulièrement :
       </p>
+      {!prefereSalle && (
+        <p style={{ color: COULEURS.texteAtt, fontSize: 14, margin: '-12px 0 20px' }}>
+          🌳 À noter : la majorité des cours se déroulent en extérieur.
+        </p>
+      )}
 
       {disciplines.length === 0 ? (
         <p style={{ color: COULEURS.texteAtt, marginBottom: 24 }}>

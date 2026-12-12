@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-server';
 import Temoignages from './components/Temoignages';
 import CarteDiscipline from './components/CarteDiscipline';
 import CarteLieux from '@/app/components/CarteLieux';
+import { TEXTE_BIENFAITS_EXTERIEUR } from '@/lib/lieux-cours';
 
 const DISCIPLINES = [
   { nom: 'Handstand', icone: '/disciplines/handstand.png', desc: "Équilibre sur les mains, du gainage aux figures libres." },
@@ -16,10 +17,13 @@ const DISCIPLINES = [
 
 const FORMULES_TEASER = ['cours_decouverte', 'mensuel_4', 'mensuel_8', 'illimite', 'carnet_5', 'carnet_10'];
 
+const BIENFAITS = TEXTE_BIENFAITS_EXTERIEUR.replace(/^Pourquoi dehors \? /, '');
+
 const FAQ = [
   { q: "C'est adapté aux débutants ?", r: "Oui, avec des options et des progressions adaptées à chacun. Il faut tout de même un niveau sportif minimum, et ne pas avoir de blessure qui empêche les exercices du cours choisi. Attention en particulier aux poignets : avec des poignets fragiles ou déjà blessés, il est très difficile de suivre les exercices de Calisthenics, de Locomotion ou de Handstand. En cas de doute, écris-moi avant de réserver." },
   { q: 'Vous proposez quels cours ?', r: 'Handstand, calisthenics, mobilité, mouvement au sol, arm balance et altinha.' },
-  { q: 'Où ont lieu les cours ?', r: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte en bas de page. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri sous le hangar de la 58e (dans Darwin, en face du skatepark), mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin). Pourquoi dehors ? Pour mieux oxygéner le corps pendant l'effort, profiter de la lumière naturelle et du soleil, et s'habituer au froid et aux conditions : ça renforce le corps et soutient les défenses immunitaires, et ça compense en partie les heures passées enfermés à la lumière artificielle." },
+  { q: 'Où ont lieu les cours ?', r: "À la Bastide (Bordeaux rive droite), à quelques minutes à pied de Darwin, sur 4 spots indiqués sur la carte en bas de page. Environ 90 % des cours sont en extérieur : quand il pleut, on s'entraîne à l'abri sous le hangar de la 58e (dans Darwin, en face du skatepark), mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac (Darwin)." },
+  { q: 'Pourquoi des cours en extérieur ?', r: BIENFAITS },
   { q: 'Faut-il être souple ou déjà fort pour venir ?', r: "Non, pas besoin d'être souple ni fort : le but est justement de développer force, mobilité et aisance corporelle. Il faut seulement un niveau sportif minimum et pas de blessure qui empêche les exercices (voir plus haut)." },
   { q: 'Comment réserver une place ?', r: 'Directement depuis la page Planning : choisis ta formule, ton créneau, tu réserves, c\'est instantané.' },
 ];
@@ -164,6 +168,11 @@ export default async function AccueilPage() {
         <p style={{ color: COULEURS.texteAtt, lineHeight: 1.7, marginBottom: 12 }}>
           Ici, la santé se construit : par la force, la mobilité, la coordination, l'engagement, l'interaction,
           l'apprentissage, le jeu — tout ce qui permet à ton corps de s'adapter, de se développer.
+        </p>
+        <p style={{ color: COULEURS.texteAtt, lineHeight: 1.7, marginBottom: 12 }}>
+          Et elle se construit dehors : la plupart des cours ont lieu en extérieur, au grand air, au soleil quand il
+          est là, au contact du froid et des conditions du moment. Un vrai plus pour le corps, loin des salles
+          fermées et de la lumière artificielle.
         </p>
         <p style={{ color: COULEURS.texteAtt, lineHeight: 1.7, marginBottom: 12 }}>
           Chaque mouvement se décline en progressions et régressions : ton point de départ n'est pas celui de ton
