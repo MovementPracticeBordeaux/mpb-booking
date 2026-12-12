@@ -63,6 +63,20 @@ export function questionDue(reponses: Pick<Ressenti, 'experience' | 'cree_le'>[]
 // au moins 3 minutes. Elle fait partie du temps de séance.
 export const RECUP_FIN_FORMAT_SEC = 180;
 
+// --- Cluster 20×1 (Sylvain, 12/12/2026) ---
+// Une répétition, 15 à 20 s de repos, jusqu'à 20 répétitions, une seule
+// série, sans lest. Proposé à la place du 40/90 sur un exercice vert de
+// callisthénie quand le maximum n'est que de 4 ou 5 répétitions.
+export const CLUSTER = { repsMax: 20, reposMinSec: 15, reposMaxSec: 20, maxMin: 4, maxMax: 5 } as const;
+const MOTS_CLUSTER = /traction|pull[\s-]?up|chin[\s-]?up|rowing|\brow\b|dips?\b|push[\s-]?up|pompe|muscle[\s-]?up|pistol|shrimp|squat (?:unilat|sur une jambe)/i;
+export function exerciceCluster(nom: string): boolean {
+  if (/scap|protraction|r[ée]traction/i.test(nom)) return false; // travail scapulaire, pas de force
+  return MOTS_CLUSTER.test(nom);
+}
+export function clusterIndique(nom: string, vert: boolean, maximum: number | null | undefined): boolean {
+  return vert && maximum != null && maximum >= CLUSTER.maxMin && maximum <= CLUSTER.maxMax && exerciceCluster(nom);
+}
+
 // --- 40/90 ---
 export const QUARANTE_NONANTE = { pourcentage: 0.4, intervalleSec: 90, series: 10 } as const;
 // Durée totale, récupération de fin comprise (15 + 3 = 18 min).

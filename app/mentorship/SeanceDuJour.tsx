@@ -756,8 +756,8 @@ export default function SeanceDuJour({ elements: elementsPlan, cycle, onChangerC
     'Focus': "Ce qui passe en premier dans ta séance : tes exercices en rouge, ton objectif du moment, ou les deux.",
     'Format du travail prioritaire': "Comment travailler ce qui n'est pas encore réalisable proprement. 40/90 : une série à 40 % de ton maximum toutes les 90 secondes, 10 fois de suite. Séries : l'exercice isolé, avec une récupération complète entre chaque série.",
     'Outils du travail prioritaire': "Les outils de tes exercices en rouge. Séries : chaque outil à part. Circuit : les outils enchaînés, puis on recommence.",
-    'Format de mon objectif': "La façon de travailler ton objectif du moment : circuit, bi-set avec un exercice complémentaire, 40/90 ou séries.",
-    'Format du travail secondaire': "Comment enchaîner tes autres exercices réalisables. Circuit : 3 à 5 exercices enchaînés. Bi-set : deux exercices en alternance. 40/90 ou séries : chacun à part.",
+    'Format de mon objectif': "La façon de travailler ton objectif du moment : circuit, bi-set avec un exercice complémentaire, 40/90 ou séries. En callisthénie, sur un exercice vert que tu ne réussis que 4 ou 5 fois d'affilée, le 40/90 devient un Cluster 20×1 : 1 répétition, 15 à 20 s de repos, jusqu'à 20 répétitions.",
+    'Format du travail secondaire': "Comment enchaîner tes autres exercices réalisables. Circuit : 3 à 5 exercices enchaînés. Bi-set : deux exercices en alternance. 40/90 ou séries : chacun à part. Le 40/90 devient un Cluster 20×1 sur un exercice de callisthénie que tu ne réussis que 4 ou 5 fois d'affilée.",
     'Objectif et niveaux de compétences': "Pour chaque exercice, allume le voyant rouge s'il n'est pas encore réalisable proprement, vert s'il l'est. L'étoile choisit ton objectif du moment.",
     'Durée': "Le temps que tu veux consacrer à ta séance. Elle s'adapte à cette durée. Le chrono démarre avec ta séance.",
   };

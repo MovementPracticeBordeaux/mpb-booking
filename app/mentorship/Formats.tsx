@@ -16,13 +16,13 @@ import { lireObjectif, formaterChrono } from '@/lib/mentorship-chrono';
 import {
   etapeDepuisRessenti, questionDue, repsQuaranteNonante, maximumConnu, meilleureTenue, familleFormat, testMaxDu,
   LIBELLES_EXPERIENCE, LIBELLES_SENSATION, LIBELLES_TECHNIQUE, LIBELLES_ETAPE, ZONES_OPPOSEES, FAIA, QUARANTE_NONANTE,
-  BLOC_LOCOMOTION_SEC, METRONOME_BPM, JOURS_ENTRE_TESTS, RECUP_FIN_FORMAT_SEC, DUREE_4090_MIN,
+  BLOC_LOCOMOTION_SEC, METRONOME_BPM, JOURS_ENTRE_TESTS, RECUP_FIN_FORMAT_SEC, DUREE_4090_MIN, CLUSTER, clusterIndique,
   type Ressenti, type Experience, type Sensation, type Technique, type Etape,
 } from '@/lib/mentorship-formats';
 import { usePerfs, modeSuivi, NOTE_4090, type Perf } from './SuiviPerf';
 import { useBlocages } from './Blocages';
 import type { ElementSeance } from './SeanceDuJour';
-import { baseCircuit, pasCircuit, formaterValeur, NOTE_CIRCUIT, MIN_EXERCICES_CIRCUIT, TOURS_MIN, TOURS_MAX, RECUP_TOUR_SEC } from '@/lib/mentorship-circuit';
+import { baseCircuit, pasCircuit, formaterValeur, NOTE_CIRCUIT, NOTE_CLUSTER, MIN_EXERCICES_CIRCUIT, TOURS_MIN, TOURS_MAX, RECUP_TOUR_SEC } from '@/lib/mentorship-circuit';
 import { CHARTE, Panneau, Etiquette, texteCorps, texteDiscret, BoutonPrincipal, BoutonSecondaire, LienDiscret, Puces, Compteur, Cadran, RangeeBoutons } from './ui';
 
 // --- Contexte : ressentis de l'élève et zones de mobilité ---
@@ -214,6 +214,42 @@ function QuestionRessenti({ moduleId, couleur, deja, onFini, onAnnuler }: { modu
 
 // --- Minuteur 40/90 : une série toutes les 90 s, 10 fois, sans jamais
 // s'arrêter, puis au moins 3 minutes de récupération ---
+// Cluster 20×1 : l'élève touche après chaque répétition, le repos de 15 à
+// 20 s se décompte, puis il note ce qu'il a fait (Sylvain, 12/12/2026).
+function ChronoCluster({ couleur, onNoter }: { couleur: string; onNoter: (reps: number) => Promise<boolean> }) {
+  const [faites, setFaites] = useState(0);
+  const [finRepos, setFinRepos] = useState<number | null>(null);
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [note, setNote] = useState<'non' | 'ok' | 'echec'>('non');
+  useEffect(() => {
+    if (finRepos === null) return;
+    const t = window.setInterval(() => setMaintenant(Date.now()), 250);
+    return () => window.clearInterval(t);
+  }, [finRepos]);
+  const ecoule = finRepos === null ? null : Math.round((maintenant - (finRepos - CLUSTER.reposMaxSec * 1000)) / 1000);
+  const termine = faites >= CLUSTER.repsMax;
+  const pret = ecoule === null || ecoule >= CLUSTER.reposMinSec;
+  if (note === 'ok') return <p style={{ ...texteCorps, margin: '8px 0 0' }}><Check size={14} color={couleur} style={{ verticalAlign: -2 }} /> {faites} rép. notées.</p>;
+  return (
+    <div style={{ marginTop: 8 }}>
+      <p style={{ ...texteCorps, fontSize: 15, margin: '0 0 6px' }}><strong>{faites} / {CLUSTER.repsMax}</strong> rép.
+        {ecoule !== null && !termine && <span style={{ color: pret ? couleur : COULEURS.texteAtt, marginLeft: 10 }}>Repos : {ecoule} s{pret ? ' · vas-y' : ''}</span>}
+      </p>
+      <RangeeBoutons>
+        {!termine && (
+          <BoutonPrincipal onClick={() => { setFaites((f) => f + 1); setMaintenant(Date.now()); setFinRepos(Date.now() + CLUSTER.reposMaxSec * 1000); }}>
+            Répétition faite
+          </BoutonPrincipal>
+        )}
+        {faites > 0 && (
+          <BoutonSecondaire onClick={async () => { setNote((await onNoter(faites)) ? 'ok' : 'echec'); setFinRepos(null); }}>Terminer et noter</BoutonSecondaire>
+        )}
+      </RangeeBoutons>
+      {note === 'echec' && <p role="alert" style={{ margin: '8px 0 0', fontSize: 13, color: '#FF6B6B' }}>Pas pu être enregistré. Réessaie dans un instant.</p>}
+    </div>
+  );
+}
+
 function Chrono4090({ reps, setReps, repsInitial, max, unSurDeux, couleur, onNoter }: {
   reps: number; setReps: (r: number) => void; repsInitial: number; max: number; unSurDeux: boolean; couleur: string;
   onNoter: (series: number, moyenne: number) => Promise<boolean>;
@@ -377,10 +413,10 @@ function Depliable({ titre, couleur, children }: { titre: string; couleur: strin
 }
 
 // --- Format proposé sous un exercice de la séance ---
-type Variante = 'libre' | 'series' | 'quarante';
+type Variante = 'libre' | 'series' | 'quarante' | 'cluster';
 
 export function FormatExercice({ element, autres, isole, defaut }: { element: ElementSeance; autres: ElementSeance[]; isole?: boolean; defaut?: 'quarante' | 'series' }) {
-  const { ressentis, zones, techniqueOk, basculerTechnique, etapeDe } = useFormats();
+  const { ressentis, zones, techniqueOk, basculerTechnique, etapeDe, etats, renseignes } = useFormats();
   const { parModule, ajouter } = usePerfs();
   const { regressions } = useBlocages();
   const { moduleId, exercice, couleur } = element;
@@ -403,6 +439,8 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
   const objectif = lireObjectif(exercice.critereValidation);
   const etapeAvant = regressions[moduleId]?.[0] ?? null; // version plus facile / exercice composé
   const maximum = maximumConnu(perfs);
+  // Cluster 20×1 à la place du 40/90 : exercice vert, maximum de 4 ou 5.
+  const cluster = mode === 'reps' && clusterIndique(exercice.nom, renseignes.has(moduleId) && etats.get(moduleId) === 'realisable', maximum?.valeur);
 
   // Question ouverte : elle prend toute la place du format.
   if (question === 'ouverte') {
@@ -417,7 +455,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
   const entete = (
     <Etiquette icone={<Gauge size={14} />} couleur={couleur}
       droite={dernier && !due ? <LienDiscret onClick={() => setQuestion('ouverte')}>Mon ressenti</LienDiscret> : undefined}>
-      {defaut ? (defaut === 'quarante' && mode === 'reps' ? 'Format : 40/90' : 'Format : séries') : 'Format'}
+      {defaut ? (defaut === 'quarante' && mode === 'reps' ? (cluster ? 'Format : Cluster 20×1' : 'Format : 40/90') : 'Format : séries') : 'Format'}
     </Etiquette>
   );
   // Plus de verrou : l'état de l'objectif (💪 / 🏆) oriente, sans bloquer.
@@ -465,7 +503,8 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
         && maximumConnu(parModule.get(a.moduleId) ?? []) !== null;
     });
     const quaranteDOffice = premier4090?.moduleId === moduleId;
-    const choix: Variante = variante ?? (defaut === 'quarante' && repsPossible ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
+    const choixBrut: Variante = variante ?? (defaut === 'quarante' && repsPossible ? 'quarante' : defaut === 'series' ? 'series' : null) ?? (etape === 'rythme' && repsPossible && maximum && quaranteDOffice ? 'quarante' : etape === 'decouverte' ? 'libre' : 'series');
+    const choix: Variante = choixBrut === 'quarante' && cluster && variante === null ? 'cluster' : choixBrut;
 
     if (etape === 'decouverte' && !defaut) {
       contenu = <p style={{ ...texteCorps, margin: 0 }}>{famille === 'mobilite'
@@ -473,7 +512,7 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
         : 'À ton rythme : des répétitions propres, et tu arrêtes la série avant que la forme se dégrade.'}</p>;
     } else {
       const variantes: { cle: Variante; label: string }[] =
-        [...(repsPossible ? [{ cle: 'quarante' as const, label: '40/90' }] : []), { cle: 'series', label: 'Séries' }, { cle: 'libre', label: 'À ma façon' }];
+        [...(cluster ? [{ cle: 'cluster' as const, label: 'Cluster 20×1' }] : []), ...(repsPossible ? [{ cle: 'quarante' as const, label: '40/90' }] : []), { cle: 'series', label: 'Séries' }, { cle: 'libre', label: 'À ma façon' }];
       let corps: ReactNode = null;
       if (choix === 'libre') corps = <p style={{ ...texteCorps, margin: 0 }}>Comme tu le sens aujourd'hui, en gardant la qualité de chaque répétition.</p>;
       if (choix === 'series') {
@@ -483,6 +522,15 @@ export function FormatExercice({ element, autres, isole, defaut }: { element: El
             {etape === 'rythme' && repsPossible && maximum && !quaranteDOffice && premier4090 && (
               <p style={{ ...texteDiscret, margin: '8px 0 0' }}>Un 40/90 prend environ {DUREE_4090_MIN} min récupération comprise : un par séance suffit, il t'attend sur « {premier4090.exercice.nom} ».</p>
             )}
+          </>
+        );
+      }
+      if (choix === 'cluster') {
+        corps = (
+          <>
+            <p style={{ ...texteCorps, fontSize: 15, margin: '0 0 2px' }}><strong>1 rép.</strong> puis {CLUSTER.reposMinSec} à {CLUSTER.reposMaxSec} s de repos, jusqu'à {CLUSTER.repsMax} rép.</p>
+            <p style={texteDiscret}>Sans lest · une seule série · arrête dès que la qualité baisse, et rien d'autre sur cet exercice ensuite.</p>
+            <ChronoCluster couleur={couleur} onNoter={(r) => ajouter({ module_id: moduleId, series: 1, valeur: r, unite: 'reps', charge_kg: null, note: NOTE_CLUSTER })} />
           </>
         );
       }

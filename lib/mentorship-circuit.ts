@@ -9,7 +9,8 @@
 
 export const NOTE_CIRCUIT = 'circuit';
 // Perfs de volume (40/90, circuit) : jamais comparées aux séries à fond.
-export const NOTES_VOLUME = ['40/90', NOTE_CIRCUIT];
+export const NOTE_CLUSTER = 'Cluster 20×1';
+export const NOTES_VOLUME = ['40/90', NOTE_CIRCUIT, NOTE_CLUSTER];
 export const estPerfVolume = (note?: string | null) => !!note && NOTES_VOLUME.includes(note);
 
 export const MIN_EXERCICES_CIRCUIT = 3;
