@@ -14,7 +14,7 @@ export const LIEUX_COURS: LieuCours[] = [
   {
     id: 'mpb',
     nom: 'Movement Practice Bordeaux',
-    detail: 'Darwin écosystème, 87 quai des Queyries — point de rendez-vous principal',
+    detail: 'Notre spot officiel, en extérieur, à côté du terrain de basket',
     lat: 44.8499632, lng: -0.5631951, couvert: false,
     lienMaps: 'https://maps.google.com/maps?cid=215946304255205238',
   },
@@ -40,6 +40,10 @@ export const LIEUX_COURS: LieuCours[] = [
     lienMaps: 'https://maps.google.com/maps?cid=8978930534969547986',
   },
 ];
+
+// Pourquoi s'entraîner dehors : l'approche de Sylvain, en quelques mots.
+export const TEXTE_BIENFAITS_EXTERIEUR =
+  "Pourquoi dehors ? S'entraîner au grand air, c'est mieux oxygéner le corps pendant l'effort, profiter de la lumière naturelle et du soleil quand il est là (vitamine D, meilleur rythme de sommeil), et s'habituer au froid et aux conditions du moment, ce qui renforce le corps et soutient les défenses immunitaires. Une façon de compenser en partie les heures passées enfermés, à la lumière artificielle.";
 
 export const TEXTE_EXTERIEUR =
   "La plupart des cours (environ 90 %) se déroulent en extérieur. Quand il pleut, on s'entraîne à l'abri, mais pas dans un lieu chauffé. Seul le cours de Handstand du mardi soir a lieu en salle chauffée, au Bivouac.";

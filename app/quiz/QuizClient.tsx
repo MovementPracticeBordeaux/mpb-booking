@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
-import { TEXTE_EXTERIEUR } from '@/lib/lieux-cours';
+import { TEXTE_EXTERIEUR, TEXTE_BIENFAITS_EXTERIEUR } from '@/lib/lieux-cours';
 
 // --- Données du quiz -------------------------------------------------
 
@@ -181,6 +181,9 @@ export default function QuizClient() {
         <Question titre="Les cours en extérieur, ça te va ?">
           <p style={{ color: COULEURS.texteAtt, fontSize: 14, lineHeight: 1.5, margin: '-8px 0 6px' }}>
             {TEXTE_EXTERIEUR}
+          </p>
+          <p style={{ color: COULEURS.texteFaible, fontSize: 13, lineHeight: 1.5, margin: '0 0 6px' }}>
+            {TEXTE_BIENFAITS_EXTERIEUR}
           </p>
           {EXTERIEUR.map((n) => (
             <Choix key={n.id} label={n.label} onClick={() => { setReponses((r) => ({ ...r, exterieur: n.id })); setEtape('gouts'); }} />

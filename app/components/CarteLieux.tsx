@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { COULEURS } from '@/lib/theme';
-import { LIEUX_COURS, TEXTE_EXTERIEUR } from '@/lib/lieux-cours';
+import { LIEUX_COURS, TEXTE_EXTERIEUR, TEXTE_BIENFAITS_EXTERIEUR } from '@/lib/lieux-cours';
 
 // Carte des 4 spots de cours (OpenStreetMap, sans clé), puis la liste des
 // lieux avec un lien d'itinéraire Google Maps pour chacun.
@@ -42,6 +42,9 @@ export default function CarteLieux() {
     <div>
       <p style={{ color: COULEURS.texteAtt, fontSize: 15, lineHeight: 1.6, margin: '0 0 16px' }}>
         🌳 {TEXTE_EXTERIEUR}
+      </p>
+      <p style={{ color: COULEURS.texteFaible, fontSize: 14, lineHeight: 1.6, margin: '0 0 16px' }}>
+        {TEXTE_BIENFAITS_EXTERIEUR}
       </p>
       <div
         ref={conteneur}
