@@ -744,6 +744,8 @@ export default function ArbreCompetences({
   const [avantApresOuvert, setAvantApresOuvert] = useState(false);
   const [videoOuverteChemin, setVideoOuverteChemin] = useState<{ url: string; titre: string; details?: DetailsVideo } | null>(null);
   const [seanceOuverte, setSeanceOuverte] = useState(false);
+  // « Envoyer ma vidéo » de la feuille de route : ouvre directement l'envoi (retour de Rachel, 20/12/2026).
+  const [envoiOuvert, setEnvoiOuvert] = useState<{ n: NoeudMentorshipPublic; ex: ExerciceMentorship } | null>(null);
   // Le présent avant l'étape : la séance du jour passe devant l'arbre. L'arbre
   // est déplié à la première visite (pour comprendre le parcours), repliable,
   // choix mémorisé sur l'appareil. Visite guidée à la première ouverture.
@@ -1584,7 +1586,7 @@ export default function ArbreCompetences({
               { texte: 'Noter mes performances', fait: perfsFaites, action: () => setSeanceOuverte(true) },
               // Envoyer sa vidéo (Sylvain, 10/12/2026) : proposé quand les résultats notés semblent
               // atteindre le critère de validation ; c'est l'élève qui décide d'envoyer.
-              ...(aEnvoyer ? [{ texte: `Envoyer ma vidéo : ${aEnvoyer.ex.nom}`, fait: false, action: () => setSeanceOuverte(true) }]
+              ...(aEnvoyer ? [{ texte: `Envoyer ma vidéo : ${aEnvoyer.ex.nom}`, fait: false, action: () => setEnvoiOuvert(aEnvoyer) }]
                 : videoEnvoyee ? [{ texte: 'Vidéo envoyée à Sylvain', fait: true, action: () => setSeanceOuverte(true) }] : []),
             ];
             return (
@@ -2325,6 +2327,18 @@ export default function ArbreCompetences({
         const nom = n.domaine === 'tronc' ? 'Armure Organique' : DOMAINE_LABELS[n.domaine as Domaine];
         return <Celebration key={n.id} titre="Félicitations 🥳" detail={`Tu as validé ${nom}, niveau ${n.niveau} !`} onFin={() => setACelebrer((l) => l.slice(1))} />;
       })()}
+      {envoiOuvert && (
+        <div role="dialog" aria-modal="true" aria-label={`Envoyer ma vidéo : ${envoiOuvert.ex.nom}`} onClick={() => setEnvoiOuvert(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(7,8,14,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...CADRE_VERRE_OPAQUE, width: 'min(460px, 100%)', maxHeight: '90vh', overflowY: 'auto', borderRadius: 18, padding: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              <h2 style={{ margin: 0, fontFamily: POLICE_DISPLAY, fontSize: 22, textTransform: 'uppercase', color: COULEURS.texte, flex: 1 }}>Envoyer ma vidéo : {envoiOuvert.ex.nom}</h2>
+              <button type="button" aria-label="Fermer" onClick={() => setEnvoiOuvert(null)} style={{ width: 40, height: 40, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={18} /></button>
+            </div>
+            <EnvoiVideo noeudId={envoiOuvert.n.id} exerciceId={envoiOuvert.ex.id} moduleId={moduleIdExercice(envoiOuvert.n, envoiOuvert.ex)} couleur={COULEUR_ESPACE.feuille} />
+          </div>
+        </div>
+      )}
       {aCelebrer.length === 0 && badgesACelebrer.length > 0 && (
         <Celebration key={badgesACelebrer[0].id} petite surtitre="Nouveau badge 🏅" titre={badgesACelebrer[0].nom} detail={badgesACelebrer[0].description} onFin={() => setBadgesACelebrer((l) => l.slice(1))} />
       )}
@@ -3126,6 +3140,24 @@ function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; tit
     return () => window.clearInterval(t);
   }, [id, cleReprise]);
 
+  // Plein écran (retour de Rachel, 20/12/2026) : on agrandit notre propre cadre,
+  // pour garder le toucher au centre, puis on tente de passer en paysage.
+  const cadreVideoRef = useRef<HTMLDivElement | null>(null);
+  async function pleinEcran() {
+    const el = cadreVideoRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!el) return;
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else el.webkitRequestFullscreen?.();
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+    } catch { /* paysage refusé : le plein écran reste */ }
+  }
+  useEffect(() => {
+    const sortie = () => { if (!document.fullscreenElement) { try { screen.orientation.unlock?.(); } catch { /* idem */ } } };
+    document.addEventListener('fullscreenchange', sortie);
+    return () => document.removeEventListener('fullscreenchange', sortie);
+  }, []);
+
   useEffect(() => {
     if (!id) return;
     let annule = false;
@@ -3166,7 +3198,7 @@ function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; tit
           <p style={{ margin: 0, fontSize: 14, color: COULEURS.texte, fontWeight: 600, minWidth: 0 }}>{titre}</p>
           <button onClick={onFermer} aria-label="Fermer" style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, fontSize: 20, lineHeight: 1, cursor: 'pointer' }}>×</button>
         </div>
-        <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+        <div ref={cadreVideoRef} style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 10, overflow: 'hidden', background: '#000' }}>
           {id ? (
             <>
               <div ref={cibleRef} style={{ position: 'absolute', inset: 0 }} />
@@ -3199,6 +3231,11 @@ function LecteurVideoModal({ url, titre, details, onFermer }: { url: string; tit
                 </button>
               ))}
             </div>
+            <button type="button" onClick={pleinEcran} aria-label="Vidéo en plein écran"
+              style={{ minHeight: 34, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+              Plein écran
+            </button>
             {reprise !== null && (
               <button type="button" onClick={() => { try { playerRef.current?.seekTo(0, true); localStorage.removeItem(cleReprise); } catch {} setReprise(null); }}
                 style={{ marginLeft: 'auto', minHeight: 34, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, border: `1px solid ${COULEURS.bordure}`, background: 'transparent', color: COULEURS.texte }}>

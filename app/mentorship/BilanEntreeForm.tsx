@@ -62,7 +62,8 @@ export default function BilanEntreeForm({ initial, onAnnuler }: { initial?: Bila
       {radio('objectif', 'aucun', "Je ne sais pas encore, je veux tout découvrir", initial && !initial.objectif ? 'aucun' : undefined)}
 
       <p style={question}>5. Le temps que tu peux y consacrer</p>
-      {Object.entries(LIBELLES_SEANCES).map(([v, l]) => radio('seances_semaine', v, l, initial?.seances_semaine))}
+      {/* Ordre explicite : Object.entries met la clé « 3 » en premier (retour de Rachel). */}
+      {(['1_2', '3', '4_5'] as const).map((v) => radio('seances_semaine', v, LIBELLES_SEANCES[v], initial?.seances_semaine))}
 
       <p style={question}>6. Douleurs ou anciennes blessures à connaître (facultatif)</p>
       <p style={aide}>Par exemple une épaule, un genou, le dos. Visible seulement par toi et par Sylvain.</p>

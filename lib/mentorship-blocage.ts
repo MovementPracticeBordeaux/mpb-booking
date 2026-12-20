@@ -131,3 +131,16 @@ export const TEXTE_COMPREHENSION = "Revois la vidéo de référence et la consig
 export const TEXTE_MOBILITE = "La mobilité se gagne avec de la régularité : les outils liés à cet exercice sont là pour ça.";
 export const TEXTE_SANS_REGRESSION = "Pas de version plus facile dans la chaîne de progression de cet exercice : Sylvain t'en proposera une dans sa réponse.";
 export const TEXTE_APPREHENSION = "L'appréhension est normale sur ce genre d'exercice. Dis à Sylvain ce qui t'arrête : il te proposera une étape intermédiaire.";
+
+// Un module peut-il être signalé (« Je bloque ») ? Exercice d'un nœud, ses
+// outils et régressions, outils communs et routines.
+export function moduleSignalable(moduleId: string, noeuds: { id: string; exercices?: { id: string }[]; progressionBonus?: { id: string }[] }[]): boolean {
+  const parts = moduleId.split('::');
+  if (moduleId.length > 200 || !parts.every((x) => /^[a-z0-9-]+$/.test(x))) return false;
+  const [noeudId, exerciceId] = parts;
+  if (noeudId === 'commun') return parts[1] === 'outil' && parts.length === 3;
+  if (noeudId === 'routines') return parts.length === 2;
+  const noeud = noeuds.find((n) => n.id === noeudId);
+  if (!noeud || ![...(noeud.exercices ?? []), ...(noeud.progressionBonus ?? [])].some((e) => e.id === exerciceId)) return false;
+  return parts.length === 2 || (parts.length === 4 && (parts[2] === 'outil' || parts[2] === 'regression'));
+}

@@ -1,7 +1,7 @@
 'use server';
 
 import { notifierVideoSoumise, notifierBlocage } from '@/lib/mentorship-notifs';
-import { nettoyerSignalement, resumeBlocage, type Blocage } from '@/lib/mentorship-blocage';
+import { nettoyerSignalement, resumeBlocage, moduleSignalable, type Blocage } from '@/lib/mentorship-blocage';
 import { BUCKET_VIDEOS, PREFIXE_STOCKAGE, estVideoStockee, cheminVideo, cheminAppartientA } from '@/lib/video-stockee';
 import { prochaineRevision, INTERVALLES_REVISION_JOURS } from '@/lib/mentorship-engagement';
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
@@ -357,9 +357,8 @@ export async function signalerBlocage(moduleId: string, cause: string, reponses:
   const supabase = supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, erreur: 'Connecte-toi pour envoyer ton signalement.' };
-  const [noeudId, exerciceId] = String(moduleId).split('::');
-  const noeud = TOUS_LES_NOEUDS.find((n) => n.id === noeudId);
-  const existe = noeud && [...(noeud.exercices ?? []), ...(noeud.progressionBonus ?? [])].some((e) => e.id === exerciceId);
+  // Outils, régressions, outils communs et routines aussi (retour de Rachel, 20/12/2026).
+  const existe = moduleSignalable(String(moduleId), TOUS_LES_NOEUDS);
   if (!existe) return { ok: false, erreur: 'Exercice introuvable.' };
   const propre = nettoyerSignalement(cause, reponses ?? {});
   if (!propre) return { ok: false, erreur: 'Réponds à toutes les questions avant d\'envoyer.' };
