@@ -303,9 +303,17 @@ async function ouvrir(s, { guideVu = true, espacesFermes = false } = {}) {
   });
   await etape('Je bloque : envoyer un signalement', async () => {
     await page.getByRole('button', { name: /Je bloque/ }).first().click(); await page.waitForTimeout(600);
-    await page.getByRole('button', { name: /manque de force/i }).first().click(); await page.waitForTimeout(500);
-    await page.getByRole('button', { name: /Envoyer|Signaler/i }).first().click();
+    // Douleur : pistes concrètes (version plus facile, mettre de côté), retour de Rachel 20/12/2026.
+    await page.getByRole('button', { name: /J'ai une douleur/i }).first().click(); await page.waitForTimeout(400);
+    await page.getByPlaceholder(/épaule gauche/).first().fill('Dos');
+    await page.getByRole('button', { name: /Pendant l'exercice/ }).first().click();
+    await page.getByRole('button', { name: /Une douleur nette/ }).first().click();
+    await page.getByRole('button', { name: /^Non$/ }).first().click();
+    await page.getByRole('button', { name: /Envoyer à Sylvain/i }).first().click();
     await attendreEcriture('mentorship_blocage');
+    const deCote = page.getByRole('button', { name: 'Mettre cet exercice de côté' }).first();
+    await deCote.waitFor({ state: 'visible', timeout: 15000 });
+    await deCote.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SORTIE, 'douleur.png') });
   });
   await etape('Mode Libre : exercices présentés comme dans l’arbre', async () => {
     await changerMode('Libre');

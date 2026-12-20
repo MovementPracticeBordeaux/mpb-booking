@@ -14,6 +14,7 @@ import {
   regressionDepuisConsigne, nettoyerSignalement, type Blocage, type CauseBlocage,
 } from '@/lib/mentorship-blocage';
 import { signalerBlocage } from './actions';
+import { useFormats } from './Formats';
 import { CHARTE, BoutonPrincipal, LienDiscret } from './ui';
 
 type Outil = { nom: string; videoUrl: string };
@@ -184,6 +185,8 @@ function Pistes({ moduleId, blocage, exercice, couleur, onOuvrirVideo, onTheorie
   onOuvrirVideo: (url: string, titre: string) => void; onTheorie?: () => void;
 }) {
   const { outilsRecup, blessures, regressions } = useBlocages();
+  const { etats, renseignes, changerEtat } = useFormats();
+  const deCote = renseignes.has(moduleId) && etats.get(moduleId) === 'pas_encore';
   const regression = regressionDepuisConsigne(exercice.consigne);
   const etapesAvant = regressions[moduleId] ?? [];
   const outils = (exercice.outils ?? []).filter((o) => o.videoUrl);
@@ -215,6 +218,13 @@ function Pistes({ moduleId, blocage, exercice, couleur, onOuvrirVideo, onTheorie
           {d.intensite === 'vive' && <p style={{ ...texte, color: '#ff9f43', fontWeight: 600 }}>{TEXTE_DOULEUR_VIVE}</p>}
           <p style={texte}>{TEXTE_DOULEUR}</p>
           {d.ancienne_blessure === 'oui' && <p style={texte}>{TEXTE_ANCIENNE_BLESSURE}{blessures ? ` Dans ton bilan : « ${blessures} ».` : ''}</p>}
+          {/* Deux actions concrètes (Sylvain, 20/12/2026) : la version plus facile, ou mettre l'exercice de côté. */}
+          {aRegression && blocRegression}
+          <div style={{ margin: '0 0 10px' }}>
+            {deCote
+              ? <p style={{ ...texte, margin: 0 }}>✓ Mis de côté : il sort de ta séance aménagée. Touche un voyant de l'exercice pour le remettre.</p>
+              : <button type="button" onClick={() => changerEtat(moduleId, 'pas_encore')} style={{ ...puce(false, couleur), fontSize: 12.5 }}>Mettre cet exercice de côté</button>}
+          </div>
           {outilsRecup.length > 0 && <>{titreOutils('Outils de récupération')}{boutonsVideo(outilsRecup)}</>}
         </>
       );
