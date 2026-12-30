@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 // gardent leur adresse : seul le regroupement change (sous-onglets).
 const RUBRIQUES = [
   { label: 'Planning', pages: [{ href: '/admin/planning', label: 'Planning' }] },
-  { label: 'Élèves', pages: [{ href: '/admin/eleves', label: 'Élèves' }] },
+  { label: 'Élèves', pages: [{ href: '/admin/eleves', label: 'Élèves' }, { href: '/admin/progression', label: 'Ma progression' }] },
   {
     label: 'Finances',
     pages: [

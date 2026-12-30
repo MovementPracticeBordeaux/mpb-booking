@@ -273,6 +273,11 @@ export default function ListeElevesRepliable({
                       {e.nom ? 'Modifier' : 'Enregistrer le prénom'}
                     </button>
                   </form>
+                  {abos.some((a) => a.categorie === 'planning' && a.formule_nom === 'illimite') && (
+                    <p style={{ fontSize: 13, margin: '0 0 10px' }}>
+                      <a href={`/admin/progression?eleve=${e.id}`} style={{ color: '#FF2D78' }}>Voir sa progression et ses objectifs</a>
+                    </p>
+                  )}
                   {abos.length === 0 && <p style={{ fontSize: 13, opacity: 0.6 }}>Aucun abonnement actif pour cet élève.</p>}
                   {formulesEnAttente.filter((f) => f.eleveId === e.id).map((f) => (
                     <p key={f.id} style={{ fontSize: 13, margin: '0 0 10px', padding: '8px 10px', border: '1px dashed #555', borderRadius: 6 }}>

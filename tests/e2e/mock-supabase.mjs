@@ -40,6 +40,11 @@ function scenario(s) {
       for (const m of n.exercices) db.mentorship_progression.push({ eleve_id: UID, module_id: m, statut: 'acquis', reviewed_at: now, submitted_at: now, video_url: 'https://youtu.be/x' });
     }
   };
+  // Ma progression : élève de cours collectifs en formule Illimité.
+  if (s === 'progression') {
+    db.abonnements = [{ id: 'abo2', eleve_id: UID, categorie: 'planning', abonnement_actif: true, en_attente: false, gele: false, formule_nom: 'illimite', date_expiration: '2099-01-01' }];
+    db.progression_seances = []; db.progression_entrees = []; db.progression_objectifs = []; db.progression_parcours = [];
+  }
   if (s === 'branches') acquis([1, 2, 3]);
   if (s === 'qcm-ok') db.mentorship_progression.push({ eleve_id: UID, module_id: 'armure-1', statut: 'en_cours', quiz_reussi: true, quiz_score: 100, quiz_valide_le: now });
   if (s === 'armure-propre') {

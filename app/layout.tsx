@@ -53,6 +53,7 @@ const LIENS = [
   { href: '/', label: 'Accueil' },
   { href: '/planning', label: 'Planning' },
   { href: '/defi', label: '🏆 Défi du mois' },
+  { href: '/progression', label: 'Ma progression' },
   { href: '/tarifs', label: 'Tarifs' },
   { href: '/coaching', label: 'Coaching' },
   { href: '/mentorat', label: 'Mentorat' },
