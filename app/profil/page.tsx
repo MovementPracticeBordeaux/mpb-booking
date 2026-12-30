@@ -10,6 +10,7 @@ import { formaterTelephone } from '@/lib/telephone';
 import BoutonRenouveler from './BoutonRenouveler';
 import { PRICE_IDS } from '@/lib/prix-stripe';
 import { parisVersUTC } from '@/lib/dates-paris';
+import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,11 @@ export default async function ProfilPage({ searchParams }: { searchParams: { pai
 
   // Formule rachetée en attente : bascule si l'actuelle est terminée.
   try { await supabaseAdmin().rpc('activer_formule_suivante', { p_eleve_id: user.id, p_categorie: 'planning' }); } catch {}
+  // Ancien tarif conservé pour les élèves fidèles (tarifs 2027).
+  const fidelite: Record<string, boolean> = {
+    planning: await fideliteEleve(supabaseAdmin(), user.id, 'planning'),
+    coaching: await fideliteEleve(supabaseAdmin(), user.id, 'coaching'),
+  };
   const { data: formulesEnAttente } = await supabaseAdmin().from('abonnements')
     .select('id, categorie, formule_nom, date_debut_formule').eq('eleve_id', user.id).eq('en_attente', true);
 
@@ -216,7 +222,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: { pai
                             ) : (
                               <BoutonRenouveler
                                 formuleNom={abo.formule_nom}
-                                prix={formule.prixIndicatif}
+                                prix={tarifPour(abo.formule_nom, fidelite[abo.categorie] ?? false).prix}
                               />
                             )}
                           </div>

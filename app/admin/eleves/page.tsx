@@ -5,6 +5,7 @@ import { lienWhatsApp } from '@/lib/telephone';
 import ListeElevesRepliable from '../ListeElevesRepliable';
 import PanneauxActions from '../PanneauxActions';
 import FormReglementSeances from '../FormReglementSeances';
+import { tarifPour, estFidele } from '@/lib/tarifs-2027';
 import ListePaiementsRepliable from '../ListePaiementsRepliable';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
   // Formules attribuées "à régler plus tard", en attente d'encaissement.
   const { data: aEncaisser } = await admin
     .from('paiements')
-    .select('id, formule_nom, created_at, profiles(nom, email, telephone)')
+    .select('id, eleve_id, formule_nom, created_at, profiles(nom, email, telephone)')
     .eq('moyen_paiement', 'a_regler')
     .order('created_at', { ascending: true });
 
@@ -41,6 +42,13 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
     : { data: [] as { eleve_id: string; formule_nom: string }[] };
   const derniereFormule = new Map<string, string>();
   for (const a of dernieresFormules ?? []) if (!derniereFormule.has(a.eleve_id) && FORMULES[a.formule_nom] && !FORMULES[a.formule_nom].retiree) derniereFormule.set(a.eleve_id, a.formule_nom);
+  // Tarifs 2027 : prix fidèle (ancien) ou nouveau, élève par élève.
+  const idsTarif = [...new Set([...(aEncaisser ?? []).map((r) => r.eleve_id as string), ...groupesARegler.keys()])];
+  const { data: abosTarif } = idsTarif.length
+    ? await admin.from('abonnements').select('eleve_id, formule_nom, categorie, date_debut_formule, date_expiration, paye').in('eleve_id', idsTarif)
+    : { data: [] as any[] };
+  const tarifEleve = (eleveId: string, cle: string) =>
+    tarifPour(cle, estFidele((abosTarif ?? []).filter((a: any) => a.eleve_id === eleveId), FORMULES[cle]?.categorie ?? 'planning'));
   const formulesCollectives = Object.entries(FORMULES).filter(([, f]) => f.categorie === 'planning' && !f.retiree);
 
   const { data: eleves } = await admin
@@ -161,16 +169,17 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
           {(aEncaisser ?? []).map((r) => {
             const p = r.profiles as any;
             const formule = FORMULES[r.formule_nom];
+            const tarif = tarifEleve(r.eleve_id as string, r.formule_nom);
             const depuis = Math.floor((Date.now() - new Date(r.created_at).getTime()) / 86400000);
             const relance = p?.telephone
-              ? lienWhatsApp(p.telephone, `Salut ${p.nom ?? ''} ! Petit rappel pour ta formule ${formule?.nom ?? ''} : ${formule?.prixIndicatif} € en ligne depuis ton espace sur le site, ou en espèces au prochain cours. Merci 🙏`)
+              ? lienWhatsApp(p.telephone, `Salut ${p.nom ?? ''} ! Petit rappel pour ta formule ${formule?.nom ?? ''} : ${tarif.prix} € en ligne depuis ton espace sur le site, ou en espèces au prochain cours. Merci 🙏`)
               : null;
             return (
               <div key={r.id} className="ligne-encaisser">
                 <div style={{ fontSize: 14, minWidth: 0 }}>
                   <strong>{p?.nom || p?.email}</strong> — {formule?.nom ?? r.formule_nom}
                   <div style={{ fontSize: 12, opacity: 0.6 }}>
-                    {depuis === 0 ? "aujourd'hui" : `depuis ${depuis} jour${depuis > 1 ? 's' : ''}`} · {formule?.prixIndicatif} € en ligne ou {prixEspeces(r.formule_nom)} € en espèces
+                    {depuis === 0 ? "aujourd'hui" : `depuis ${depuis} jour${depuis > 1 ? 's' : ''}`} · {tarif.prix} € en ligne ou {tarif.prixEspeces} € en espèces
                   </div>
                 </div>
                 <form action={encaisserReglement} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -180,7 +189,7 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
                     <option value="virement">🏦 Virement</option>
                     <option value="carte">💳 Carte (TPE)</option>
                   </select>
-                  <input type="number" name="montant" step="0.01" min="0" defaultValue={prixEspeces(r.formule_nom) ?? ''} style={{ width: 80, padding: '8px 10px', borderRadius: 8, border: '1px solid #2a2a30', background: '#1a1a1e', color: '#eee', fontSize: 14 }} />
+                  <input type="number" name="montant" step="0.01" min="0" defaultValue={tarif.prixEspeces ?? ''} style={{ width: 80, padding: '8px 10px', borderRadius: 8, border: '1px solid #2a2a30', background: '#1a1a1e', color: '#eee', fontSize: 14 }} />
                   <button type="submit">Encaissé</button>
                 </form>
                 {relance && (
@@ -201,7 +210,7 @@ export default async function AdminElevesPage({ searchParams }: { searchParams: 
             const options = formulesCollectives.map(([cle, f]) => ({
               cle,
               libelle: cle === 'cours_unite' ? `À l'unité (×${n})` : f.nom,
-              montant: cle === 'cours_unite' ? (f.prixIndicatif ?? 0) * n : (prixEspeces(cle) ?? 0),
+              montant: cle === 'cours_unite' ? tarifEleve(g.eleveId, cle).prix * n : (tarifEleve(g.eleveId, cle).prixEspeces ?? 0),
             }));
             return (
               <div key={g.eleveId} className="ligne-encaisser">

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
-import { PRICE_IDS } from '@/lib/prix-stripe';
+import { FORMULES } from '@/lib/formules';
+import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
 
 // Règlement en ligne d'une formule DÉJÀ attribuée par Sylvain "à régler" :
 // le paiement solde ce règlement, sans créer ni prolonger d'abonnement.
@@ -21,7 +22,8 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (!paiement) return NextResponse.json({ error: 'Rien à régler.' }, { status: 404 });
 
-  const priceId = PRICE_IDS[paiement.formule_nom];
+  const categorie = FORMULES[paiement.formule_nom]?.categorie ?? 'planning';
+  const priceId = tarifPour(paiement.formule_nom, await fideliteEleve(admin, user.id, categorie)).priceId;
   if (!priceId?.startsWith('price_')) {
     return NextResponse.json({ error: "Cette formule ne se règle pas en ligne : règle-la directement à Sylvain." }, { status: 400 });
   }

@@ -1,6 +1,7 @@
 'use client';
 
 import { PRICE_IDS } from '@/lib/prix-stripe';
+import { prixPublic, tarifs2027Actifs } from '@/lib/tarifs-2027';
 
 import { useState } from 'react';
 import { FORMULES, MENTORAT_OUVERT, MENTORAT_PLACES_PAR_SESSION, FORMULES_MENTORAT_DUREE } from '@/lib/formules';
@@ -96,7 +97,7 @@ function CarteFormule({ cle, onAcheter, libelleBouton = 'Acheter' }: { cle: stri
       <h3 style={{ fontFamily: POLICE_DISPLAY, letterSpacing: 0.3, fontSize: 21, margin: '0 0 10px' }}>{f.nom}</h3>
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 2 }}>
-        <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 38, lineHeight: 1, ...GRADIENT_TEXTE }}>{f.prixIndicatif} €</span>
+        <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 38, lineHeight: 1, ...GRADIENT_TEXTE }}>{prixPublic(cle)} €</span>
         {cle === 'illimite' && <span style={{ fontSize: 13, color: COULEURS.texteFaible }}>/mois</span>}
       </div>
 
@@ -144,6 +145,11 @@ export default function TarifsPage({ searchParams }: { searchParams: { erreur?: 
       <p style={{ color: COULEURS.texteFaible, fontSize: 13, margin: '0 0 16px' }}>
         Déjà une formule en cours ? La nouvelle démarre automatiquement quand elle est terminée (séances épuisées ou date de fin) : tu ne perds aucune séance.
       </p>
+      {tarifs2027Actifs() && (
+        <p style={{ color: COULEURS.texteFaible, fontSize: 13, margin: '0 0 16px' }}>
+          Tarifs 2027. Tu étais déjà abonné(e) avant ? Tu gardes ton ancien tarif tant que tu renouvelles sans interruption : il est appliqué automatiquement au paiement.
+        </p>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, border: `1px solid ${COULEURS.bordure}`, borderRadius: 999, padding: '5px 6px 5px 14px', marginBottom: 24, width: 'fit-content' }}>
         <label htmlFor="date-debut" style={{ fontSize: 12, color: COULEURS.texteFaible }}>Faire démarrer ma formule le :</label>
@@ -185,7 +191,7 @@ export default function TarifsPage({ searchParams }: { searchParams: { erreur?: 
         <div>
           <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: 15 }}>Pas encore prêt·e à choisir un forfait ?</p>
           <p style={{ margin: 0, fontSize: 13, color: COULEURS.texteAtt }}>
-            Réserve un seul cours, sans engagement — {FORMULES.cours_unite.prixIndicatif} €.
+            Réserve un seul cours, sans engagement — {prixPublic('cours_unite')} €.
           </p>
         </div>
         <button

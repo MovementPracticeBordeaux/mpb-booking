@@ -1,6 +1,7 @@
 import { COULEURS, GRADIENT, GRADIENT_TEXTE, POLICE_DISPLAY } from '@/lib/theme';
 import { FORMULES } from '@/lib/formules';
 import Temoignages, { Temoignage } from '../components/Temoignages';
+import { prixPublic } from '@/lib/tarifs-2027';
 
 export const metadata = {
   title: 'Coaching calisthenics, handstand & mobilité à Bordeaux | MPB',
@@ -108,7 +109,7 @@ export default function CoachingPage() {
               return (
                 <a key={cle} href={`/tarifs#${cle}`} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: `1px solid ${COULEURS.bordure}`, padding: '8px 0', fontSize: 14, textDecoration: 'none', color: 'inherit' }}>
                   <span>{f.nom}</span>
-                  <span style={{ color: '#FF2D78', fontWeight: 600 }}>{f.prixIndicatif} € →</span>
+                  <span style={{ color: '#FF2D78', fontWeight: 600 }}>{prixPublic(cle)} € →</span>
                 </a>
               );
             })}

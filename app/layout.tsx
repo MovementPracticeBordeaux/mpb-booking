@@ -8,6 +8,7 @@ import TelephoneObligatoire from './components/TelephoneObligatoire';
 import RappelReglement from './components/RappelReglement';
 import { FORMULES } from '@/lib/formules';
 import { PRICE_IDS } from '@/lib/prix-stripe';
+import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
 
 export const metadata = {
   metadataBase: new URL('https://www.movementpracticebordeaux.com'),
@@ -104,12 +105,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         supabaseAdmin().from('paiements').select('id, formule_nom').eq('eleve_id', user.id).eq('moyen_paiement', 'a_regler'),
         { data: [] } as any
       );
-      reglementsEnAttente = ((aRegler ?? []) as { id: string; formule_nom: string }[]).map((r) => ({
-        paiementId: r.id,
-        formule: FORMULES[r.formule_nom]?.nom ?? r.formule_nom,
-        prixEnLigne: FORMULES[r.formule_nom]?.prixIndicatif ?? 0,
-        enLigne: !!PRICE_IDS[r.formule_nom]?.startsWith('price_'),
-      }));
+      const lignesARegler = (aRegler ?? []) as { id: string; formule_nom: string }[];
+      const fideleParCategorie: Record<string, boolean> = {};
+      for (const r of lignesARegler) {
+        const cat = FORMULES[r.formule_nom]?.categorie ?? 'planning';
+        if (!(cat in fideleParCategorie)) fideleParCategorie[cat] = await fideliteEleve(supabaseAdmin(), user.id, cat);
+      }
+      reglementsEnAttente = lignesARegler.map((r) => {
+        const t = tarifPour(r.formule_nom, fideleParCategorie[FORMULES[r.formule_nom]?.categorie ?? 'planning']);
+        return {
+          paiementId: r.id,
+          formule: FORMULES[r.formule_nom]?.nom ?? r.formule_nom,
+          prixEnLigne: t.prix,
+          enLigne: !!t.priceId?.startsWith('price_'),
+        };
+      });
       const { count: nbSeances } = await avecTimeout(
         supabaseAdmin().from('reservations').select('id', { count: 'exact', head: true }).eq('eleve_id', user.id).eq('a_regler', true).eq('statut', 'confirmee'),
         { count: 0 } as any

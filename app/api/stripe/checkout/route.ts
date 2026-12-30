@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { FORMULES } from '@/lib/formules';
-import { PRICE_IDS } from '@/lib/prix-stripe';
 import { aujourdhuiParis } from '@/lib/dates-paris';
+import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
 
 // Attend un body JSON: { price_id, formule_nom, date_debut }
 // Le quota et la durée de validité sont dérivés du catalogue FORMULES côté
@@ -20,7 +20,9 @@ export async function POST(req: NextRequest) {
   // Le prix est TOUJOURS déduit de la formule côté serveur, jamais pris tel
   // quel depuis le navigateur : sinon on pouvait payer le prix d'une petite
   // formule en obtenant une formule plus chère.
-  const price_id = PRICE_IDS[formule_nom];
+  // Tarifs 2027 : nouveau prix, sauf élève fidèle (ancien tarif conservé).
+  const fidele = await fideliteEleve(supabaseAdmin(), user.id, formule.categorie);
+  const price_id = tarifPour(formule_nom, fidele).priceId;
   if (!price_id || !price_id.startsWith('price_')) {
     return NextResponse.json({ error: "Cette formule n'est pas disponible au paiement en ligne." }, { status: 400 });
   }

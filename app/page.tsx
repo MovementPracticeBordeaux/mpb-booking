@@ -5,6 +5,7 @@ import Temoignages from './components/Temoignages';
 import CarteDiscipline from './components/CarteDiscipline';
 import CarteLieux from '@/app/components/CarteLieux';
 import { TEXTE_BIENFAITS_EXTERIEUR } from '@/lib/lieux-cours';
+import { prixPublic } from '@/lib/tarifs-2027';
 
 const DISCIPLINES = [
   { nom: 'Handstand', icone: '/disciplines/handstand.png', desc: "Équilibre sur les mains, du gainage aux figures libres." },
@@ -229,7 +230,7 @@ export default async function AccueilPage() {
             return (
               <div key={cle} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: `1px solid ${COULEURS.bordure}`, padding: '10px 0' }}>
                 <span>{f.nom}</span>
-                <span style={{ color: COULEURS.texteAtt }}>{f.prixIndicatif} €</span>
+                <span style={{ color: COULEURS.texteAtt }}>{prixPublic(cle)} €</span>
               </div>
             );
           })}

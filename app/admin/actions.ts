@@ -2,6 +2,7 @@
 
 import { formuleARecrediter, quotaApresRecredit } from '@/lib/recredit-seance';
 import { aujourdhuiParis, ajouterMoisISO } from '@/lib/dates-paris';
+import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
 
 import { supabaseServer, supabaseAdmin } from '@/lib/supabase-server';
 import { revalidatePath } from 'next/cache';
@@ -1216,6 +1217,7 @@ async function relancerReglement(eleveId: string, formuleNom: string) {
   const admin = supabaseAdmin();
   const formule = FORMULES[formuleNom];
   if (!formule) return;
+  const prixEnLigne = tarifPour(formuleNom, await fideliteEleve(admin, eleveId, formule.categorie)).prix;
   const { data: profil } = await admin.from('profiles').select('email, nom').eq('id', eleveId).maybeSingle();
   const lien = `${process.env.NEXT_PUBLIC_SITE_URL}/profil`;
   if (profil?.email) {
@@ -1226,14 +1228,14 @@ async function relancerReglement(eleveId: string, formuleNom: string) {
         `<p>Salut ${profil.nom ?? ''},</p>
          <p>Ta formule <strong>${formule.nom}</strong> est active, tu peux déjà réserver tes cours. Il ne reste plus qu'à la régler :</p>
          <ul>
-           <li><strong>en ligne : ${formule.prixIndicatif} €</strong> par carte, en un clic depuis <a href="${lien}">ton espace</a> ;</li>
+           <li><strong>en ligne : ${prixEnLigne} €</strong> par carte, en un clic depuis <a href="${lien}">ton espace</a> ;</li>
            <li><strong>ou en espèces</strong>, directement à Sylvain au prochain cours.</li>
          </ul>
          <p>Merci et à bientôt !</p>`
       );
     } catch {}
   }
-  await envoyerPushAEleve(eleveId, '💳 Formule à régler', `${formule.nom} : ${formule.prixIndicatif} € en ligne, ou en espèces à Sylvain.`, '/profil');
+  await envoyerPushAEleve(eleveId, '💳 Formule à régler', `${formule.nom} : ${prixEnLigne} € en ligne, ou en espèces à Sylvain.`, '/profil');
 }
 
 // Depuis une séance du planning : inscrit un élève qui a participé sans
