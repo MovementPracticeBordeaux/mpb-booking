@@ -11,6 +11,7 @@ import BoutonRenouveler from './BoutonRenouveler';
 import { PRICE_IDS } from '@/lib/prix-stripe';
 import { parisVersUTC } from '@/lib/dates-paris';
 import { tarifPour, fideliteEleve } from '@/lib/tarifs-2027';
+import { lireAccesProgression } from '../progression/acces';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +71,8 @@ export default async function ProfilPage({ searchParams }: { searchParams: { pai
     ? await supabase.from('defis_mensuels').select('titre').order('created_at', { ascending: false }).limit(1).maybeSingle()
     : { data: null };
 
+  const { acces: accesProgression } = await lireAccesProgression();
+
   return (
     <main style={{ maxWidth: 480, margin: '0 auto', padding: 20 }}>
       <h1>Mon profil</h1>
@@ -126,6 +129,22 @@ export default async function ProfilPage({ searchParams }: { searchParams: { pai
           </p>
           <p style={{ margin: 0, fontWeight: 600 }}>{defiActuel.titre} →</p>
           <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.6 }}>Choisis ton niveau et gagne ton étoile</p>
+        </a>
+      )}
+
+      {accesProgression && (
+        <a
+          href="/progression"
+          style={{
+            display: 'block', border: '1px solid #FF8A00', borderRadius: 8, padding: 16, marginBottom: 20,
+            background: 'rgba(255,138,0,0.06)', textDecoration: 'none', color: 'inherit',
+          }}
+        >
+          <p style={{ fontSize: 11, letterSpacing: 1, opacity: 0.7, margin: '0 0 6px', textTransform: 'uppercase' }}>
+            Ma progression
+          </p>
+          <p style={{ margin: 0, fontWeight: 600 }}>Note ta séance, suis tes max et tes objectifs →</p>
+          <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.6 }}>Clusters, séries, tests de max, parcours vers tes figures</p>
         </a>
       )}
 

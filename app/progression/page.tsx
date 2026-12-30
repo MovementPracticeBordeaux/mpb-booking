@@ -86,7 +86,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', padding: '20px 18px 60px', fontFamily: POLICE_CORPS, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 13, letterSpacing: 2, color: COULEURS.texteAtt }}>MA PROGRESSION</span>
+        <a href="/profil" style={{ fontSize: 14, color: COULEURS.texteAtt, textDecoration: 'none' }}>← Mon profil</a>
         <span style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999, border: '1px solid #FF2D78', color: '#FF2D78' }}>Illimité</span>
       </div>
       <nav aria-label="Ma progression" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${COULEURS.bordure}` }}>
