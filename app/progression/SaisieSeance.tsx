@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { CATEGORIES, EXERCICES, EXERCICES_PAR_ID, COULEURS_GROUPES, CLUSTER_ROUNDS_DEFAUT, CLUSTER_INTERVALLE, calculerSaisie, cleConfig, intensite, rpeSeance, libelleConfig, uniteCourte, formaterDecimal, normaliserOptions, type Categorie, type Mode } from '@/lib/progression';
+import { CATEGORIES, EXERCICES, EXERCICES_PAR_ID, COULEURS_GROUPES, CLUSTER_ROUNDS_DEFAUT, CLUSTER_INTERVALLE, calculerSaisie, cleConfig, intensite, valeurReference, rpeSeance, libelleConfig, uniteCourte, formaterDecimal, normaliserOptions, type Categorie, type Mode } from '@/lib/progression';
 import { enregistrerSeance, type ExerciceSaisi } from './actions';
 import { COULEURS, POLICE_DISPLAY, POLICE_CORPS } from '@/lib/theme';
 
@@ -9,8 +9,7 @@ type Brouillon = {
   exercice: string;
   options: Record<string, string | number>;
   mode: Mode;
-  repsParRound: number;
-  rounds: number;
+  rounds: string[];
   series: string[];
   valeurMax: string;
   rpe: number | null;
@@ -38,8 +37,7 @@ export default function SaisieSeance({ dernieresOptions, dernierMode, maxParCle,
     exercice: exerciceId,
     options: normaliserOptions(exerciceId, dernieresOptions[exerciceId] ?? {}),
     mode: dernierMode[exerciceId] ?? 'cluster',
-    repsParRound: 3,
-    rounds: CLUSTER_ROUNDS_DEFAUT,
+    rounds: Array(CLUSTER_ROUNDS_DEFAUT).fill(''),
     series: ['', '', ''],
     valeurMax: '',
     rpe: null,
@@ -59,20 +57,17 @@ export default function SaisieSeance({ dernieresOptions, dernierMode, maxParCle,
 
   const versSaisie = (x: Brouillon): ExerciceSaisi => ({
     exercice: x.exercice, options: x.options, mode: x.mode, rpe: x.rpe,
-    repsParRound: x.repsParRound, rounds: x.rounds,
-    series: x.mode === 'max' ? [Number(x.valeurMax)] : x.series.map(Number),
+    series: x.mode === 'max' ? [Number(x.valeurMax)] : x.mode === 'cluster' ? x.rounds.map(Number) : x.series.map(Number),
   });
   const calc = calculerSaisie(versSaisie(b));
   const cle = cleConfig(b.exercice, b.options);
   const max = maxParCle[cle] ?? null;
-  const pct = calc && b.mode !== 'max' ? intensite(calc.meilleureSerie, max) : null;
+  const pct = calc && b.mode !== 'max' ? intensite(valeurReference(calc), max) : null;
   const tousRpe = useMemo(() => [...faits.map((f) => f.rpe), calc ? b.rpe : null], [faits, b.rpe, calc]);
   const rpeMoyen = rpeSeance(tousRpe);
 
   function choisirExercice(id: string) {
-    const nb = nouveauBrouillon(id);
-    if (EXERCICES_PAR_ID[id].unite === 'secondes') nb.repsParRound = 10;
-    setB(nb); setMessage(null);
+    setB(nouveauBrouillon(id)); setMessage(null);
   }
   function choisirCategorie(c: Categorie) {
     setCategorie(c);
@@ -100,7 +95,7 @@ export default function SaisieSeance({ dernieresOptions, dernierMode, maxParCle,
     const c = calculerSaisie(versSaisie(x));
     const u = uniteCourte(EXERCICES_PAR_ID[x.exercice].unite);
     if (!c) return '';
-    const corps = c.mode === 'cluster' ? `Cluster ${c.repsParRound} × ${c.rounds}` : c.mode === 'max' ? `Test de max ${c.volume} ${u}` : `Séries ${c.series.join(' · ')}`;
+    const corps = c.mode === 'cluster' ? `Cluster ${c.series.join('·')}` : c.mode === 'max' ? `Test de max ${c.volume} ${u}` : `Séries ${c.series.join(' · ')}`;
     return `${corps}${x.rpe ? ` · RPE ${x.rpe}` : ''}`;
   };
 
@@ -161,21 +156,20 @@ export default function SaisieSeance({ dernieresOptions, dernierMode, maxParCle,
       </div>
 
       {b.mode === 'cluster' && (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {([['repsParRound', ex.unite === 'reps' ? 'Rép. par round' : 'Secondes par round', 1, 600], ['rounds', 'Rounds réussis', 1, 30]] as const).map(([k, l, mini, maxi]) => (
-              <div key={k} style={{ borderRadius: 12, border: '1px solid rgba(255,255,255,0.12)', padding: 10, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 14, color: COULEURS.texteAtt }}>{l}</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <button type="button" aria-label="Moins" style={boutonCarre} onClick={() => setB({ ...b, [k]: Math.max(mini, b[k] - (k === 'repsParRound' && ex.unite === 'secondes' ? 5 : 1)) })}>−</button>
-                  <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 40, lineHeight: 1, minWidth: 40, textAlign: 'center' }}>{b[k]}</span>
-                  <button type="button" aria-label="Plus" style={boutonCarre} onClick={() => setB({ ...b, [k]: Math.min(maxi, b[k] + (k === 'repsParRound' && ex.unite === 'secondes' ? 5 : 1)) })}>+</button>
-                </div>
-              </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 14, color: COULEURS.texteAtt }}>{ex.unite === 'reps' ? 'Répétitions' : 'Secondes'} à chaque round</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+            {b.rounds.map((v, i) => (
+              <label key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 12, color: COULEURS.texteFaible }}>
+                R{i + 1}
+                <input type="number" inputMode="numeric" min={0} aria-label={`Round ${i + 1}`} value={v}
+                  onChange={(e) => { const r = [...b.rounds]; r[i] = e.target.value; setB({ ...b, rounds: r }); }}
+                  style={{ ...champ, width: '100%', boxSizing: 'border-box', height: 50, padding: 0, textAlign: 'center', fontFamily: POLICE_DISPLAY, fontSize: 26 }} />
+              </label>
             ))}
           </div>
-          <span style={{ fontSize: 13, color: COULEURS.texteFaible, marginTop: -6 }}>Cluster : un round toutes les {CLUSTER_INTERVALLE} · {CLUSTER_ROUNDS_DEFAUT} rounds</span>
-        </>
+          <span style={{ fontSize: 13, color: COULEURS.texteFaible }}>Un round toutes les {CLUSTER_INTERVALLE} · laisse vide un round non fait</span>
+        </div>
       )}
 
       {b.mode === 'series' && (
@@ -209,6 +203,7 @@ export default function SaisieSeance({ dernieresOptions, dernierMode, maxParCle,
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: 14, color: 'rgba(245,245,240,0.7)' }}>{b.mode === 'max' ? 'Nouveau max' : 'Volume'}</span>
             <span style={{ fontFamily: POLICE_DISPLAY, fontSize: 30, lineHeight: 1 }}>{calc.volume} {unite}</span>
+            {calc.mode === 'cluster' && <span style={{ fontSize: 13, color: COULEURS.texteFaible }}>{calc.rounds} round{(calc.rounds ?? 0) > 1 ? 's' : ''} · moyenne {formaterDecimal(Math.round(valeurReference(calc) * 10) / 10)}</span>}
           </div>
           {b.mode !== 'max' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', textAlign: 'right' }}>

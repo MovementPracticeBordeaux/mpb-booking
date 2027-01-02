@@ -99,7 +99,7 @@ export default async function AdminProgressionPage({ searchParams }: { searchPar
                     <strong>{dateCourte(s.date_seance)}</strong>{r != null ? ` · RPE ${formaterDecimal(r)}` : ''}{s.note ? ` · « ${s.note} »` : ''}
                     {ex.map((e, i) => {
                       const u = uniteCourte(exerciceDeCle(e.cle_config)?.unite ?? 'reps');
-                      const detail = e.mode === 'cluster' ? `cluster ${e.reps_par_round} × ${e.rounds}` : e.mode === 'max' ? `test de max ${e.volume} ${u}` : `séries ${(e.series ?? []).join(' · ')}`;
+                      const detail = e.mode === 'cluster' ? (e.series?.length ? `cluster ${e.series.join('·')}` : `cluster ${e.reps_par_round} × ${e.rounds}`) : e.mode === 'max' ? `test de max ${e.volume} ${u}` : `séries ${(e.series ?? []).join(' · ')}`;
                       return <div key={i} style={{ opacity: 0.85 }}>{libelleConfig(e.cle_config)} : {detail}{e.rpe ? ` · RPE ${e.rpe}` : ''}</div>;
                     })}
                   </div>

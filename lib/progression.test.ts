@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   EXERCICES, normaliserOptions, cleConfig, libelleConfig, calculerSaisie, maxActuel, record, intensite,
-  rpeSeance, evolutionVolume, joursAvantProchainTest, avancementObjectif, PARCOURS, statutsParcours, aAccesProgression,
+  rpeSeance, evolutionVolume, valeurReference, joursAvantProchainTest, avancementObjectif, PARCOURS, statutsParcours, aAccesProgression,
   type EntreeHisto,
 } from './progression';
 
@@ -41,8 +41,13 @@ describe('configuration', () => {
 });
 
 describe('saisie', () => {
-  it('cluster = reps par round × rounds', () => {
-    expect(calculerSaisie({ mode: 'cluster', repsParRound: 5, rounds: 10 })).toMatchObject({ volume: 50, meilleureSerie: 5 });
+  it('cluster = somme des rounds saisis un par un', () => {
+    expect(calculerSaisie({ mode: 'cluster', series: [6, 6, 5, 5, 5, 4, 4, 4, 3, 0] })).toMatchObject({ volume: 42, meilleureSerie: 6, rounds: 9 });
+  });
+  it('intensité d\'un cluster = moyenne par round', () => {
+    const c = calculerSaisie({ mode: 'cluster', series: [6, 4, 5, 5] })!;
+    expect(valeurReference(c)).toBe(5);
+    expect(intensite(valeurReference(c), 10)).toBe(50);
   });
   it('séries = somme, meilleure série', () => {
     expect(calculerSaisie({ mode: 'series', series: [8, 8, 6, 0] })).toMatchObject({ volume: 22, meilleureSerie: 8, series: [8, 8, 6] });
@@ -51,7 +56,7 @@ describe('saisie', () => {
     expect(calculerSaisie({ mode: 'max', series: [10, 3] })).toMatchObject({ volume: 10, meilleureSerie: 10, series: [10] });
   });
   it('saisie vide ou négative ignorée', () => {
-    expect(calculerSaisie({ mode: 'cluster', repsParRound: 0, rounds: 10 })).toBeNull();
+    expect(calculerSaisie({ mode: 'cluster', series: [0, 0] })).toBeNull();
     expect(calculerSaisie({ mode: 'series', series: [-3] })).toBeNull();
   });
 });

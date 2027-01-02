@@ -162,14 +162,12 @@ function entierPositif(n: unknown, max: number): number {
 // Calcule ce qui est enregistré pour une saisie. Renvoie null si la saisie
 // est vide (rien à enregistrer).
 export function calculerSaisie(s: SaisieBrute): { mode: Mode; series: number[]; repsParRound: number | null; rounds: number | null; volume: number; meilleureSerie: number } | null {
-  if (s.mode === 'cluster') {
-    const rpr = entierPositif(s.repsParRound, 600);
-    const rounds = entierPositif(s.rounds, 30);
-    if (!rpr || !rounds) return null;
-    return { mode: 'cluster', series: [], repsParRound: rpr, rounds, volume: rpr * rounds, meilleureSerie: rpr };
-  }
   const series = (s.series ?? []).map((x) => entierPositif(x, 600)).filter((x) => x > 0).slice(0, 30);
   if (series.length === 0) return null;
+  if (s.mode === 'cluster') {
+    // Une valeur par round (elles varient souvent d'un round à l'autre).
+    return { mode: 'cluster', series, repsParRound: null, rounds: series.length, volume: series.reduce((a, b) => a + b, 0), meilleureSerie: Math.max(...series) };
+  }
   if (s.mode === 'max') {
     return { mode: 'max', series: [series[0]], repsParRound: null, rounds: null, volume: series[0], meilleureSerie: series[0] };
   }
@@ -189,8 +187,16 @@ export function record(entrees: EntreeHisto[]): number {
   return entrees.reduce((m, e) => Math.max(m, e.meilleure_serie), 0);
 }
 
-// Intensité d'un travail : la répétition par round (ou la meilleure série)
-// rapportée au max actuel, en pourcentage arrondi.
+// Intensité d'un travail : valeur de référence (moyenne par round pour un
+// cluster, meilleure série sinon) rapportée au max actuel, en % arrondi.
+export function valeurReference(e: { mode: Mode; series?: number[] | null; volume: number; meilleure_serie?: number; meilleureSerie?: number; rounds?: number | null; reps_par_round?: number | null }): number {
+  if (e.mode === 'cluster') {
+    const n = e.series?.length || e.rounds || 0;
+    return n > 0 ? e.volume / n : 0;
+  }
+  return e.meilleure_serie ?? e.meilleureSerie ?? 0;
+}
+
 export function intensite(valeur: number, max: number | null | undefined): number | null {
   if (!max || max <= 0 || valeur <= 0) return null;
   return Math.round((valeur / max) * 100);

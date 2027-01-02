@@ -3,7 +3,7 @@ import { lireAccesProgression } from './acces';
 import SaisieSeance from './SaisieSeance';
 import { supprimerSeance, ajouterObjectif, basculerObjectifAtteint, supprimerObjectif, basculerEtapeParcours, choisirParcoursObjectif } from './actions';
 import {
-  libelleConfig, exerciceDeCle, uniteCourte, maxActuel, record, evolutionVolume, intensite, rpeSeance, formaterDecimal,
+  libelleConfig, exerciceDeCle, uniteCourte, maxActuel, record, evolutionVolume, intensite, valeurReference, rpeSeance, formaterDecimal,
   joursAvantProchainTest, avancementObjectif, PARCOURS, statutsParcours, type EntreeHisto, type Mode,
 } from '@/lib/progression';
 import { aujourdhuiParis, ajouterJoursISO } from '@/lib/dates-paris';
@@ -24,7 +24,7 @@ function dateCourte(iso: string) {
 }
 
 function resumeEntree(e: { mode: Mode; series: number[]; reps_par_round: number | null; rounds: number | null; volume: number }, unite: string) {
-  if (e.mode === 'cluster') return `Cluster ${e.reps_par_round} × ${e.rounds}`;
+  if (e.mode === 'cluster') return e.series?.length ? `Cluster ${e.series.join('·')}` : `Cluster ${e.reps_par_round} × ${e.rounds}`;
   if (e.mode === 'max') return `Test de max : ${e.volume} ${unite}`;
   return `Séries ${e.series.join(' · ')}`;
 }
@@ -169,7 +169,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ fontSize: 14, color: COULEURS.texteAtt, marginBottom: 4 }}>Historique</span>
               {[...liste].reverse().slice(0, 15).map((e) => {
-                const pct = e.mode !== 'max' ? intensite(e.meilleure_serie, maxActuel(liste.filter((x) => x.date <= e.date))?.valeur) : null;
+                const pct = e.mode !== 'max' ? intensite(valeurReference(e), maxActuel(liste.filter((x) => x.date <= e.date))?.valeur) : null;
                 return (
                   <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: `1px solid ${COULEURS.bordure}`, fontSize: 16 }}>
                     <span>{dateCourte(e.date)}</span>
